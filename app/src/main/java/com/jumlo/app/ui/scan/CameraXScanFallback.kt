@@ -149,8 +149,9 @@ internal fun CameraXScanFallback(
     }
     var reviewEditEpoch by remember { mutableIntStateOf(0) }
     var cropTargetBitmap by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
-    var activeFilter by rememberSaveable(sessionId) { mutableStateOf(ScanFilter.ORIGINAL) }
+    var pageFilters by rememberSaveable(sessionId) { mutableStateOf(mapOf<String, ScanFilter>()) }
     var liveQuad by remember { mutableStateOf<NormalizedQuad?>(null) }
+    var liveAspect by remember { mutableFloatStateOf(3f / 4f) }
     val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
 
     LaunchedEffect(boundCamera, previewView) {
@@ -172,11 +173,6 @@ internal fun CameraXScanFallback(
 
     LaunchedEffect(flashMode, boundCamera) {
         capture.flashMode = flashMode
-        boundCamera?.let { cam ->
-            if (cam.cameraInfo.hasFlashUnit()) {
-                runCatching { cam.cameraControl.enableTorch(flashMode == ImageCapture.FLASH_MODE_ON) }
-            }
-        }
     }
     LaunchedEffect(pagePaths.size, reviewIndex) {
         val idx = reviewIndex
@@ -212,6 +208,7 @@ internal fun CameraXScanFallback(
         var provider: ProcessCameraProvider? = null
         var preview: Preview? = null
         var analysis: ImageAnalysis? = null
+        var boundAnalysis: ImageAnalysis? = null
         val analysisExecutor = Executors.newSingleThreadExecutor()
         var lastAnalysisMs = 0L
         var disposed = false
@@ -233,6 +230,7 @@ internal fun CameraXScanFallback(
                         preview = cameraPreview
                         capture.targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
                         val imageAnalysis = ImageAnalysis.Builder()
+                            .setResolutionSelector(highResSelector)
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .build()
                             .also { analyzer ->
@@ -241,9 +239,12 @@ internal fun CameraXScanFallback(
                                         val now = android.os.SystemClock.elapsedRealtime()
                                         if (!disposed && now - lastAnalysisMs >= 180L) {
                                             lastAnalysisMs = now
-                                            val detected = detectLiveQuadFromYPlane(proxy)
+                                            val result = detectLiveQuadFromYPlane(proxy)
                                             mainExecutor.execute {
-                                                if (!disposed) liveQuad = detected
+                                                if (!disposed) {
+                                                    liveQuad = result.first
+                                                    liveAspect = result.second
+                                                }
                                             }
                                         }
                                     } finally {
@@ -259,10 +260,11 @@ internal fun CameraXScanFallback(
                             .apply { previewView.viewPort?.let { setViewPort(it) } }
                             .build()
                         boundCamera = try {
+                            boundAnalysis = imageAnalysis
                             cameraProvider.bindToLifecycle(lifecycleOwner, selector, groupWithAnalysis)
                         } catch (_: IllegalArgumentException) {
                             // Low-tier Camera2 hardware supporting <= 2 surface streams binds Preview + ImageCapture cleanly.
-                            analysis = null
+                            boundAnalysis = null
                             val coreGroup = UseCaseGroup.Builder()
                                 .addUseCase(cameraPreview)
                                 .addUseCase(capture)
@@ -287,7 +289,7 @@ internal fun CameraXScanFallback(
             liveQuad = null
             preview?.let { p ->
                 runCatching {
-                    if (analysis != null) provider?.unbind(p, capture, analysis) else provider?.unbind(p, capture)
+                    if (boundAnalysis != null) provider?.unbind(p, capture, boundAnalysis) else provider?.unbind(p, capture)
                 }
             }
             cameraReady = false
@@ -431,23 +433,49 @@ internal fun CameraXScanFallback(
                 }
             }
             DisposeOwnedPreviewBitmap(bitmap)
+            DisposeOwnedPreviewBitmap(cropTargetBitmap?.second)
+            val currentFilter = pageFilters[path] ?: ScanFilter.ORIGINAL
 
             cropTargetBitmap?.let { (targetPath, targetBmp) ->
                 InteractiveDocumentCropDialog(
                     initialBitmap = targetBmp,
                     autoDetectInitial = true,
                     onApply = { warped ->
+                        cropTargetBitmap = null
+                        busy = true
                         scope.launch {
-                            withContext(Dispatchers.IO) {
+                            val ok = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    FileOutputStream(File(targetPath)).use { out ->
-                                        warped.compress(Bitmap.CompressFormat.JPEG, 96, out)
-                                        out.fd.sync()
+                                    val pageFile = File(targetPath)
+                                    val origFile = File("$targetPath.orig")
+                                    val targetFilter = pageFilters[targetPath] ?: ScanFilter.ORIGINAL
+                                    if (targetFilter == ScanFilter.ORIGINAL) {
+                                        origFile.delete()
+                                        FileOutputStream(pageFile).use { out ->
+                                            check(warped.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                            out.fd.sync()
+                                        }
+                                    } else {
+                                        // Update uncropped orig source too so subsequent filter toggles preserve the crop.
+                                        FileOutputStream(origFile).use { out ->
+                                            check(warped.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                            out.fd.sync()
+                                        }
+                                        val enhanced = DocumentFilterEngine.apply(warped, targetFilter)
+                                        try {
+                                            FileOutputStream(pageFile).use { out ->
+                                                check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                out.fd.sync()
+                                            }
+                                        } finally {
+                                            if (enhanced !== warped && !enhanced.isRecycled) enhanced.recycle()
+                                        }
                                     }
-                                }
+                                }.isSuccess
                             }
                             if (!warped.isRecycled) warped.recycle()
-                            cropTargetBitmap = null
+                            busy = false
+                            if (!ok) error = true
                             reviewEditEpoch++
                         }
                     },
@@ -567,9 +595,17 @@ internal fun CameraXScanFallback(
                             IconButton(
                                 enabled = bitmap?.isRecycled == false && !busy && !externalBusy,
                                 onClick = {
-                                    val bmp = bitmap?.takeUnless { it.isRecycled } ?: return@IconButton
                                     haptics.actionClick()
-                                    cropTargetBitmap = path to bmp
+                                    busy = true
+                                    scope.launch {
+                                        val highRes = withContext(Dispatchers.IO) {
+                                            val sourceFile = File("$path.orig").takeIf { it.isFile } ?: File(path)
+                                            runCatching { BitmapTransforms.decodeSampled(sourceFile, 16L * 1024 * 1024, maxEdge = 3200).bitmap }
+                                                .getOrNull()
+                                        }
+                                        busy = false
+                                        if (highRes != null) cropTargetBitmap = path to highRes else error = true
+                                    }
                                 },
                                 modifier = Modifier.size(44.dp)
                             ) {
@@ -578,18 +614,17 @@ internal fun CameraXScanFallback(
                             IconButton(
                                 enabled = bitmap?.isRecycled == false && !busy && !externalBusy,
                                 onClick = {
-                                    val srcBmp = bitmap?.takeUnless { it.isRecycled } ?: return@IconButton
                                     haptics.selectionToggle()
-                                    val nextFilter = when (activeFilter) {
+                                    val nextFilter = when (currentFilter) {
                                         ScanFilter.ORIGINAL -> ScanFilter.CLEAN_DOCUMENT
                                         ScanFilter.CLEAN_DOCUMENT -> ScanFilter.CRISP_BW
                                         ScanFilter.CRISP_BW -> ScanFilter.MAGIC_COLOR
                                         ScanFilter.MAGIC_COLOR -> ScanFilter.ORIGINAL
                                     }
-                                    activeFilter = nextFilter
+                                    pageFilters = pageFilters + (path to nextFilter)
                                     busy = true
                                     scope.launch {
-                                        withContext(Dispatchers.IO) {
+                                        val ok = withContext(Dispatchers.IO) {
                                             runCatching {
                                                 val pageFile = File(path)
                                                 val origFile = File("$path.orig")
@@ -601,7 +636,7 @@ internal fun CameraXScanFallback(
                                                         val enhanced = DocumentFilterEngine.apply(rawDecoded.bitmap, nextFilter)
                                                         try {
                                                             FileOutputStream(pageFile).use { out ->
-                                                                enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out)
+                                                                check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
                                                                 out.fd.sync()
                                                             }
                                                         } finally {
@@ -609,9 +644,10 @@ internal fun CameraXScanFallback(
                                                         }
                                                     }
                                                 }
-                                            }
+                                            }.isSuccess
                                         }
                                         busy = false
+                                        if (!ok) error = true
                                         reviewEditEpoch++
                                     }
                                 },
@@ -620,7 +656,7 @@ internal fun CameraXScanFallback(
                                 Icon(
                                     Icons.Rounded.AutoAwesome,
                                     stringResource(R.string.scan_filter_clean),
-                                    tint = if (activeFilter == ScanFilter.ORIGINAL) Color.White else MaterialTheme.colorScheme.primary
+                                    tint = if (currentFilter == ScanFilter.ORIGINAL) Color.White else MaterialTheme.colorScheme.primary
                                 )
                             }
                             IconButton(
@@ -675,11 +711,25 @@ internal fun CameraXScanFallback(
                     )
                 }
                 if (detectedLive != null) {
+                    // Match PreviewView ScaleType.FILL_CENTER projection from analysis frame aspect to screen bounds.
+                    val viewAspect = size.width / size.height.coerceAtLeast(1f)
+                    val frameAspect = liveAspect.coerceIn(0.25f, 4f)
+                    val renderW: Float
+                    val renderH: Float
+                    if (viewAspect > frameAspect) {
+                        renderW = size.width
+                        renderH = size.width / frameAspect
+                    } else {
+                        renderH = size.height
+                        renderW = size.height * frameAspect
+                    }
+                    val offsetX = (size.width - renderW) * 0.5f
+                    val offsetY = (size.height - renderH) * 0.5f
                     val path = Path().apply {
-                        moveTo(detectedLive.tl.x * size.width, detectedLive.tl.y * size.height)
-                        lineTo(detectedLive.tr.x * size.width, detectedLive.tr.y * size.height)
-                        lineTo(detectedLive.br.x * size.width, detectedLive.br.y * size.height)
-                        lineTo(detectedLive.bl.x * size.width, detectedLive.bl.y * size.height)
+                        moveTo(offsetX + detectedLive.tl.x * renderW, offsetY + detectedLive.tl.y * renderH)
+                        lineTo(offsetX + detectedLive.tr.x * renderW, offsetY + detectedLive.tr.y * renderH)
+                        lineTo(offsetX + detectedLive.br.x * renderW, offsetY + detectedLive.br.y * renderH)
+                        lineTo(offsetX + detectedLive.bl.x * renderW, offsetY + detectedLive.bl.y * renderH)
                         close()
                     }
                     drawPath(
@@ -839,7 +889,7 @@ internal fun CameraXScanFallback(
                             Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                                 val lastPath = pagePaths.lastOrNull()
                                 if (lastPath != null) {
-                                    val thumb by produceState<Bitmap?>(null, lastPath) {
+                                    val thumb by produceState<Bitmap?>(null, lastPath, reviewEditEpoch) {
                                         value = withContext(Dispatchers.IO) {
                                             try { BitmapTransforms.decodeSampled(File(lastPath), 4L * 1024 * 1024, maxEdge = 160).bitmap }
                                             catch (cancel: CancellationException) { throw cancel }
@@ -900,15 +950,16 @@ internal fun CameraXScanFallback(
     }
 }
 
-private fun detectLiveQuadFromYPlane(proxy: ImageProxy): NormalizedQuad? {
-    val plane = proxy.planes.firstOrNull() ?: return null
+private fun detectLiveQuadFromYPlane(proxy: ImageProxy): Pair<NormalizedQuad?, Float> {
+    val plane = proxy.planes.firstOrNull() ?: return null to (3f / 4f)
     val srcW = proxy.width
     val srcH = proxy.height
-    if (srcW < 64 || srcH < 64) return null
+    if (srcW < 64 || srcH < 64) return null to (3f / 4f)
     val rotation = ((proxy.imageInfo.rotationDegrees % 360) + 360) % 360
     val rotated = rotation == 90 || rotation == 270
     val rotW = if (rotated) srcH else srcW
     val rotH = if (rotated) srcW else srcH
+    val aspect = rotW.toFloat() / rotH.coerceAtLeast(1)
     val targetLong = 96
     val scale = targetLong.toFloat() / maxOf(rotW, rotH)
     val outW = (rotW * scale).toInt().coerceAtLeast(48)
@@ -936,5 +987,5 @@ private fun detectLiveQuadFromYPlane(proxy: ImageProxy): NormalizedQuad? {
         }
     }
     val quad = DocumentQuadGeometry.detectQuadFromLuma(luma, outW, outH)
-    return if (!quad.isFullFrame() && DocumentQuadGeometry.isValid(quad)) quad else null
+    return (if (!quad.isFullFrame() && DocumentQuadGeometry.isValid(quad)) quad else null) to aspect
 }

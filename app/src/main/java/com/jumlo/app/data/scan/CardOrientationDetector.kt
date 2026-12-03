@@ -17,15 +17,30 @@ import kotlin.math.abs
  * Uses ML Kit Text Recognition line baseline vectors first, falling back to ML Kit Face Detection.
  */
 internal object CardOrientationDetector {
+    private const val DETECT_MAX_EDGE = 960
+
     suspend fun autoOrientLandscape(source: Bitmap): Bitmap {
         if (source.isRecycled || source.width < 48 || source.height < 48) return source
-        var rotationNeeded = detectRotationViaText(source)
-        if (rotationNeeded == 0 && source.height > source.width) {
-            // Portrait-oriented card without dominant text angle: try upright rotation and confirm via Face Detection or default 90°.
-            rotationNeeded = detectPortraitCardTurn(source)
-        } else if (rotationNeeded == 0) {
-            // Even when already landscape, check if 180°-upside-down via Face Detection head angle fallback.
-            rotationNeeded = detectUpsideDownViaFace(source)
+        val maxSide = maxOf(source.width, source.height)
+        val probe = if (maxSide > DETECT_MAX_EDGE) {
+            val scale = DETECT_MAX_EDGE.toFloat() / maxSide
+            Bitmap.createScaledBitmap(
+                source,
+                (source.width * scale).toInt().coerceAtLeast(48),
+                (source.height * scale).toInt().coerceAtLeast(48),
+                true
+            )
+        } else source
+        val rotationNeeded = try {
+            var rot = detectRotationViaText(probe)
+            if (rot == 0 && probe.height > probe.width) {
+                rot = detectPortraitCardTurn(probe)
+            } else if (rot == 0) {
+                rot = detectUpsideDownViaFace(probe)
+            }
+            rot
+        } finally {
+            if (probe !== source && !probe.isRecycled) probe.recycle()
         }
         if (rotationNeeded == 0) return source
         val matrix = Matrix().apply { postRotate(rotationNeeded.toFloat()) }
@@ -62,25 +77,28 @@ internal object CardOrientationDetector {
         }
     } ?: 0
 
-    private suspend fun detectPortraitCardTurn(source: Bitmap): Int = withTimeoutOrNull(1_600L) {
+    private suspend fun detectPortraitCardTurn(source: Bitmap): Int = withTimeoutOrNull(1_800L) {
         val options = FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
             .setMinFaceSize(0.08f)
             .build()
         val detector = FaceDetection.getClient(options)
         try {
-            val faces = detector.process(InputImage.fromBitmap(source, 0)).awaitNativeCompletion()
-            val primaryFace = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
-            if (primaryFace != null) {
-                val angle = primaryFace.headEulerAngleZ
-                when {
-                    angle > 45f -> 270
-                    angle < -45f -> 90
-                    else -> 90
+            // Probe 90° and 270° rotated frames so sideways landscape cards always land right-side-up.
+            for (deg in intArrayOf(90, 270)) {
+                val m = Matrix().apply { postRotate(deg.toFloat()) }
+                val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, m, true)
+                val found = try {
+                    detector.process(InputImage.fromBitmap(rotated, 0)).awaitNativeCompletion().isNotEmpty()
+                } finally {
+                    if (rotated !== source && !rotated.isRecycled) rotated.recycle()
                 }
-            } else {
-                90
+                if (found) return@withTimeoutOrNull deg
             }
+            // If a face is already upright at 0°, preserve upright portrait orientation instead of turning sideways.
+            val upright = detector.process(InputImage.fromBitmap(source, 0)).awaitNativeCompletion()
+            if (upright.isNotEmpty()) return@withTimeoutOrNull 0
+            90
         } catch (_: Exception) {
             90
         } finally {
@@ -95,7 +113,6 @@ internal object CardOrientationDetector {
             .build()
         val detector = FaceDetection.getClient(options)
         try {
-            // Upright faces detect normally at 0°; if none found, probe 180°-rotated frame cleanly.
             val normal = detector.process(InputImage.fromBitmap(source, 0)).awaitNativeCompletion()
             if (normal.isNotEmpty()) return@withTimeoutOrNull 0
             val m = Matrix().apply { postRotate(180f) }

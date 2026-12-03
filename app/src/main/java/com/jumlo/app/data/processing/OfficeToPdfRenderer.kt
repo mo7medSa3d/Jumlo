@@ -129,11 +129,33 @@ object OfficeToPdfRenderer {
             else -> PDType1Font.HELVETICA
         }
 
+        private fun normalizeWinAnsiChars(text: String): String {
+            var sb: StringBuilder? = null
+            for (i in text.indices) {
+                val ch = text[i]
+                val mapped: String? = when (ch) {
+                    '\u2018', '\u2019' -> "'"
+                    '\u201C', '\u201D' -> "\""
+                    '\u2013', '\u2014' -> "-"
+                    '\u2022' -> "*"
+                    '\u2026' -> "..."
+                    else -> null
+                }
+                if (mapped != null) {
+                    if (sb == null) sb = StringBuilder(text.length + 4).append(text, 0, i)
+                    sb.append(mapped)
+                } else {
+                    sb?.append(ch)
+                }
+            }
+            return sb?.toString() ?: text
+        }
+
         private fun widthOf(text: String, bold: Boolean, italic: Boolean, size: Float): Float =
-            font(bold, italic).getStringWidth(text) / 1000f * size
+            font(bold, italic).getStringWidth(normalizeWinAnsiChars(text)) / 1000f * size
 
         private fun isLatin(text: String): Boolean =
-            text.all { ch -> ch == '\n' || ch == '\t' || ch in ' '..'~' || (ch.code >= 0xA0 && WinAnsiEncoding.INSTANCE.contains(ch.code)) }
+            normalizeWinAnsiChars(text).all { ch -> ch == '\n' || ch == '\t' || ch in ' '..'~' || (ch.code in 0xA0..0xFF && WinAnsiEncoding.INSTANCE.contains(ch.code)) }
 
         private fun isRtlText(text: String): Boolean {
             for (ch in text) when (Character.getDirectionality(ch)) {
@@ -228,12 +250,12 @@ object OfficeToPdfRenderer {
                 content.newLineAtOffset(startX, cursorY - ascent)
                 if (first && marker != null) {
                     content.setFont(font(true, false), size)
-                    content.showText(marker)
+                    content.showText(normalizeWinAnsiChars(marker))
                 }
                 for ((index, word) in line.withIndex()) {
                     content.setFont(font(word.bold, word.italic), size)
                     if (index > 0 || (first && marker != null)) content.showText(" ")
-                    content.showText(word.text)
+                    content.showText(normalizeWinAnsiChars(word.text))
                 }
                 content.endText()
                 cursorY -= lineHeight
@@ -440,7 +462,7 @@ object OfficeToPdfRenderer {
                     lines.forEachIndexed { li, text ->
                         if (li == 0) content.newLineAtOffset(x + pad, yTop - pad - size)
                         else content.newLineAtOffset(0f, -lineHeight)
-                        content.showText(text)
+                        content.showText(normalizeWinAnsiChars(text))
                     }
                     content.endText()
                     content.setStrokingColor(0.75f, 0.75f, 0.75f)
@@ -567,13 +589,22 @@ object OfficeToPdfRenderer {
                 val sliceLimit = minOf(chunkHeightLimit, if (hasContent) roomPx else pageHeightLimit)
                 val chunk = ArrayList<RasterRowLayout>()
                 var chunkHeight = 0L
-                while (start + chunk.size < rows.size) {
+                var bodyRowsInChunk = 0
+                // Repeat the header row at the top of continuation slices when headerRow is enabled.
+                if (start > 0 && block.headerRow) {
+                    val headerLayout = layoutRow(rows[0], isHeader = true)
+                    if (headerLayout.height.toLong() * 2 < sliceLimit) {
+                        chunk += headerLayout
+                        chunkHeight += headerLayout.height.toLong()
+                    }
+                }
+                while (start + bodyRowsInChunk < rows.size) {
                     checkCancel()
-                    val rowIndex = start + chunk.size
+                    val rowIndex = start + bodyRowsInChunk
                     val rowLayout = layoutRow(rows[rowIndex], isHeader = block.headerRow && rowIndex == 0)
                     val nextHeight = rowLayout.height.toLong()
-                    if (chunk.isNotEmpty() && chunkHeight + nextHeight > sliceLimit) break
-                    if (chunk.isEmpty() && hasContent && nextHeight > roomPx && nextHeight <= pageHeightLimit) {
+                    if (bodyRowsInChunk > 0 && chunkHeight + nextHeight > sliceLimit) break
+                    if (bodyRowsInChunk == 0 && hasContent && chunkHeight + nextHeight > roomPx && chunkHeight + nextHeight <= pageHeightLimit) {
                         newPage()
                         break
                     }
@@ -582,9 +613,10 @@ object OfficeToPdfRenderer {
                     }
                     chunk += rowLayout
                     chunkHeight += nextHeight
+                    bodyRowsInChunk++
                     if (chunkHeight >= sliceLimit) break
                 }
-                if (chunk.isEmpty()) continue
+                if (bodyRowsInChunk == 0) continue
                 require(chunkHeight in 1..Int.MAX_VALUE.toLong()) {
                     "IMAGE_MEMORY_BUDGET_EXCEEDED"
                 }
@@ -630,7 +662,7 @@ object OfficeToPdfRenderer {
                 } finally {
                     bitmap.recycle()
                 }
-                start += chunk.size
+                start += bodyRowsInChunk
                 if (start < rows.size && cursorY - margin < 20f) newPage()
             }
             cursorY -= 4f

@@ -152,27 +152,32 @@ object DocumentViewerLoader {
         mimeType: String?
     ): LoadedDocument = withContext(Dispatchers.IO) {
         val parsed = Uri.parse(uriString)
-        require(parsed.scheme.equals("content", ignoreCase = true)) { "CONTENT_URI_REQUIRED" }
+        val isFile = parsed.scheme.equals("file", ignoreCase = true)
+        require(isFile || parsed.scheme.equals("content", ignoreCase = true)) { "CONTENT_URI_REQUIRED" }
 
         val kind = DocumentViewerFormats.detect(mimeType, displayName)
         require(kind != null && kind != DocumentViewerKind.PDF) { "UNSUPPORTED_VIEWER_FORMAT" }
 
+        fun openUriStream(): java.io.InputStream =
+            if (isFile) java.io.File(requireNotNull(parsed.path) { "DOCUMENT_UNREADABLE" }).inputStream()
+            else context.contentResolver.openInputStream(parsed)
+                ?: throw IllegalArgumentException("DOCUMENT_UNREADABLE")
+
         val coroutine = currentCoroutineContext()
         if (kind == DocumentViewerKind.TEXT) {
-            val input = context.contentResolver.openInputStream(parsed)
-                ?: throw IllegalArgumentException("DOCUMENT_UNREADABLE")
-            val bytes = input.use { readUpTo(it, MAX_TEXT_BYTES.toInt(), coroutine) }
+            val bytes = openUriStream().use { readUpTo(it, MAX_TEXT_BYTES.toInt(), coroutine) }
             val text = decodeUtf8Lenient(bytes).removePrefix("\uFEFF")
             val lines = text.lineSequence().take(MAX_TEXT_LINES).toList()
             val ext = resolveTextExtension(displayName, mimeType)
-            val isCsv = ext == "csv" ||
-                mimeType?.substringBefore(';')?.trim()?.equals("text/csv", ignoreCase = true) == true
+            val cleanMime = mimeType?.substringBefore(';')?.trim()?.lowercase()
+            val isCsv = ext == "csv" || ext == "tsv" ||
+                cleanMime == "text/csv" || cleanMime == "text/tab-separated-values"
             return@withContext LoadedDocument.PlainText(
                 displayName = displayName,
                 sizeBytes = bytes.size.toLong(),
                 extension = ext,
                 lines = lines,
-                csvRows = if (isCsv) parseCsvLines(lines) else null
+                csvRows = if (isCsv) parseCsvLines(lines, delimiter = if (ext == "tsv" || cleanMime == "text/tab-separated-values") '\t' else null) else null
             )
         }
 
@@ -209,7 +214,8 @@ object DocumentViewerLoader {
         OfficeKind.XLSX -> toSpreadsheet(doc, displayName, sizeBytes)
     }
 
-    internal fun parseCsvLines(lines: List<String>): List<List<String>> {
+    internal fun parseCsvLines(lines: List<String>, delimiter: Char? = null): List<List<String>> {
+        val delim = delimiter ?: ','
         val rows = ArrayList<List<String>>()
         var currentRow = ArrayList<String>()
         val field = StringBuilder()
@@ -236,7 +242,7 @@ object DocumentViewerLoader {
                 } else {
                     when (ch) {
                         '"' -> inQuotes = true
-                        ',' -> {
+                        delim -> {
                             if (currentRow.size < MAX_CSV_COLUMNS && totalCells < MAX_CSV_CELLS) {
                                 currentRow.add(field.toString())
                                 totalCells++
@@ -445,8 +451,12 @@ object DocumentViewerLoader {
         maxBytes: Long,
         coroutine: CoroutineContext
     ): Long {
-        val input = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("DOCUMENT_UNREADABLE")
+        val input = if (uri.scheme.equals("file", ignoreCase = true)) {
+            File(requireNotNull(uri.path) { "DOCUMENT_UNREADABLE" }).inputStream()
+        } else {
+            context.contentResolver.openInputStream(uri)
+                ?: throw IllegalArgumentException("DOCUMENT_UNREADABLE")
+        }
         var total = 0L
         input.use { stream ->
             FileOutputStream(dest).use { out ->

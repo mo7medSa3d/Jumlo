@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
@@ -67,7 +68,6 @@ class SubjectSegmentationEngine @Inject constructor(
             val hasPortraitFace = hasDetectedPortraitFace(working)
 
             val options = SubjectSegmenterOptions.Builder()
-                .enableForegroundBitmap()
                 .enableForegroundConfidenceMask()
                 .build()
             segmenter = SubjectSegmentation.getClient(options)
@@ -77,8 +77,7 @@ class SubjectSegmentationEngine @Inject constructor(
             try {
                 ensureModuleInstalled(segmenter)
                 currentCoroutineContext().ensureActive()
-                val result = segmenter.process(InputImage.fromBitmap(working, 0)).awaitNativeSegmentation()
-                mlForeground = result.foregroundBitmap
+                val result = segmenter.process(InputImage.fromBitmap(working, 0)).awaitCancelable()
                 val mask = result.foregroundConfidenceMask
                 if (mask != null) {
                     mask.rewind()
@@ -96,7 +95,7 @@ class SubjectSegmentationEngine @Inject constructor(
 
             currentCoroutineContext().ensureActive()
 
-            // Specialized dual-model resilience & portrait hair-edge fusion via LiteRT selfie segmenter.
+            // Dual-model portrait hair-edge fusion via LiteRT selfie segmenter.
             if (hasPortraitFace) {
                 val portraitMask = runCatching { portraitSegmenter.segmentMask(working) }.getOrNull()
                 if (portraitMask != null && portraitMask.size >= total) {
@@ -106,11 +105,29 @@ class SubjectSegmentationEngine @Inject constructor(
                         val merged = primaryConfidence!!
                         for (i in 0 until total) {
                             val m = merged[i]
-                            if (m in 0.08f..0.92f) {
-                                merged[i] = (0.70f * m + 0.30f * portraitMask[i]).coerceIn(0f, 1f)
+                            val p = portraitMask[i]
+                            if (m in 0.03f..0.94f) {
+                                merged[i] = (0.68f * m + 0.32f * p).coerceIn(0f, 1f)
+                            } else if (m < 0.03f && p > 0.78f) {
+                                // Rescue fine hair wisps missed by general subject segmentation.
+                                merged[i] = (p * 0.65f).coerceIn(0f, 1f)
                             }
                         }
                         merged
+                    }
+                }
+            }
+
+            // Rare fallback: if confidence mask was unavailable and portrait fallback didn't cover it, request bitmap mask.
+            if (primaryConfidence == null && primaryError == null) {
+                runCatching {
+                    val bmpClient = SubjectSegmentation.getClient(
+                        SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
+                    )
+                    try {
+                        mlForeground = bmpClient.process(InputImage.fromBitmap(working, 0)).awaitCancelable().foregroundBitmap
+                    } finally {
+                        runCatching { bmpClient.close() }
                     }
                 }
             }
@@ -186,19 +203,38 @@ class SubjectSegmentationEngine @Inject constructor(
         }
     }
 
-    private suspend fun hasDetectedPortraitFace(bitmap: Bitmap): Boolean = withTimeoutOrNull(900L) {
+    private suspend fun hasDetectedPortraitFace(bitmap: Bitmap): Boolean = withTimeoutOrNull(1_100L) {
         val options = FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
             .setMinFaceSize(0.10f)
             .build()
         val detector = FaceDetection.getClient(options)
+        val maxSide = max(bitmap.width, bitmap.height)
+        val probe = if (maxSide > 640) {
+            val scale = 640f / maxSide
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(32), (bitmap.height * scale).roundToInt().coerceAtLeast(32), true)
+        } else bitmap
         try {
-            detector.process(InputImage.fromBitmap(bitmap, 0)).awaitNativeSegmentation().isNotEmpty()
+            if (detector.process(InputImage.fromBitmap(probe, 0)).awaitCancelable().isNotEmpty()) {
+                return@withTimeoutOrNull true
+            }
+            for (deg in intArrayOf(90, 270)) {
+                val m = Matrix().apply { postRotate(deg.toFloat()) }
+                val rotated = Bitmap.createBitmap(probe, 0, 0, probe.width, probe.height, m, true)
+                val found = try {
+                    detector.process(InputImage.fromBitmap(rotated, 0)).awaitCancelable().isNotEmpty()
+                } finally {
+                    if (rotated !== probe && !rotated.isRecycled) rotated.recycle()
+                }
+                if (found) return@withTimeoutOrNull true
+            }
+            false
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
             false
         } finally {
+            if (probe !== bitmap && !probe.isRecycled) probe.recycle()
             runCatching { detector.close() }
         }
     } ?: false
@@ -326,7 +362,7 @@ class SubjectSegmentationEngine @Inject constructor(
             height: Int
         ): CutoutStats {
             val total = width * height
-            val alphas = IntArray(total)
+            val alphas = ByteArray(total)
             var foregroundPixels = 0
 
             for (i in 0 until total) {
@@ -340,7 +376,7 @@ class SubjectSegmentationEngine @Inject constructor(
                         (smooth * 255f).roundToInt().coerceIn(0, 255)
                     }
                 }
-                alphas[i] = alpha
+                alphas[i] = alpha.toByte()
                 if (alpha >= 96) foregroundPixels++
             }
 
@@ -349,45 +385,43 @@ class SubjectSegmentationEngine @Inject constructor(
                 return CutoutStats(0, 0)
             }
 
-            // Iterative BFS connected-component pruning strips isolated background specks while preserving all main subjects.
-            val minIslandSize = max(4, minOf(48, foregroundPixels / 300))
+            // Iterative BFS connected-component pruning strips isolated background specks while preserving main subjects.
+            // Reuses one queue array for both BFS traversal and component element list to avoid duplicate huge allocations.
+            val minIslandSize = max(4, minOf(max(48, total / 1000), foregroundPixels / 250))
             if (total >= 64) {
                 val visited = BooleanArray(total)
                 val queue = IntArray(total)
-                val component = IntArray(total)
                 for (start in 0 until total) {
-                    if (alphas[start] == 0 || visited[start]) continue
+                    if ((alphas[start].toInt() and 0xFF) == 0 || visited[start]) continue
                     var head = 0
                     var tail = 0
-                    var compSize = 0
                     visited[start] = true
                     queue[tail++] = start
                     while (head < tail) {
                         val curr = queue[head++]
-                        component[compSize++] = curr
                         val cx = curr % width
                         val cy = curr / width
                         if (cx > 0) {
                             val n = curr - 1
-                            if (alphas[n] > 0 && !visited[n]) { visited[n] = true; queue[tail++] = n }
+                            if (!visited[n] && (alphas[n].toInt() and 0xFF) > 0) { visited[n] = true; queue[tail++] = n }
                         }
                         if (cx + 1 < width) {
                             val n = curr + 1
-                            if (alphas[n] > 0 && !visited[n]) { visited[n] = true; queue[tail++] = n }
+                            if (!visited[n] && (alphas[n].toInt() and 0xFF) > 0) { visited[n] = true; queue[tail++] = n }
                         }
                         if (cy > 0) {
                             val n = curr - width
-                            if (alphas[n] > 0 && !visited[n]) { visited[n] = true; queue[tail++] = n }
+                            if (!visited[n] && (alphas[n].toInt() and 0xFF) > 0) { visited[n] = true; queue[tail++] = n }
                         }
                         if (cy + 1 < height) {
                             val n = curr + width
-                            if (alphas[n] > 0 && !visited[n]) { visited[n] = true; queue[tail++] = n }
+                            if (!visited[n] && (alphas[n].toInt() and 0xFF) > 0) { visited[n] = true; queue[tail++] = n }
                         }
                     }
-                    if (compSize < minIslandSize) {
-                        for (k in 0 until compSize) {
-                            val idx = component[k]
-                            if (alphas[idx] >= 96) foregroundPixels--
+                    if (tail < minIslandSize) {
+                        for (k in 0 until tail) {
+                            val idx = queue[k]
+                            if ((alphas[idx].toInt() and 0xFF) >= 96) foregroundPixels--
                             alphas[idx] = 0
                         }
                     }
@@ -398,20 +432,19 @@ class SubjectSegmentationEngine @Inject constructor(
                 }
             }
 
-            // Copy original pixels before modifying RGB on semi-transparent borders so neighbors read unshifted source colors.
-            val srcPixels = pixels.copyOf()
             var decontaminated = 0
 
+            // Pixels with alpha >= SOLID_ALPHA retain their exact RGB channels in-place, so neighbors never observe shifted RGB.
             for (y in 0 until height) {
                 val rowOffset = y * width
                 for (x in 0 until width) {
                     val idx = rowOffset + x
-                    val alpha = alphas[idx]
+                    val alpha = alphas[idx].toInt() and 0xFF
                     if (alpha == 0) {
                         pixels[idx] = 0
                         continue
                     }
-                    val src = srcPixels[idx]
+                    val src = pixels[idx]
                     val srcA = (src ushr 24) and 0xFF
                     if (srcA == 0) {
                         pixels[idx] = 0
@@ -437,12 +470,12 @@ class SubjectSegmentationEngine @Inject constructor(
                         val nRow = ny * width
                         for (nx in xMin..xMax) {
                             val nIdx = nRow + nx
-                            val nAlpha = alphas[nIdx]
+                            val nAlpha = alphas[nIdx].toInt() and 0xFF
                             if (nAlpha >= SOLID_ALPHA) {
                                 val dx = nx - x
                                 val distSq = (dx * dx + dy * dy).coerceAtLeast(1)
                                 val w = (nAlpha / 255f) / distSq
-                                val np = srcPixels[nIdx]
+                                val np = pixels[nIdx]
                                 sumR += ((np ushr 16) and 0xFF) * w
                                 sumG += ((np ushr 8) and 0xFF) * w
                                 sumB += (np and 0xFF) * w
@@ -504,14 +537,6 @@ class SubjectSegmentationEngine @Inject constructor(
                 bottom = (bottom + pad).coerceAtMost(height - 1)
             )
         }
-    }
-}
-
-private suspend fun <T> Task<T>.awaitNativeSegmentation(): T = suspendCoroutine { continuation ->
-    addOnSuccessListener(segCallbackExecutor) { continuation.resume(it) }
-    addOnFailureListener(segCallbackExecutor) { continuation.resumeWithException(it) }
-    addOnCanceledListener(segCallbackExecutor) {
-        continuation.resumeWithException(CancellationException("BG_REMOVE_CANCELLED"))
     }
 }
 

@@ -323,7 +323,9 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 }
 
                 if(tool=="img_watermark" && queue.isNotEmpty() && !inputMismatch) item(key="image-watermark-editor",contentType="watermark-editor") {
-                    VisualWatermarkEditor(vm,queue.first().id,form,vm::updateForm,queue.getOrNull(1)?.id?.takeIf {form.flag1},onPhotos)
+                    val logoId = queue.getOrNull(1)?.id?.takeIf { form.flag1 }
+                    val baseId = preview?.id?.takeUnless { it == logoId } ?: queue.first().id
+                    VisualWatermarkEditor(vm, baseId, form, vm::updateForm, logoId, onPhotos)
                 }
                 if(tool in TRANSFORMED_IMAGE_TOOLS && preview!=null && !inputMismatch) item(key="transformed-image-preview",contentType="image-preview") {
                     val ids=remember(tool,queue,preview.id) { if(tool=="img_join") queue.map {it.id} else listOf(preview.id) }

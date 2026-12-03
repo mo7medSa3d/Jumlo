@@ -280,8 +280,14 @@ fun SettingsScreen(
         }
         "language" -> ChoiceDialog(stringResource(R.string.pref_language), AppLanguage.entries.map { languageLabel(it) },
             settings.language.ordinal, { viewModel.setLanguage(AppLanguage.entries[it]); panel = null }, { panel = null })
-        "storage" -> StorageOverviewDialog(storage, { panel = null },
-            onClean = { panel = null; viewModel.cleanTemporary() }, outputFiles = outputs)
+        "storage" -> {
+            val visibleOutputs = remember(outputs, settings.outputFolderIds, settings.lockedFolderIds, settings.fileFolders) {
+                val byId = settings.fileFolders.associateBy { it.id }
+                outputs.filterNot { com.jumlo.app.ui.files.isOutputLockedByVault(it.id, settings, byId) }
+            }
+            StorageOverviewDialog(storage, { panel = null },
+                onClean = { panel = null; viewModel.cleanTemporary() }, outputFiles = visibleOutputs)
+        }
         "about" -> JumloAboutDialog(
             onReplayGuide = { panel = null; onShowGuide() },
             onOpenPrivacy = { panel = "privacy" },
@@ -295,6 +301,7 @@ fun SettingsScreen(
                 Text(stringResource(R.string.pref_clear)) } },
             dismissButton = { TextButton(onClick = { panel = null }) { Text(stringResource(R.string.action_cancel)) } })
     }
+    LaunchedEffect(Unit) { viewModel.connectBilling() }
     LaunchedEffect(proSheetOpen) { if (proSheetOpen) viewModel.connectBilling() }
     if (proSheetOpen) {
         com.jumlo.app.ui.pro.JumloProSheet(

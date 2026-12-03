@@ -43,17 +43,19 @@ fun StorageScreen(
     val haptics = rememberAppHaptics()
     LaunchedEffect(Unit) { vm.refreshStorage() }
     val categories = remember(usage) {
-        listOf(
+        listOfNotNull(
             Triple("all", R.string.storage_results, usage.outputs),
-            Triple("downloads", R.string.storage_transfers, usage.partials),
+            Triple("downloads", R.string.storage_transfers, usage.partials).takeIf { com.jumlo.app.data.jobs.CapabilityRegistry.enabled("dl_media") },
             Triple("cache", R.string.storage_temporary, usage.temporary),
             Triple("trash", R.string.storage_trash, usage.trash)
         )
     }
     val total = remember(categories) { categories.sumOf { it.third } }
-    val (outputsByType, outputsTotal) = remember(outputs) {
-        outputs.groupBy { StoragePaths.category(it.mimeType) }
-            .mapValues { (_, files) -> files.sumOf { it.sizeBytes } } to outputs.sumOf { it.sizeBytes }
+    val (outputsByType, outputsTotal) = remember(outputs, settings.outputFolderIds, settings.lockedFolderIds, settings.fileFolders) {
+        val byId = settings.fileFolders.associateBy { it.id }
+        val visible = outputs.filterNot { com.jumlo.app.ui.files.isOutputLockedByVault(it.id, settings, byId) }
+        visible.groupBy { StoragePaths.category(it.mimeType) }
+            .mapValues { (_, files) -> files.sumOf { it.sizeBytes } } to visible.sumOf { it.sizeBytes }
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {

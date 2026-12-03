@@ -32,13 +32,15 @@ object PdfMarkupFlattener {
         inputPdf: File,
         outputPdf: File,
         items: List<PdfMarkupItem>,
+        password: String? = null,
         checkCancel: () -> Unit = {}
     ): Int {
         require(items.isNotEmpty()) { "NO_MARKUP_ITEMS" }
         val byPage = items.groupBy { it.pageIndex }
         val pageCount: Int
-        PdfBoxBackend.open(inputPdf, null).use { doc ->
-            require(!doc.isEncrypted) { "PDF_ENCRYPTED" }
+        PdfBoxBackend.open(inputPdf, password?.toCharArray()).use { doc ->
+            if (password == null) require(!doc.isEncrypted) { "PDF_ENCRYPTED" }
+            if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
             pageCount = doc.numberOfPages
             require(pageCount > 0) { "EMPTY_PDF" }
             for ((pageIndex, pageItems) in byPage) {
@@ -84,6 +86,7 @@ object PdfMarkupFlattener {
         context: Context,
         uri: Uri,
         items: List<PdfMarkupItem>,
+        password: String? = null,
         checkCancel: () -> Unit = {}
     ): Boolean {
         if (items.isEmpty()) return false
@@ -103,7 +106,7 @@ object PdfMarkupFlattener {
                     }
                 }
             }
-            flatten(tempIn, tempOut, items, checkCancel)
+            flatten(tempIn, tempOut, items, password = password, checkCancel = checkCancel)
             val output = try {
                 context.contentResolver.openOutputStream(uri, "wt")
             } catch (_: SecurityException) {
@@ -268,6 +271,7 @@ object PdfMarkupFlattener {
         val measuredWidth = text.lines().maxOfOrNull { ceil(paint.measureText(it)).toInt() } ?: 120
         val widthPx = (measuredWidth + 16).coerceIn(32, maxWidthPx)
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
+            .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(true)
             .build()

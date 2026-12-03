@@ -150,7 +150,14 @@ object OcrImageEnhancer {
             }
         }.getOrDefault(0f)
 
-        val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+        val absRad = Math.toRadians(abs(deskewAngle).toDouble())
+        val rotW = if (abs(deskewAngle) >= 1f) {
+            (targetW * kotlin.math.cos(absRad) + targetH * kotlin.math.sin(absRad)).roundToInt().coerceAtLeast(targetW)
+        } else targetW
+        val rotH = if (abs(deskewAngle) >= 1f) {
+            (targetW * kotlin.math.sin(absRad) + targetH * kotlin.math.cos(absRad)).roundToInt().coerceAtLeast(targetH)
+        } else targetH
+        val out = Bitmap.createBitmap(rotW, rotH, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(out)
             canvas.drawColor(Color.WHITE)
@@ -170,6 +177,7 @@ object OcrImageEnhancer {
                 postScale(targetW.toFloat() / srcW, targetH.toFloat() / srcH)
                 if (abs(deskewAngle) >= 1f) {
                     postRotate(deskewAngle, targetW * 0.5f, targetH * 0.5f)
+                    postTranslate((rotW - targetW) * 0.5f, (rotH - targetH) * 0.5f)
                 }
             }
             canvas.drawBitmap(source, matrix, paint)

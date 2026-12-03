@@ -4,12 +4,13 @@ import unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 S=(ROOT/"app/src/main/java/com/jumlo/app/ui/settings/SettingsScreen.kt").read_text(encoding="utf-8")
+A=(ROOT/"app/src/main/java/com/jumlo/app/ui/settings/AboutDialog.kt").read_text(encoding="utf-8")
 class LocalProfile(unittest.TestCase):
     def test_settings_routes_to_real_storage_and_about_instead_of_fake_profile(self):
         self.assertIn('onOpenStorage?.invoke()',S)
         self.assertIn('storage.outputs + storage.partials + storage.temporary + storage.trash',S)
-        self.assertIn('"about" -> AlertDialog(',S)
-        self.assertIn('com.jumlo.app.BuildConfig.VERSION_NAME',S)
+        self.assertIn('"about" -> JumloAboutDialog(',S)
+        self.assertIn('BuildConfig.VERSION_NAME',A)
         self.assertIn('onShowGuide()',S)
         self.assertNotIn('panel="profile"',S)
         nav=(ROOT/"app/src/main/java/com/jumlo/app/ui/navigation/JumloNavHost.kt").read_text(encoding="utf-8")

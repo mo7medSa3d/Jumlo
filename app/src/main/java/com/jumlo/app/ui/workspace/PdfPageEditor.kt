@@ -402,7 +402,8 @@ private fun PdfFocusedPagePreview(vm:AppViewModel,sourceId:String,page:Int,rotat
     val resetLabel=stringResource(R.string.ui_preview_reset_zoom)
     val zoomLabel=stringResource(R.string.print_preview_zoom,(zoomState.scale*100).toInt())
     val pageLabel=stringResource(R.string.jumlo_page_label,page)
-    val frame=result?.getOrNull()
+    val frame = result?.getOrNull()
+    DisposeOwnedPreviewBitmap(frame?.bitmap)
     BoxWithConstraints(Modifier.fillMaxWidth().height(280.dp).clip(QuietTheme.shapes.inputField)
         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
         .semantics {

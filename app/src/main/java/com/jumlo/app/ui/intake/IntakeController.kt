@@ -28,6 +28,7 @@ object IntakeController {
         }
         val text=runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(100000) }.getOrNull()
             ?: if(isShare && clip!=null && clip.itemCount>0) runCatching { clip.getItemAt(0)?.text?.toString()?.take(100000) }.getOrNull() else null
-        return Intake(urls.filter { it.scheme.equals("content", ignoreCase = true) }.take(1000).map(Uri::toString),intent.flags,text)
+        val httpFromData = if (text == null && intent.data?.scheme?.lowercase() in setOf("http", "https")) intent.data?.toString() else null
+        return Intake(urls.filter { it.scheme.equals("content", ignoreCase = true) }.take(1000).map(Uri::toString), intent.flags, text ?: httpFromData)
     }
 }

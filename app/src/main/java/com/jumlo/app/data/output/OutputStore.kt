@@ -134,7 +134,7 @@ import javax.inject.Singleton
         val current=db.processingDao().outputs().first()
             .asSequence()
             .map { json.decodeFromString<OutputRecord>(it.recordJson) }
-            .firstOrNull { it.uri==sourceUri || it.publicUri==sourceUri }
+            .firstOrNull { it.uri==sourceUri || it.publicUri==sourceUri || sourceUri.contains("/${it.id}/") }
             ?: return@withLock null
         currentCoroutineContext().ensureActive()
         val inspected=validate(replacementFile)

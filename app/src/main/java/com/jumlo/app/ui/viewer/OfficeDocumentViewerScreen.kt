@@ -431,7 +431,7 @@ private fun OfficeDocumentViewerContent(
                 )
                 doc is LoadedDocument.Spreadsheet -> SpreadsheetViewerBody(
                     doc = doc,
-                    palette = rememberReaderPalette(ReadingTheme.AUTO),
+                    palette = readerPalette,
                     searchQuery = if (searchOpen) searchQuery else "",
                     activeMatchIndex = activeMatchIndex,
                     onMatchCountChange = { searchMatchCount = it }
@@ -1358,26 +1358,66 @@ private fun PlainTextViewerBody(
                 cols.map { cell -> OfficeCell(text = cell, bold = rowIndex == 0) }
             }
         }
-        val matchingRowCount = remember(csvRows, searchQuery) {
-            if (searchQuery.isBlank()) 0
-            else csvRows.count { row -> row.any { it.contains(searchQuery, ignoreCase = true) } }
+        val matchingIndices = remember(csvRows, searchQuery) {
+            if (searchQuery.isBlank()) emptyList()
+            else csvRows.mapIndexedNotNull { index, row ->
+                if (row.any { it.contains(searchQuery, ignoreCase = true) }) index else null
+            }
         }
-        LaunchedEffect(matchingRowCount) { onMatchCountChange(matchingRowCount) }
-
+        LaunchedEffect(matchingIndices) { onMatchCountChange(matchingIndices.size) }
+        val csvListState = rememberLazyListState()
+        LaunchedEffect(matchingIndices, activeMatchIndex) {
+            val target = matchingIndices.getOrNull(activeMatchIndex)
+            if (target != null && target in csvRows.indices) {
+                csvListState.animateScrollToItem(target)
+            }
+        }
+        val hScroll = rememberScrollState()
+        val cellStyle = TextStyle(
+            fontFamily = MaterialTheme.typography.bodyMedium.fontFamily,
+            fontSize = (13.5f * fontScale).sp,
+            lineHeight = (19f * fontScale).sp,
+            color = palette.text,
+            textDirection = TextDirection.Content
+        )
         LazyColumn(
+            state = csvListState,
             contentPadding = PaddingValues(14.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
         ) {
-            item {
-                OfficeTableView(
-                    rows = tableRows,
-                    headerRow = true,
-                    palette = palette,
-                    fontScale = fontScale,
-                    searchQuery = searchQuery
-                )
+            itemsIndexed(tableRows, key = { idx, _ -> idx }) { rowIndex, row ->
+                val isHeader = rowIndex == 0
+                val rowBg = when {
+                    isHeader -> palette.headerTint
+                    rowIndex % 2 == 1 -> palette.zebraTint
+                    else -> palette.pageSurface
+                }
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(hScroll)
+                        .background(rowBg)
+                ) {
+                    row.forEach { cell ->
+                        val minColWidth = (112 * cell.colSpan.coerceIn(1, 4)).dp
+                        Box(
+                            modifier = Modifier
+                                .widthIn(min = minColWidth, max = 280.dp)
+                                .border(0.5.dp, palette.border)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = highlightQuery(cell.text, searchQuery, palette),
+                                style = if (isHeader || cell.bold) {
+                                    cellStyle.copy(fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    cellStyle
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
         return

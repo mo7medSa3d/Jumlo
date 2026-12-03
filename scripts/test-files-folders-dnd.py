@@ -27,7 +27,7 @@ class FilesFoldersAndDragDropTests(unittest.TestCase):
 
     def test_drag_and_drop_engine_supports_long_press_drag_and_ghost(self):
         dnd = (APP / "ui/files/FileDragDrop.kt").read_text(encoding="utf-8")
-        for token in ("class FileDragDropState", "detectDragGesturesAfterLongPress",
+        for token in ("class FileDragDropState", "awaitEachGesture", "longPressTimeoutMillis",
                       "fun Modifier.fileDropTarget(", "fun Modifier.fileDragSource(",
                       "fun FloatingDragGhost(", "ROOT_DROP_TARGET_ID"):
             self.assertIn(token, dnd)

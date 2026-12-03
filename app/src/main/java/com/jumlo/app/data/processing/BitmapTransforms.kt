@@ -353,6 +353,7 @@ object BitmapTransforms {
         settings: ImageConversionSettings,
         targetBytes: Long,
         maxBitmapBytes: Long,
+        maxAllowedBytes: Long = 0L,
         checkCancel: () -> Unit = {}
     ): Long {
         checkCancel()
@@ -360,30 +361,43 @@ object BitmapTransforms {
         val base = settings.copy(format = effectiveFmt)
         if (base.quality >= 96) {
             encode(bitmap, destination, base, maxBitmapBytes, checkCancel)
-            return destination.length()
+            val sz = destination.length()
+            if (maxAllowedBytes > 0L && !ImageWorkPolicy.meetsStrictBound(sz, maxAllowedBytes)) {
+                destination.delete()
+                throw ImageSizeBoundException(maxAllowedBytes, sz)
+            }
+            return sz
         }
         var low = 5
         var high = base.quality.coerceIn(5, 95)
-        var bestSize = Long.MAX_VALUE
+        var bestWithinTarget = -1L
+        var bestSmallest = Long.MAX_VALUE
         val tmp = File(destination.parentFile, ".cmp-${java.util.UUID.randomUUID()}.tmp")
+        fun recordCandidate(sz: Long) {
+            // Prefer highest quality (largest byte count) that still fits <= targetBytes; otherwise keep smallest.
+            val betterWithinTarget = sz <= targetBytes && sz > bestWithinTarget
+            val betterFallback = bestWithinTarget < 0L && sz < bestSmallest
+            if (betterWithinTarget || betterFallback) {
+                if (sz <= targetBytes) bestWithinTarget = sz
+                if (sz < bestSmallest) bestSmallest = sz
+                java.nio.file.Files.move(
+                    tmp.toPath(),
+                    destination.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+        }
         try {
-            // Binary search quality first (max 4 passes, stopping once safely within 85..100% of targetBytes).
+            // Binary search quality first (max 5 passes, stopping once safely within 88..100% of targetBytes).
             var attempts = 0
-            while (low <= high && attempts < 4) {
+            while (low <= high && attempts < 5) {
                 checkCancel()
                 attempts++
                 val mid = (low + high) / 2
                 encode(bitmap, tmp, base.copy(quality = mid), maxBitmapBytes, checkCancel)
                 val sz = tmp.length()
-                if (sz < bestSize) {
-                    bestSize = sz
-                    java.nio.file.Files.move(
-                        tmp.toPath(),
-                        destination.toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                    )
-                }
-                if (sz <= targetBytes && sz >= (targetBytes * 85L) / 100L) break
+                recordCandidate(sz)
+                if (sz <= targetBytes && sz >= (targetBytes * 88L) / 100L) break
                 if (sz <= targetBytes) {
                     low = mid + 1
                 } else {
@@ -394,9 +408,10 @@ object BitmapTransforms {
             var ownedCurrent = false
             try {
                 for (scaleStep in 0 until 2) {
-                    if (bestSize <= targetBytes || current.width <= 256 || current.height <= 256) break
+                    val bestSoFar = if (bestWithinTarget >= 0L) bestWithinTarget else bestSmallest
+                    if (bestSoFar <= targetBytes || current.width <= 256 || current.height <= 256) break
                     checkCancel()
-                    val ratio = kotlin.math.sqrt(targetBytes.toDouble() / bestSize.toDouble()).toFloat().coerceIn(0.25f, 0.92f)
+                    val ratio = kotlin.math.sqrt(targetBytes.toDouble() / bestSoFar.toDouble()).toFloat().coerceIn(0.25f, 0.92f)
                     val nw = (current.width * ratio).toInt().coerceAtLeast(256)
                     val nh = (current.height * ratio).toInt().coerceAtLeast(256)
                     if (nw == current.width && nh == current.height) break
@@ -408,15 +423,7 @@ object BitmapTransforms {
                     ownedCurrent = true
                     val stepQuality = base.quality.coerceIn(10, 80)
                     encode(current, tmp, base.copy(quality = stepQuality), maxBitmapBytes, checkCancel)
-                    val sz = tmp.length()
-                    if (sz < bestSize) {
-                        bestSize = sz
-                        java.nio.file.Files.move(
-                            tmp.toPath(),
-                            destination.toPath(),
-                            java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                        )
-                    }
+                    recordCandidate(tmp.length())
                 }
             } finally {
                 if (ownedCurrent && !current.isRecycled) current.recycle()
@@ -424,7 +431,12 @@ object BitmapTransforms {
             if (!destination.exists() || destination.length() <= 0L) {
                 encode(bitmap, destination, base, maxBitmapBytes, checkCancel)
             }
-            return destination.length()
+            val finalSize = destination.length()
+            if (maxAllowedBytes > 0L && !ImageWorkPolicy.meetsStrictBound(finalSize, maxAllowedBytes)) {
+                destination.delete()
+                throw ImageSizeBoundException(maxAllowedBytes, finalSize)
+            }
+            return finalSize
         } finally {
             tmp.delete()
         }

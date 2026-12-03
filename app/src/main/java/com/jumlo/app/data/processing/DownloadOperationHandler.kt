@@ -379,7 +379,7 @@ class DownloadOperationHandler @Inject constructor(
                 } catch(cancel:CancellationException) { throw cancel }
                 catch(error:Exception) {
                     val code=if(stableError(error)=="MISSING_RESUME_VALIDATOR") "DOWNLOAD_RESTART_REQUIRED" else stableError(error)
-                    if(code in setOf("WIFI_REQUIRED","UNMETERED_NETWORK_REQUIRED","DOWNLOAD_RESTART_REQUIRED")) throw OperationFailure(code)
+                    if(code in setOf("WIFI_REQUIRED","UNMETERED_NETWORK_REQUIRED","DOWNLOAD_RESTART_REQUIRED","CLEARTEXT_CONSENT_REQUIRED","NETWORK_UNAVAILABLE")) throw OperationFailure(code)
                     outcomes+=ItemOutcome(key,ItemStatus.FAILED,errorCode=code)
                 }
                 catch(_:OutOfMemoryError) {

@@ -38,37 +38,46 @@ internal fun ImageComparisonPreview(original:Bitmap,edited:Bitmap) {
     val label=stringResource(R.string.studio_preview_comparison)
     val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
     Column(Modifier.testTag("preview.bitmap"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().height(320.dp).clip(QuietTheme.shapes.thumbnail)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .testTag("image.comparison").semantics {contentDescription=label}
-            .pointerInput(original,edited,rtl) {
-                detectHorizontalDragGestures {change,_ ->
-                    if(size.width<=0) return@detectHorizontalDragGestures
-                    val physical=(change.position.x/size.width).coerceIn(0f,1f)
-                    change.consume();split=if(rtl) 1f-physical else physical
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().heightIn(max = 320.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val base = edited.takeUnless { it.isRecycled } ?: original.takeUnless { it.isRecycled }
+            val aspect = if (base != null && base.width > 0 && base.height > 0) base.width.toFloat() / base.height else 1f
+            val boxW = minOf(maxWidth, 320.dp * aspect)
+            val boxH = (boxW / aspect).coerceAtMost(320.dp)
+            Box(Modifier.size(boxW, boxH).clip(QuietTheme.shapes.thumbnail)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .testTag("image.comparison").semantics {contentDescription=label}
+                .pointerInput(original,edited,rtl) {
+                    detectHorizontalDragGestures {change,_ ->
+                        if(size.width<=0) return@detectHorizontalDragGestures
+                        val physical=(change.position.x/size.width).coerceIn(0f,1f)
+                        change.consume();split=if(rtl) 1f-physical else physical
+                    }
+                }) {
+                if(!edited.isRecycled) {
+                    val editedBitmap=remember(edited) {edited.asImageBitmap()}
+                    Image(editedBitmap,null,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                 }
-            }) {
-            if(!edited.isRecycled) {
-                val editedBitmap=remember(edited) {edited.asImageBitmap()}
-                Image(editedBitmap,null,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
-            }
-            if(!original.isRecycled) {
-                val originalBitmap=remember(original) {original.asImageBitmap()}
-                Image(originalBitmap,null,Modifier.fillMaxSize().drawWithContent {
-                val boundary=size.width*(if(rtl) 1f-split else split)
-                clipRect(left=if(rtl) boundary else 0f,right=if(rtl) size.width else boundary) {this@drawWithContent.drawContent()}
-            },contentScale=ContentScale.Fit)
-            }
-            Canvas(Modifier.fillMaxSize()) {
-                val x=size.width*(if(rtl) 1f-split else split)
-                drawLine(Color.Black.copy(alpha=.35f),Offset(x,0f),Offset(x,size.height),5.dp.toPx())
-                drawLine(Color.White,Offset(x,0f),Offset(x,size.height),2.dp.toPx())
-                drawCircle(Color.White,14.dp.toPx(),Offset(x,size.height/2))
-                drawLine(Color.Black,Offset(x-4.dp.toPx(),size.height/2),Offset(x+4.dp.toPx(),size.height/2),2.dp.toPx())
-            }
-            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.studio_before),Modifier.background(Color.Black.copy(alpha=.7f),QuietTheme.shapes.thumbnail).padding(6.dp),color=Color.White,style=QuietTheme.typography.metadataStrong)
-                Text(stringResource(R.string.studio_after),Modifier.background(Color.Black.copy(alpha=.7f),QuietTheme.shapes.thumbnail).padding(6.dp),color=Color.White,style=QuietTheme.typography.metadataStrong)
+                if(!original.isRecycled) {
+                    val originalBitmap=remember(original) {original.asImageBitmap()}
+                    Image(originalBitmap,null,Modifier.fillMaxSize().drawWithContent {
+                    val boundary=size.width*(if(rtl) 1f-split else split)
+                    clipRect(left=if(rtl) boundary else 0f,right=if(rtl) size.width else boundary) {this@drawWithContent.drawContent()}
+                },contentScale=ContentScale.Fit)
+                }
+                Canvas(Modifier.fillMaxSize()) {
+                    val x=size.width*(if(rtl) 1f-split else split)
+                    drawLine(Color.Black.copy(alpha=.35f),Offset(x,0f),Offset(x,size.height),5.dp.toPx())
+                    drawLine(Color.White,Offset(x,0f),Offset(x,size.height),2.dp.toPx())
+                    drawCircle(Color.White,14.dp.toPx(),Offset(x,size.height/2))
+                    drawLine(Color.Black,Offset(x-4.dp.toPx(),size.height/2),Offset(x+4.dp.toPx(),size.height/2),2.dp.toPx())
+                }
+                Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.studio_before),Modifier.background(Color.Black.copy(alpha=.7f),QuietTheme.shapes.thumbnail).padding(6.dp),color=Color.White,style=QuietTheme.typography.metadataStrong)
+                    Text(stringResource(R.string.studio_after),Modifier.background(Color.Black.copy(alpha=.7f),QuietTheme.shapes.thumbnail).padding(6.dp),color=Color.White,style=QuietTheme.typography.metadataStrong)
+                }
             }
         }
         Slider(split,{split=it},modifier=Modifier.testTag("image.comparison.slider").semantics {contentDescription=label})

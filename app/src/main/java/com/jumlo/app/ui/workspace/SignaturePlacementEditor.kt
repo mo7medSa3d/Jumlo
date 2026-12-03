@@ -65,13 +65,30 @@ internal fun SignaturePlacementEditor(vm:AppViewModel,sourceId:String,signatureI
     fun updatePlacement(id:String,change:(PdfSignaturePlacement)->PdfSignaturePlacement) {
         latestEdit {current->current.copy(signaturePlacements=current.signaturePlacements.map {if(it.id==id) change(it) else it})}
     }
-    LaunchedEffect(sourceId,signatureId) {
-        if(signatureId!=null && latestDraft.signaturePlacements.isEmpty()) {
-            fun fraction(raw:String,fallback:Double)=WorkspaceDraft.normalizeDigits(raw).toDoubleOrNull()?.coerceIn(0.0,1.0) ?: fallback
-            val current=latestDraft
-            val placement=PdfSignaturePlacement(UUID.randomUUID().toString(),page,
-                fraction(current.cropLeft,.6),fraction(current.cropTop,.75),fraction(current.cropRight,.95),fraction(current.cropBottom,.95),current.signatureRotationDegrees)
-            replace(listOf(placement));selectedId=placement.id
+    LaunchedEffect(sourceId, signatureId) {
+        if (signatureId != null && latestDraft.signaturePlacements.isEmpty()) {
+            fun fraction(raw: String, fallback: Double) = WorkspaceDraft.normalizeDigits(raw).toDoubleOrNull()?.coerceIn(0.0, 1.0) ?: fallback
+            val current = latestDraft
+            val placement = PdfSignaturePlacement(
+                UUID.randomUUID().toString(),
+                page,
+                fraction(current.cropLeft, .6),
+                fraction(current.cropTop, .75),
+                fraction(current.cropRight, .95),
+                fraction(current.cropBottom, .95),
+                current.signatureRotationDegrees
+            )
+            replace(listOf(placement)); selectedId = placement.id
+        }
+    }
+    val loadedCount = frame?.getOrNull()?.count
+    LaunchedEffect(sourceId, loadedCount) {
+        if (loadedCount != null && loadedCount >= 1) {
+            if (page > loadedCount) page = loadedCount
+            val currentPlacements = latestDraft.signaturePlacements
+            if (currentPlacements.any { it.page > loadedCount || it.page < 1 }) {
+                replace(currentPlacements.map { p -> p.copy(page = p.page.coerceIn(1, loadedCount)) })
+            }
         }
     }
     val placements=draft.signaturePlacements
@@ -132,27 +149,40 @@ internal fun SignaturePlacementEditor(vm:AppViewModel,sourceId:String,signatureI
                     Icon(Icons.Rounded.Delete,stringResource(R.string.action_delete))
                 }
             }
-            selected?.let {item ->
-                InteractiveIntSlider(stringResource(R.string.watermark_rotation),item.rotationDegrees.roundToInt(),-180,180,0) {rotation ->
-                    updatePlacement(item.id) {it.copy(rotationDegrees=rotation.toFloat())}
+            selected?.let { item ->
+                var sliderSnapshotTaken by remember(item.id) { mutableStateOf(false) }
+                InteractiveIntSlider(stringResource(R.string.watermark_rotation), item.rotationDegrees.roundToInt(), -180, 180, 0) { rotation ->
+                    if (!sliderSnapshotTaken) {
+                        record(placements)
+                        sliderSnapshotTaken = true
+                    }
+                    updatePlacement(item.id) { it.copy(rotationDegrees = rotation.toFloat()) }
                 }
-                InteractiveIntSlider(stringResource(R.string.watermark_size),((item.right-item.left)*100).roundToInt(),5,90,35) {percent->
-                    val width=percent/100.0;val ratio=((item.bottom-item.top).coerceAtLeast(0.01)/(item.right-item.left).coerceAtLeast(0.01)).coerceIn(0.05,20.0)
-                    val height=(width*ratio).coerceIn(0.02,.95);val actualWidth=(height/ratio).coerceIn(0.02,.95)
-                    val cx=((item.left+item.right)/2).coerceIn(actualWidth/2,1-actualWidth/2)
-                    val cy=((item.top+item.bottom)/2).coerceIn(height/2,1-height/2)
-                    updatePlacement(item.id) {it.copy(left=cx-actualWidth/2,right=cx+actualWidth/2,top=cy-height/2,bottom=cy+height/2)}
+                InteractiveIntSlider(stringResource(R.string.watermark_size), ((item.right - item.left) * 100).roundToInt(), 5, 90, 35) { percent ->
+                    if (!sliderSnapshotTaken) {
+                        record(placements)
+                        sliderSnapshotTaken = true
+                    }
+                    val width = percent / 100.0; val ratio = ((item.bottom - item.top).coerceAtLeast(0.01) / (item.right - item.left).coerceAtLeast(0.01)).coerceIn(0.05, 20.0)
+                    val height = (width * ratio).coerceIn(0.02, .95); val actualWidth = (height / ratio).coerceIn(0.02, .95)
+                    val cx = ((item.left + item.right) / 2).coerceIn(actualWidth / 2, 1 - actualWidth / 2)
+                    val cy = ((item.top + item.bottom) / 2).coerceIn(height / 2, 1 - height / 2)
+                    updatePlacement(item.id) { it.copy(left = cx - actualWidth / 2, right = cx + actualWidth / 2, top = cy - height / 2, bottom = cy + height / 2) }
                 }
             }
-            TextButton(onClick={showPad=!showPad}) {Text(stringResource(R.string.studio_signature_replace))}
+            TextButton(onClick = { showPad = !showPad }) { Text(stringResource(R.string.studio_signature_replace)) }
         }
-        if(signatureId==null || showPad) {
-            SignaturePad {file->
-                signatureId?.let(vm::removeSource)
-                vm.intakeLocalFile(file,"signature.png","image/png");showPad=false
+        if (signatureId == null || showPad) {
+            SignaturePad { file ->
+                vm.intakeLocalFile(file, "signature.png", "image/png", replaceId = signatureId)
+                showPad = false
             }
             FilledTonalButton(
-                onClick = onImportImage,
+                onClick = {
+                    signatureId?.let(vm::removeSource)
+                    showPad = false
+                    onImportImage()
+                },
                 shape = QuietTheme.shapes.pill,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {

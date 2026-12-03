@@ -46,7 +46,7 @@ internal fun modernToolIconRes(name: String): Int =
         "document_scanner" -> R.drawable.ic_tool_scan_doc
         "badge", "id_card" -> R.drawable.ic_prism_id_card
         "content_cut", "cut", "scissors" -> R.drawable.ic_tool_pdf_05
-        "bolt", "auto_fix", "flash_on", "magic", "build_circle" -> R.drawable.ic_prism_sparkles
+        "bolt", "auto_fix", "auto_fix_high", "flash_on", "magic", "build_circle" -> R.drawable.ic_prism_sparkles
         "language", "translate", "webpage" -> R.drawable.ic_prism_globe
         "info" -> R.drawable.ic_prism_info
         "draw" -> R.drawable.ic_tool_pdf_signature

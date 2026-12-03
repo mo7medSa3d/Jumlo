@@ -9,7 +9,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -72,7 +74,7 @@ fun ScanScreen(
     onBackInterceptChange: ((Boolean) -> Unit)? = null
 ) {
     var format by rememberSaveable(initialMode) { mutableStateOf<String?>(initialMode) }
-    val scanOwnsBack = format == "id_card" && initialMode != "id_card"
+    val scanOwnsBack = format != null && initialMode == null
     androidx.activity.compose.BackHandler(enabled = scanOwnsBack) { format = null }
     DisposableEffect(scanOwnsBack) {
         onBackInterceptChange?.invoke(scanOwnsBack)
@@ -81,69 +83,85 @@ fun ScanScreen(
     if (format == null) {
         var selectedMode by rememberSaveable { mutableStateOf("pdf") }
         Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color(0xFF0B0E14)) {
-            Column(
-                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.scan_back), tint = androidx.compose.ui.graphics.Color.White)
-                    }
-                    Surface(shape = QuietTheme.shapes.pill, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)) {
-                        Text(stringResource(R.string.scan_hd_badge), style = QuietTheme.typography.metadataStrong, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f),
-                        modifier = Modifier.size(84.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.DocumentScanner, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = maxHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.scan_back), tint = androidx.compose.ui.graphics.Color.White)
+                        }
+                        Surface(shape = QuietTheme.shapes.pill, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)) {
+                            Text(stringResource(R.string.scan_hd_badge), style = QuietTheme.typography.metadataStrong, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
                         }
                     }
-                    Text(stringResource(R.string.scan_choose_format), style = QuietTheme.typography.sectionTitle, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.semantics { heading() })
-                    if (externalBusy) LinearProgressIndicator(Modifier.fillMaxWidth(0.7f))
-                }
-                Spacer(Modifier.weight(1f))
-                val scanModes = remember {
-                    listOf(
-                        Triple("pdf", R.string.scan_save_pdf, "scan.format.pdf"),
-                        Triple("jpg", R.string.scan_save_jpg, "scan.format.jpg"),
-                        Triple("id_card", R.string.scan_id_card_title, "scan.format.idcard")
-                    )
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.padding(bottom = 18.dp)) {
-                    items(scanModes, key = { it.first }, contentType = { "scan-mode-chip" }) { (mode, labelRes, tag) ->
-                        val active = selectedMode == mode
+                    Spacer(Modifier.weight(1f, fill = true))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 12.dp)) {
                         Surface(
-                            onClick = { selectedMode = mode; format = mode },
-                            enabled = !externalBusy,
-                            shape = QuietTheme.shapes.pill,
-                            color = if (active) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
-                            modifier = Modifier.testTag(tag)
+                            shape = CircleShape,
+                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f),
+                            modifier = Modifier.size(84.dp)
                         ) {
-                            Text(
-                                stringResource(labelRes),
-                                maxLines = 1,
-                                style = QuietTheme.typography.metadataStrong,
-                                color = androidx.compose.ui.graphics.Color.White,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.DocumentScanner, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+                            }
+                        }
+                        Text(stringResource(R.string.scan_choose_format), style = QuietTheme.typography.sectionTitle, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.semantics { heading() })
+                        if (externalBusy) LinearProgressIndicator(Modifier.fillMaxWidth(0.7f))
+                    }
+                    Spacer(Modifier.weight(1f, fill = true))
+                    val scanModes = remember {
+                        listOf(
+                            Triple("pdf", R.string.scan_save_pdf, "scan.format.pdf"),
+                            Triple("jpg", R.string.scan_save_jpg, "scan.format.jpg"),
+                            Triple("id_card", R.string.scan_id_card_title, "scan.format.idcard")
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.padding(bottom = 18.dp)) {
+                        items(scanModes, key = { it.first }, contentType = { "scan-mode-chip" }) { (mode, labelRes, tag) ->
+                            val active = selectedMode == mode
+                            Surface(
+                                onClick = {
+                                    if (selectedMode == mode) {
+                                        if (!externalBusy) format = mode
+                                    } else {
+                                        selectedMode = mode
+                                    }
+                                },
+                                enabled = !externalBusy,
+                                shape = QuietTheme.shapes.pill,
+                                color = if (active) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+                                modifier = Modifier.testTag(tag)
+                            ) {
+                                Text(
+                                    stringResource(labelRes),
+                                    maxLines = 1,
+                                    style = QuietTheme.typography.metadataStrong,
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
+                    val startScanLabel = stringResource(R.string.scan_title)
+                    Surface(
+                        onClick = { if (!externalBusy) format = selectedMode },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        border = androidx.compose.foundation.BorderStroke(4.dp, MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.padding(bottom = 8.dp).size(72.dp).semantics { contentDescription = startScanLabel }
+                    ) {}
+                    Spacer(Modifier.height(10.dp))
                 }
-                val startScanLabel = stringResource(R.string.scan_title)
-                Surface(
-                    onClick = { if (!externalBusy) format = selectedMode },
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = androidx.compose.ui.graphics.Color.White,
-                    border = androidx.compose.foundation.BorderStroke(4.dp, MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.padding(bottom = 8.dp).size(72.dp).semantics { contentDescription = startScanLabel }
-                ) {}
-                Spacer(Modifier.height(10.dp))
             }
         }
     } else if (format == "id_card") {
@@ -151,7 +169,9 @@ fun ScanScreen(
     } else {
         SmartDocumentScanLauncher(
             onScannedPdf = onScannedPdf, onScannedJpegs = onScannedJpegs,
-            jpegOutput = format == "jpg", onBack = onBack, externalBusy = externalBusy
+            jpegOutput = format == "jpg",
+            onBack = { if (initialMode != null) onBack() else format = null },
+            externalBusy = externalBusy
         )
     }
 }
@@ -228,7 +248,7 @@ fun SignaturePad(onSaved: (File) -> Unit) {
                             }
                         },
                         onDragEnd = {
-                            if (size.width > 0 && activePoints.size >= 2) {
+                            if (size.width > 0 && activePoints.isNotEmpty()) {
                                 strokes = strokes + SignatureStroke(activePoints.toList(), latestInk, latestPen / size.width)
                                 undone = emptyList()
                             }
@@ -238,7 +258,11 @@ fun SignaturePad(onSaved: (File) -> Unit) {
                     )
                 }) {
                 fun drawStroke(points: List<Offset>, color: Int, width: Float) {
-                    if (points.size < 2) return
+                    if (points.isEmpty()) return
+                    if (points.size == 1) {
+                        drawCircle(Color(color), radius = width * 0.5f, center = Offset(points[0].x * size.width, points[0].y * size.height))
+                        return
+                    }
                     strokePath.reset()
                     strokePath.moveTo(points[0].x * size.width, points[0].y * size.height)
                     for (i in 1 until points.size) {
@@ -303,7 +327,15 @@ fun SignaturePad(onSaved: (File) -> Unit) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(library, key = { it.name }, contentType = { "signature" }) { file ->
                     val bitmap by produceState<Bitmap?>(null, file) {
-                        value = withContext(Dispatchers.IO) { try { BitmapFactory.decodeFile(file.path) } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } }
+                        value = withContext(Dispatchers.IO) {
+                            try {
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeFile(file.path, bounds)
+                                var sample = 1
+                                while (bounds.outWidth / sample > 480 || bounds.outHeight / sample > 480) sample *= 2
+                                BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+                            } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
+                        }
                     }
                     DisposeOwnedPreviewBitmap(bitmap)
                     Column(Modifier.width(148.dp)) {

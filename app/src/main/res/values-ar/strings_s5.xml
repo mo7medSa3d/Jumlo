@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ocr_auto_detect_status">كشف تلقائي · العربية والإنجليزية</string>
+    <string name="ocr_script_auto">تلقائي</string>
+    <string name="ocr_script_arabic">العربية</string>
+    <string name="ocr_script_latin">لاتيني</string>
+    <string name="ocr_script_chinese">الصينية</string>
+    <string name="ocr_script_japanese">اليابانية</string>
+    <string name="ocr_script_korean">الكورية</string>
+    <string name="ocr_script_devanagari">ديفاناغاري</string>
 </resources>

@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -153,35 +154,35 @@ internal class RemoteExtractorRuntime(
             .getOrElse { throw OperationFailure("MEDIA_EXTRACTION_FAILED") }
         val formats = (root["formats"] as? JsonArray).orEmpty().mapNotNull { element ->
             val entry = element as? JsonObject ?: return@mapNotNull null
-            val id = entry["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val id = entry["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             MediaFormat(
                 id = id,
-                extension = entry["ext"]?.jsonPrimitive?.content ?: "mp4",
-                videoCodec = entry["vcodec"]?.jsonPrimitive?.content ?: "none",
-                audioCodec = entry["acodec"]?.jsonPrimitive?.content ?: "none",
-                width = entry["width"]?.jsonPrimitive?.content?.toIntOrNull(),
-                height = entry["height"]?.jsonPrimitive?.content?.toIntOrNull(),
+                extension = entry["ext"]?.jsonPrimitive?.contentOrNull ?: "mp4",
+                videoCodec = entry["vcodec"]?.jsonPrimitive?.contentOrNull ?: "none",
+                audioCodec = entry["acodec"]?.jsonPrimitive?.contentOrNull ?: "none",
+                width = entry["width"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
+                height = entry["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
                 fps = entry["fps"]?.jsonPrimitive?.doubleOrNull,
                 bitrateKbps = entry["vbr"]?.jsonPrimitive?.doubleOrNull,
                 audioBitrateKbps = entry["abr"]?.jsonPrimitive?.doubleOrNull,
                 bytes = entry["filesize"]?.jsonPrimitive?.longOrNull,
                 approximateBytes = entry["filesize_approx"]?.jsonPrimitive?.longOrNull,
-                protocol = entry["protocol"]?.jsonPrimitive?.content ?: "https",
-                language = entry["language"]?.jsonPrimitive?.content,
+                protocol = entry["protocol"]?.jsonPrimitive?.contentOrNull ?: "https",
+                language = entry["language"]?.jsonPrimitive?.contentOrNull,
                 drm = entry["drm"]?.jsonPrimitive?.booleanOrNull ?: false
             )
         }
         if (formats.isEmpty()) throw OperationFailure("MEDIA_NO_USABLE_FORMAT")
         return MediaAsset(
-            id = root["id"]?.jsonPrimitive?.content ?: "remote",
-            extractor = root["extractor"]?.jsonPrimitive?.content ?: "remote",
-            title = root["title"]?.jsonPrimitive?.content ?: "media",
+            id = root["id"]?.jsonPrimitive?.contentOrNull ?: "remote",
+            extractor = root["extractor"]?.jsonPrimitive?.contentOrNull ?: "remote",
+            title = root["title"]?.jsonPrimitive?.contentOrNull ?: "media",
             durationSeconds = (root["duration"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it>=0 },
             formats = formats,
             isLive = root["isLive"]?.jsonPrimitive?.booleanOrNull ?: false,
             isPlaylist = root["isPlaylist"]?.jsonPrimitive?.booleanOrNull ?: false,
-            uploader = root["uploader"]?.jsonPrimitive?.content,
-            thumbnailUrl = root["thumbnail"]?.jsonPrimitive?.content?.takeIf {
+            uploader = root["uploader"]?.jsonPrimitive?.contentOrNull,
+            thumbnailUrl = root["thumbnail"]?.jsonPrimitive?.contentOrNull?.takeIf {
                 it.startsWith("https://") && it.length <= 4096 && !it.contains("secret=", ignoreCase = true)
             }
         )

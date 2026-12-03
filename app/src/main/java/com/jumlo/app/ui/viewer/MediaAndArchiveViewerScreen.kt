@@ -23,13 +23,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.jumlo.app.R
@@ -45,7 +50,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 private data class ZipPreviewEntry(val name: String, val sizeBytes: Long, val isDirectory: Boolean)
@@ -129,6 +136,7 @@ private fun ImageInAppViewer(
     val context = LocalContext.current
     var scale by remember(uri) { mutableFloatStateOf(1f) }
     var offset by remember(uri) { mutableStateOf(Offset.Zero) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
 
     Column(Modifier.fillMaxSize()) {
         Box(
@@ -137,6 +145,7 @@ private fun ImageInAppViewer(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .clipToBounds()
+                .onSizeChanged { viewportSize = it }
                 .pointerInput(uri) {
                     detectTapGestures(
                         onDoubleTap = {
@@ -149,11 +158,18 @@ private fun ImageInAppViewer(
                         }
                     )
                 }
-                .pointerInput(uri) {
+                .pointerInput(uri, viewportSize) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         val nextScale = (scale * zoom).coerceIn(1f, 5f)
                         scale = nextScale
-                        offset = if (nextScale <= 1.02f) Offset.Zero else offset + pan
+                        if (nextScale <= 1.02f) {
+                            offset = Offset.Zero
+                        } else {
+                            val maxX = viewportSize.width * (nextScale - 1f) * 0.5f
+                            val maxY = viewportSize.height * (nextScale - 1f) * 0.5f
+                            val next = offset + pan
+                            offset = Offset(next.x.coerceIn(-maxX, maxX), next.y.coerceIn(-maxY, maxY))
+                        }
                     }
                 },
             contentAlignment = Alignment.Center
@@ -202,13 +218,28 @@ private fun ImageInAppViewer(
 @Composable
 private fun AudioInAppPlayer(uri: String, title: String) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val colors = MaterialTheme.colorScheme
     var playing by remember(uri) { mutableStateOf(false) }
+    var scrubbing by remember(uri) { mutableStateOf(false) }
     var ready by remember(uri) { mutableStateOf(false) }
     var failed by remember(uri) { mutableStateOf(false) }
     var durationMs by remember(uri) { mutableIntStateOf(0) }
     var positionMs by remember(uri) { mutableIntStateOf(0) }
     val playerState = remember(uri) { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(lifecycleOwner, uri) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                playerState.value?.let { mp ->
+                    runCatching { if (mp.isPlaying) mp.pause() }
+                }
+                playing = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     DisposableEffect(uri) {
         val mp = MediaPlayer()
@@ -246,8 +277,8 @@ private fun AudioInAppPlayer(uri: String, title: String) {
         }
     }
 
-    LaunchedEffect(playing, ready) {
-        while (playing && ready && isActive) {
+    LaunchedEffect(playing, ready, scrubbing) {
+        while (playing && ready && !scrubbing && isActive) {
             playerState.value?.let { mp ->
                 runCatching { positionMs = mp.currentPosition.coerceAtLeast(0) }
             }
@@ -289,8 +320,12 @@ private fun AudioInAppPlayer(uri: String, title: String) {
                     Slider(
                         value = positionMs.coerceIn(0, maxDur).toFloat(),
                         onValueChange = { pos ->
+                            scrubbing = true
                             positionMs = pos.toInt()
+                        },
+                        onValueChangeFinished = {
                             playerState.value?.let { runCatching { it.seekTo(positionMs) } }
+                            scrubbing = false
                         },
                         valueRange = 0f..maxDur.toFloat(),
                         enabled = ready,
@@ -335,6 +370,22 @@ private fun AudioInAppPlayer(uri: String, title: String) {
 
 @Composable
 private fun VideoInAppPlayer(uri: String) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var failed by remember(uri) { mutableStateOf(false) }
+    var loading by remember(uri) { mutableStateOf(true) }
+    var boundUri by remember { mutableStateOf<String?>(null) }
+    val viewState = remember { mutableStateOf<VideoView?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewState.value?.let { runCatching { if (it.isPlaying) it.pause() } }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -344,18 +395,46 @@ private fun VideoInAppPlayer(uri: String) {
         AndroidView(
             factory = { ctx ->
                 VideoView(ctx).apply {
+                    viewState.value = this
                     val controller = MediaController(ctx)
                     controller.setAnchorView(this)
                     setMediaController(controller)
-                    setVideoURI(Uri.parse(uri))
                     setOnPreparedListener { mp ->
+                        loading = false
+                        failed = false
                         mp.isLooping = false
                         start()
                     }
+                    setOnErrorListener { _, _, _ ->
+                        loading = false
+                        failed = true
+                        true
+                    }
+                    boundUri = uri
+                    setVideoURI(Uri.parse(uri))
                 }
+            },
+            update = { view ->
+                if (boundUri != uri) {
+                    boundUri = uri
+                    failed = false
+                    loading = true
+                    runCatching { view.stopPlayback() }
+                    view.setVideoURI(Uri.parse(uri))
+                }
+            },
+            onRelease = { view ->
+                if (viewState.value === view) viewState.value = null
+                runCatching { view.stopPlayback() }
             },
             modifier = Modifier.fillMaxSize()
         )
+        if (loading && !failed) {
+            CircularProgressIndicator(color = Color.White)
+        }
+        if (failed) {
+            Text(stringResource(R.string.msg_preview_unavailable), color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
@@ -366,18 +445,36 @@ private fun ZipArchiveInspector(uri: String, onExtractZip: (() -> Unit)?) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val list = mutableListOf<ZipPreviewEntry>()
-                val input = context.contentResolver.openInputStream(Uri.parse(uri))
-                    ?: error("ARCHIVE_UNREADABLE")
-                input.use { stream ->
-                    ZipInputStream(stream).use { zip ->
-                        while (list.size < 1000) {
-                            val entry = zip.nextEntry ?: break
-                            list += ZipPreviewEntry(entry.name, entry.size.coerceAtLeast(0L), entry.isDirectory)
-                            zip.closeEntry()
+                val tmp = File.createTempFile("zip-inspect-", ".zip", context.cacheDir)
+                try {
+                    val input = context.contentResolver.openInputStream(Uri.parse(uri))
+                        ?: error("ARCHIVE_UNREADABLE")
+                    input.use { src -> tmp.outputStream().use { dst -> src.copyTo(dst) } }
+                    val readViaCentralDir = runCatching {
+                        ZipFile(tmp).use { zf ->
+                            val e = zf.entries()
+                            while (e.hasMoreElements() && list.size < 2000) {
+                                val entry = e.nextElement()
+                                list += ZipPreviewEntry(entry.name, entry.size.coerceAtLeast(0L), entry.isDirectory)
+                            }
+                        }
+                    }.isSuccess
+                    if (!readViaCentralDir || list.isEmpty()) {
+                        list.clear()
+                        tmp.inputStream().use { stream ->
+                            ZipInputStream(stream).use { zip ->
+                                while (list.size < 2000) {
+                                    val entry = zip.nextEntry ?: break
+                                    list += ZipPreviewEntry(entry.name, entry.size.coerceAtLeast(0L), entry.isDirectory)
+                                    zip.closeEntry()
+                                }
+                            }
                         }
                     }
+                    list
+                } finally {
+                    tmp.delete()
                 }
-                list
             }
         }
     }

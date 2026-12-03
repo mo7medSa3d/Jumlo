@@ -12,7 +12,8 @@ class WatermarkStudioContracts(unittest.TestCase):
     def test_real_tool_routes_to_visual_editor(self):
         workspace=(SRC/'ui/workspace/WorkspaceScreen.kt').read_text(encoding="utf-8")
         self.assertIn('VisualWatermarkEditor(vm,editorSource.id,form,vm::updateForm,overlayImage?.id,onPhotos)',workspace)
-        self.assertIn('VisualWatermarkEditor(vm,queue.first().id,form,vm::updateForm,queue.getOrNull(1)?.id?.takeIf {form.flag1},onPhotos)',workspace)
+        self.assertIn('val logoId = queue.getOrNull(1)?.id?.takeIf { form.flag1 }',workspace)
+        self.assertIn('VisualWatermarkEditor(vm, baseId, form, vm::updateForm, logoId, onPhotos)',workspace)
         self.assertIn('pdf_stamp',workspace)
     def test_styles_are_serialized_and_consumed(self):
         draft=(SRC/'model/WorkspaceDraft.kt').read_text(encoding="utf-8")

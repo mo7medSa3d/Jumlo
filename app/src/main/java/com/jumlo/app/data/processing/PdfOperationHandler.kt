@@ -288,8 +288,12 @@ import kotlin.math.roundToInt
                         val reqQuality = s.optInt("jpegQuality", 80)
                         val explicitTarget = s.optLong("targetBytes", 0L)
                         val strengthPct = (((95 - reqQuality.coerceIn(8, 95)) * 99.0 / 87.0).toInt() + 1).coerceIn(1, 100)
-                        val autoTarget = if (explicitTarget > 0L) explicitTarget
-                            else (src.length() * (100 - strengthPct).coerceIn(1, 95) / 100.0).toLong().coerceAtLeast(8_192L)
+                        // Best Quality / low strength (< 45%) honors user DPI/quality without aggressive 96 DPI fallback.
+                        val autoTarget = when {
+                            explicitTarget > 0L -> explicitTarget
+                            strengthPct >= 45 -> (src.length() * (100 - strengthPct).coerceIn(1, 95) / 100.0).toLong().coerceAtLeast(8_192L)
+                            else -> 0L
+                        }
                         skippedImages=compressPdfGuaranteedSmaller(src,ticket.stageFile,reqDpi,reqQuality,autoTarget,context)
                     }
                     // Only measured output bytes decide whether compression saved space.

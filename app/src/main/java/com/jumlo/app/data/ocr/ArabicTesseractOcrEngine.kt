@@ -2,6 +2,7 @@ package com.jumlo.app.data.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.jumlo.app.core.OcrTextPolicy
 import com.jumlo.app.data.jobs.OperationFailure
@@ -77,7 +78,25 @@ class ArabicTesseractOcrEngine @Inject constructor(
                         api.setVariable("tessedit_do_invert", "0")
                         api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
                         api.setImage(prepared)
-                        api.utF8Text.orEmpty()
+                        var best = api.utF8Text.orEmpty()
+                        fun letterScore(s: String) = s.count { it.isLetterOrDigit() }
+                        if (letterScore(best) < 3 && minOf(prepared.width, prepared.height) >= 200) {
+                            // Try 90/270/180 quarter-turn fallback if page was sideways/upside-down.
+                            for (deg in intArrayOf(90, 270, 180)) {
+                                api.clear()
+                                val m = Matrix().apply { postRotate(deg.toFloat()) }
+                                val turned = Bitmap.createBitmap(prepared, 0, 0, prepared.width, prepared.height, m, true)
+                                try {
+                                    api.setImage(turned)
+                                    val candidate = api.utF8Text.orEmpty()
+                                    if (letterScore(candidate) > letterScore(best)) best = candidate
+                                    if (letterScore(best) >= 12) break
+                                } finally {
+                                    if (turned !== prepared && !turned.isRecycled) turned.recycle()
+                                }
+                            }
+                        }
+                        best
                     } catch (oom: OutOfMemoryError) {
                         releaseApiLocked()
                         throw oom

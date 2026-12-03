@@ -2,6 +2,8 @@ package com.jumlo.app.ui.workspace
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +39,16 @@ import com.jumlo.app.ui.components.userMessageResource
 import com.jumlo.app.ui.theme.QuietTheme
 import kotlinx.coroutines.CancellationException
 
+private fun ocrScriptLabelRes(script: OcrScript): Int = when (script) {
+    OcrScript.AUTO -> R.string.ocr_script_auto
+    OcrScript.ARABIC -> R.string.ocr_script_arabic
+    OcrScript.LATIN -> R.string.ocr_script_latin
+    OcrScript.CHINESE -> R.string.ocr_script_chinese
+    OcrScript.JAPANESE -> R.string.ocr_script_japanese
+    OcrScript.KOREAN -> R.string.ocr_script_korean
+    OcrScript.DEVANAGARI -> R.string.ocr_script_devanagari
+}
+
 /** Clean iOS-style per-page OCR preview with automatic Arabic/English detection and copy/export actions. */
 @Composable
 internal fun OcrWorkspacePanel(
@@ -64,6 +76,21 @@ internal fun OcrWorkspacePanel(
         if (attempts > 0) value = try { Result.success(vm.recognizePage(sourceId, page, script)) } catch (cancel: CancellationException) { throw cancel } catch (error: Exception) { Result.failure(error) }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scriptOptions = remember { OcrScript.entries }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(scriptOptions, key = { it.name }) { candidate ->
+                FilterChip(
+                    selected = script == candidate,
+                    onClick = { onSelectScript(candidate.name) },
+                    shape = QuietTheme.shapes.pill,
+                    border = null,
+                    label = { Text(stringResource(ocrScriptLabelRes(candidate)), style = QuietTheme.typography.metadataStrong) }
+                )
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             @Composable fun Page(modifier: Modifier) {
                 Surface(modifier, shape = QuietTheme.shapes.card, color = colors.surfaceContainerLow) {

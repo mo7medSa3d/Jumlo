@@ -125,9 +125,10 @@ import com.jumlo.app.R
     code=="PDF_PASSWORD_INCORRECT" -> R.string.msg_pdf_password_incorrect
     code=="OWNER_PASSWORD_REQUIRED" -> R.string.msg_owner_password_required
     code=="ZIP_PASSWORD_REQUIRED" -> R.string.msg_zip_password_required
+    code=="ZIP_PASSWORD_INCORRECT" -> R.string.msg_pdf_wrong_password
     code=="ARCHIVE_NOT_A_ZIP" -> R.string.msg_archive_not_a_zip
     code=="ARCHIVE_CORRUPT" -> R.string.msg_archive_corrupt
-    code=="ARCHIVE_ENCRYPTED" -> R.string.msg_archive_encrypted
+    code=="ARCHIVE_ENCRYPTED" || code=="ARCHIVE_ENCRYPTION_REQUIRED" -> R.string.msg_archive_encrypted
     code=="ARCHIVE_READ_FAILED" -> R.string.msg_archive_read_failed
     code=="ARCHIVE_VERIFICATION_FAILED" -> R.string.msg_archive_verification_failed
     code=="ARCHIVE_DIRECTORY_MISMATCH" -> R.string.msg_archive_directory_mismatch

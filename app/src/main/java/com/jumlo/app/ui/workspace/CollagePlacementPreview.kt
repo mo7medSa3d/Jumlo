@@ -39,9 +39,10 @@ internal fun CollagePlacementPreview(bitmap:Bitmap,cells:List<Rect>,onMove:(Int,
     val label=stringResource(R.string.studio_collage_drag)
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(320.dp).testTag("preview.bitmap"),contentAlignment=Alignment.Center) {
-            val aspect=if(bitmap.width>0 && bitmap.height>0) bitmap.width.toFloat()/bitmap.height else 1f
-            val width=minOf(maxWidth,maxHeight*aspect)
-            Box(Modifier.size(width,width/aspect)) {
+            val aspect=(if(bitmap.width>0 && bitmap.height>0) bitmap.width.toFloat()/bitmap.height else 1f).coerceAtLeast(0.15f)
+            val width=minOf(maxWidth, maxOf(72.dp, maxHeight*aspect))
+            val height=minOf(maxHeight, width/aspect)
+            Box(Modifier.size(width, height)) {
                 if(!bitmap.isRecycled) {
                     val imageBitmap=remember(bitmap) {bitmap.asImageBitmap()}
                     Image(imageBitmap,null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)

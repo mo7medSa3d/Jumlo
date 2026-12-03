@@ -38,7 +38,10 @@ class OcrWebHandler @Inject constructor(private val ocr: MlKitOcrEngine) : Opera
             if (existingDoc != null) reused += ItemOutcome("document", ItemStatus.CREATED, existingDoc.id)
             return@withContext reused
         }
-        val base = AutoOutputName.cleanBaseName(source.displayName, "Document") + " - OCR"
+        val customName = settings.optString("displayName").trim()
+            .takeUnless { it.isBlank() || it in setOf("Document.pdf", "Document.txt", "searchable.pdf", "download.bin") }
+            ?.substringBeforeLast('.')
+        val base = customName?.let { SafeNames.basename(it) } ?: (AutoOutputName.cleanBaseName(source.displayName, "Document") + " - OCR")
         val textTicket = context.outputs.reserve(request.id, "text", SafeNames.basename("$base.txt"), "text/plain")
         var pdfTicket: OutputTicket? = null
         var count = 1
@@ -79,8 +82,13 @@ class OcrWebHandler @Inject constructor(private val ocr: MlKitOcrEngine) : Opera
                                         text = OcrTextPolicy.normalizeUtf8(recognized)
                                     } finally { bitmap.recycle() }
                                     if (text.isNotBlank() && !textOnly) {
-                                        if (runCatching { OcrTextPolicy.requireRepresentable(text) }.isSuccess) {
-                                            PdfBoxBackend.stampInvisibleText(document, number - 1, text, .04, .04, 9f, strict = true)
+                                        val layerText = text
+                                            .replace('\u2018', '\'').replace('\u2019', '\'')
+                                            .replace('\u201C', '"').replace('\u201D', '"')
+                                            .replace('\u2013', '-').replace('\u2014', '-')
+                                            .replace('\u2022', '*').replace('\u2026', '.')
+                                        if (runCatching { OcrTextPolicy.requireRepresentable(layerText) }.isSuccess) {
+                                            PdfBoxBackend.stampInvisibleText(document, number - 1, layerText, .04, .04, 9f, strict = true)
                                         } else textOnly = true
                                     }
                                 }

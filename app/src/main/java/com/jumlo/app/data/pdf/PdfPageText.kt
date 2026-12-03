@@ -20,13 +20,13 @@ object PdfPageText {
     private val ZERO_WIDTH_REGEX = Regex("[\u200B-\u200D\u202A-\u202E\uFEFF]")
     private val TRAILING_SPACES_REGEX = Regex("[ \t]+\n")
 
-    fun open(file: File): PDDocument {
-        val doc = try { PdfBoxBackend.open(file, null) }
+    fun open(file: File, password: String? = null): PDDocument {
+        val doc = try { PdfBoxBackend.open(file, password?.toCharArray()) }
         catch (error: InvalidPasswordException) { throw IllegalArgumentException("PDF_ENCRYPTED", error) }
         catch (error: java.io.FileNotFoundException) { throw error }
         catch (error: IOException) { throw IllegalArgumentException("PDF_INVALID", error) }
         try {
-            require(!doc.isEncrypted) { "PDF_ENCRYPTED" }
+            if (password == null) require(!doc.isEncrypted) { "PDF_ENCRYPTED" }
             require(doc.numberOfPages > 0) { "EMPTY_PDF" }
             return doc
         } catch (error: Throwable) { doc.close(); throw error }

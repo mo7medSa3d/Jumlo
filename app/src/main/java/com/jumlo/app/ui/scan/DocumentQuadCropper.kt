@@ -143,15 +143,37 @@ internal object DocumentQuadGeometry {
      * linear least-squares fitting and 4-line corner intersections so angled pages snap accurately
      * without ever shrinking onto interior tables/text. Falls back to FULL on weak edges (< 42% area).
      */
-    fun detectQuadFromLuma(lum: IntArray, w: Int, h: Int): NormalizedQuad {
+    fun detectQuadFromLuma(lum: IntArray, w: Int, h: Int): NormalizedQuad =
+        detectQuadInternal(lum, null, w, h)
+
+    fun detectQuadFromRgb(pixels: IntArray, w: Int, h: Int): NormalizedQuad {
+        if (w < 40 || h < 40 || pixels.size < w * h) return NormalizedQuad.FULL
+        val lum = IntArray(w * h) { i ->
+            val c = pixels[i]
+            (((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
+        }
+        return detectQuadInternal(lum, pixels, w, h)
+    }
+
+    private fun detectQuadInternal(lum: IntArray, rgb: IntArray?, w: Int, h: Int): NormalizedQuad {
         if (w < 40 || h < 40 || lum.size < w * h) return NormalizedQuad.FULL
+
+        fun pixelDiff(idxA: Int, idxB: Int): Int {
+            val lDiff = abs(lum[idxA] - lum[idxB])
+            if (rgb == null) return lDiff
+            val a = rgb[idxA]; val b = rgb[idxB]
+            val dr = abs(((a ushr 16) and 0xFF) - ((b ushr 16) and 0xFF))
+            val dg = abs(((a ushr 8) and 0xFF) - ((b ushr 8) and 0xFF))
+            val db = abs((a and 0xFF) - (b and 0xFF))
+            return max(lDiff, max(dr, max(dg, db)))
+        }
 
         fun rowGradient(y: Int, x0: Int, x1: Int): Float {
             if (y <= 1 || y >= h - 2 || x1 <= x0) return 0f
             var sum = 0L
             for (x in x0 until x1) {
-                val dy = abs(lum[(y + 1) * w + x] - lum[(y - 1) * w + x])
-                val dx = abs(lum[y * w + (x + 1)] - lum[y * w + (x - 1)]) / 3
+                val dy = pixelDiff((y + 1) * w + x, (y - 1) * w + x)
+                val dx = pixelDiff(y * w + (x + 1), y * w + (x - 1)) / 3
                 sum += dy + dx
             }
             return sum.toFloat() / (x1 - x0)
@@ -161,29 +183,38 @@ internal object DocumentQuadGeometry {
             if (x <= 1 || x >= w - 2 || y1 <= y0) return 0f
             var sum = 0L
             for (y in y0 until y1) {
-                val dx = abs(lum[y * w + (x + 1)] - lum[y * w + (x - 1)])
-                val dy = abs(lum[(y + 1) * w + x] - lum[(y - 1) * w + x]) / 3
+                val dx = pixelDiff(y * w + (x + 1), y * w + (x - 1))
+                val dy = pixelDiff((y + 1) * w + x, (y - 1) * w + x) / 3
                 sum += dx + dy
             }
             return sum.toFloat() / (y1 - y0)
         }
 
         fun outerEdgePeak(range: IntProgression, scorer: (Int) -> Float): Int? {
-            var sum = 0f
-            var count = 0
             val scores = ArrayList<Pair<Int, Float>>()
+            var sum = 0f
             for (pos in range) {
                 val s = scorer(pos)
                 scores += pos to s
                 sum += s
-                count++
             }
-            val avg = if (count > 0) sum / count else 0f
-            val maxScore = scores.maxOfOrNull { it.second } ?: 0f
-            val threshold = max(14f, avg * 2.0f)
+            if (scores.size < 3) return null
+            // Smooth 3-tap perpendicular energy so wood-grain / desk noise does not trigger false outer peaks.
+            val smoothed = FloatArray(scores.size) { i ->
+                val prev = scores[(i - 1).coerceAtLeast(0)].second
+                val curr = scores[i].second
+                val next = scores[(i + 1).coerceAtMost(scores.lastIndex)].second
+                prev * 0.25f + curr * 0.5f + next * 0.25f
+            }
+            val avg = sum / scores.size
+            val maxScore = smoothed.maxOrNull() ?: 0f
+            val threshold = max(12f, avg * 1.85f)
             if (maxScore < threshold) return null
-            val outerThreshold = max(threshold, maxScore * 0.72f)
-            return scores.firstOrNull { it.second >= outerThreshold }?.first
+            val outerThreshold = max(threshold, maxScore * 0.68f)
+            for (i in smoothed.indices) {
+                if (smoothed[i] >= outerThreshold) return scores[i].first
+            }
+            return null
         }
 
         // Fit dependent = slope * independent + intercept with median outlier rejection.
@@ -199,7 +230,7 @@ internal object DocumentQuadGeometry {
                 }
                 val denom = n * sxx - sx * sx
                 if (abs(denom) < 1e-4) return 0f to (sy / n).toFloat()
-                val slope = ((n * sxy - sx * sy) / denom).toFloat().coerceIn(-0.45f, 0.45f)
+                val slope = ((n * sxy - sx * sy) / denom).toFloat().coerceIn(-0.65f, 0.65f)
                 val intercept = ((sy - slope * sx) / n).toFloat()
                 return slope to intercept
             }
@@ -213,15 +244,15 @@ internal object DocumentQuadGeometry {
             }
         }
 
-        val maxInY = (h * 0.28f).toInt().coerceAtLeast(4)
-        val maxInX = (w * 0.28f).toInt().coerceAtLeast(4)
-        val sliceCount = 6
+        val maxInY = (h * 0.42f).toInt().coerceAtLeast(6)
+        val maxInX = (w * 0.42f).toInt().coerceAtLeast(6)
+        val sliceCount = 8
 
         val topSamples = mutableListOf<Pair<Float, Float>>()
         val botSamples = mutableListOf<Pair<Float, Float>>()
         for (i in 0 until sliceCount) {
-            val f0 = 0.16f + (0.68f * i / sliceCount)
-            val f1 = 0.16f + (0.68f * (i + 1) / sliceCount)
+            val f0 = 0.14f + (0.72f * i / sliceCount)
+            val f1 = 0.14f + (0.72f * (i + 1) / sliceCount)
             val x0 = (w * f0).toInt().coerceIn(2, w - 3)
             val x1 = (w * f1).toInt().coerceIn(x0 + 1, w - 2)
             val midX = (x0 + x1) * 0.5f
@@ -232,8 +263,8 @@ internal object DocumentQuadGeometry {
         val leftSamples = mutableListOf<Pair<Float, Float>>()
         val rightSamples = mutableListOf<Pair<Float, Float>>()
         for (i in 0 until sliceCount) {
-            val f0 = 0.16f + (0.68f * i / sliceCount)
-            val f1 = 0.16f + (0.68f * (i + 1) / sliceCount)
+            val f0 = 0.14f + (0.72f * i / sliceCount)
+            val f1 = 0.14f + (0.72f * (i + 1) / sliceCount)
             val y0 = (h * f0).toInt().coerceIn(2, h - 3)
             val y1 = (h * f1).toInt().coerceIn(y0 + 1, h - 2)
             val midY = (y0 + y1) * 0.5f
@@ -241,14 +272,15 @@ internal object DocumentQuadGeometry {
             outerEdgePeak((w - 3) downTo (w - 1 - maxInX)) { colGradient(it, y0, y1) }?.let { rightSamples += midY to it.toFloat() }
         }
 
-        if (topSamples.size < 3 && botSamples.size < 3 && leftSamples.size < 3 && rightSamples.size < 3) {
+        val edgesDetected = listOf(topSamples, botSamples, leftSamples, rightSamples).count { it.size >= 3 }
+        if (edgesDetected < 2 || topSamples.size + botSamples.size + leftSamples.size + rightSamples.size < 8) {
             return NormalizedQuad.FULL
         }
 
-        val topLine = fitLine(topSamples, max(3f, h * 0.035f), 0f)
-        val botLine = fitLine(botSamples, max(3f, h * 0.035f), (h - 1).toFloat())
-        val leftLine = fitLine(leftSamples, max(3f, w * 0.035f), 0f)
-        val rightLine = fitLine(rightSamples, max(3f, w * 0.035f), (w - 1).toFloat())
+        val topLine = fitLine(topSamples, max(3f, h * 0.04f), 0f)
+        val botLine = fitLine(botSamples, max(3f, h * 0.04f), (h - 1).toFloat())
+        val leftLine = fitLine(leftSamples, max(3f, w * 0.04f), 0f)
+        val rightLine = fitLine(rightSamples, max(3f, w * 0.04f), (w - 1).toFloat())
 
         fun intersect(horiz: Pair<Float, Float>, vert: Pair<Float, Float>): QuadPoint {
             val a = horiz.first; val b = horiz.second
@@ -264,12 +296,12 @@ internal object DocumentQuadGeometry {
         val br = intersect(botLine, rightLine)
         val bl = intersect(botLine, leftLine)
         val quad = NormalizedQuad(
-            tl = QuadPoint(tl.x.coerceIn(0f, 0.35f), tl.y.coerceIn(0f, 0.35f)),
-            tr = QuadPoint(tr.x.coerceIn(0.65f, 1f), tr.y.coerceIn(0f, 0.35f)),
-            br = QuadPoint(br.x.coerceIn(0.65f, 1f), br.y.coerceIn(0.65f, 1f)),
-            bl = QuadPoint(bl.x.coerceIn(0f, 0.35f), bl.y.coerceIn(0.65f, 1f))
+            tl = QuadPoint(tl.x.coerceIn(0f, 0.44f), tl.y.coerceIn(0f, 0.44f)),
+            tr = QuadPoint(tr.x.coerceIn(0.56f, 1f), tr.y.coerceIn(0f, 0.44f)),
+            br = QuadPoint(br.x.coerceIn(0.56f, 1f), br.y.coerceIn(0.56f, 1f)),
+            bl = QuadPoint(bl.x.coerceIn(0f, 0.44f), bl.y.coerceIn(0.56f, 1f))
         )
-        return if (isValid(quad) && area(quad) >= 0.42f) quad else NormalizedQuad.FULL
+        return if (isValid(quad) && area(quad) >= 0.20f) quad else NormalizedQuad.FULL
     }
 }
 
@@ -286,11 +318,7 @@ internal object DocumentQuadProcessor {
             val h = work.height
             val pixels = IntArray(w * h)
             work.getPixels(pixels, 0, w, 0, 0, w, h)
-            val lum = IntArray(w * h) { i ->
-                val c = pixels[i]
-                (((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
-            }
-            DocumentQuadGeometry.detectQuadFromLuma(lum, w, h)
+            DocumentQuadGeometry.detectQuadFromRgb(pixels, w, h)
         } finally {
             if (work !== src && !work.isRecycled) work.recycle()
         }
@@ -324,28 +352,35 @@ internal object DocumentQuadProcessor {
         if (isAxisAligned) {
             return cropBoundingRect(src, quad, maxEdge)
         }
-        val (outW, outH) = DocumentQuadGeometry.targetDimensions(quad, src.width, src.height, maxEdge)
         val srcPts = floatArrayOf(
             quad.tl.x * src.width, quad.tl.y * src.height,
             quad.tr.x * src.width, quad.tr.y * src.height,
             quad.br.x * src.width, quad.br.y * src.height,
             quad.bl.x * src.width, quad.bl.y * src.height
         )
-        val dstPts = floatArrayOf(0f, 0f, outW.toFloat(), 0f, outW.toFloat(), outH.toFloat(), 0f, outH.toFloat())
-        val m = Matrix()
-        if (m.setPolyToPoly(srcPts, 0, dstPts, 0, 4)) {
-            val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        var currentMaxEdge = maxEdge
+        while (true) {
+            val (outW, outH) = DocumentQuadGeometry.targetDimensions(quad, src.width, src.height, currentMaxEdge)
+            val dstPts = floatArrayOf(0f, 0f, outW.toFloat(), 0f, outW.toFloat(), outH.toFloat(), 0f, outH.toFloat())
+            val m = Matrix()
+            if (!m.setPolyToPoly(srcPts, 0, dstPts, 0, 4)) {
+                return cropBoundingRect(src, quad, currentMaxEdge)
+            }
             try {
-                val canvas = Canvas(out)
-                canvas.drawBitmap(src, m, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                return out
-            } catch (t: Throwable) {
-                out.recycle()
-                throw t
+                val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                try {
+                    Canvas(out).drawBitmap(src, m, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    return out
+                } catch (t: Throwable) {
+                    out.recycle()
+                    throw t
+                }
+            } catch (oom: OutOfMemoryError) {
+                val nextEdge = (currentMaxEdge * 2) / 3
+                if (nextEdge < 1024) throw oom
+                currentMaxEdge = nextEdge
             }
         }
-        // Fallback when Matrix.setPolyToPoly is unsupported on host shadows.
-        return cropBoundingRect(src, quad, maxEdge)
     }
 }
 
@@ -358,14 +393,18 @@ internal fun InteractiveDocumentCropDialog(
 ) {
     val scope = rememberCoroutineScope()
     var workingBitmap by remember(initialBitmap) { mutableStateOf(initialBitmap) }
-    var quad by remember(initialBitmap) {
-        mutableStateOf(
-            if (autoDetectInitial) DocumentQuadProcessor.detectConservativeQuad(initialBitmap)
-            else NormalizedQuad.FULL
-        )
+    var quad by remember(initialBitmap) { mutableStateOf(NormalizedQuad.FULL) }
+    LaunchedEffect(initialBitmap, autoDetectInitial) {
+        if (autoDetectInitial) {
+            val detected = withContext(Dispatchers.Default) {
+                runCatching { DocumentQuadProcessor.detectConservativeQuad(initialBitmap) }.getOrDefault(NormalizedQuad.FULL)
+            }
+            if (workingBitmap === initialBitmap) quad = detected
+        }
     }
     var activeCorner by remember { mutableIntStateOf(-1) }
     var busy by remember { mutableStateOf(false) }
+    var cropFailed by remember(initialBitmap) { mutableStateOf(false) }
 
     DisposeOwnedPreviewBitmap(workingBitmap.takeUnless { it === initialBitmap })
 
@@ -414,7 +453,19 @@ internal fun InteractiveDocumentCropDialog(
                     }
                     IconButton(
                         enabled = !busy,
-                        onClick = { quad = DocumentQuadProcessor.detectConservativeQuad(workingBitmap) }
+                        onClick = {
+                            busy = true
+                            cropFailed = false
+                            val src = workingBitmap
+                            scope.launch {
+                                val detected = withContext(Dispatchers.Default) {
+                                    runCatching { DocumentQuadProcessor.detectConservativeQuad(src) }
+                                        .getOrDefault(NormalizedQuad.FULL)
+                                }
+                                if (workingBitmap === src) quad = detected
+                                busy = false
+                            }
+                        }
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.scan_crop_auto), tint = MaterialTheme.colorScheme.primary)
                     }
@@ -547,20 +598,34 @@ internal fun InteractiveDocumentCropDialog(
                         style = QuietTheme.typography.metadata,
                         color = Color.White.copy(alpha = 0.72f)
                     )
+                    if (cropFailed) {
+                        Text(
+                            text = stringResource(R.string.scan_capture_failed),
+                            style = QuietTheme.typography.metadataStrong,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     QuietPrimaryButton(
                         text = stringResource(R.string.scan_crop_apply),
                         enabled = !busy,
                         onClick = {
                             busy = true
+                            cropFailed = false
                             val targetBmp = workingBitmap
                             val targetQuad = quad
                             scope.launch {
                                 val cropped = withContext(Dispatchers.IO) {
-                                    runCatching { DocumentQuadProcessor.warp(targetBmp, targetQuad) }.getOrNull()
+                                    try {
+                                        DocumentQuadProcessor.warp(targetBmp, targetQuad)
+                                    } catch (_: Exception) {
+                                        null
+                                    } catch (_: OutOfMemoryError) {
+                                        null
+                                    }
                                 }
                                 busy = false
-                                if (cropped != null) onApply(cropped) else onDismiss()
+                                if (cropped != null) onApply(cropped) else cropFailed = true
                             }
                         },
                         modifier = Modifier.fillMaxWidth()

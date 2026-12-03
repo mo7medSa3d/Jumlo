@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ocr_auto_detect_status">Auto-detect · Arabic &amp; English</string>
+    <string name="ocr_script_auto">Auto</string>
+    <string name="ocr_script_arabic">Arabic</string>
+    <string name="ocr_script_latin">Latin</string>
+    <string name="ocr_script_chinese">Chinese</string>
+    <string name="ocr_script_japanese">Japanese</string>
+    <string name="ocr_script_korean">Korean</string>
+    <string name="ocr_script_devanagari">Devanagari</string>
 </resources>

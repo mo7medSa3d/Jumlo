@@ -15,7 +15,7 @@ internal data class SignatureStroke(
 
 /** Production alpha renderer, also exercised by exact-output Android pixel tests. */
 internal fun renderSignature(strokes: List<SignatureStroke>, canvasWidth: Int, canvasHeight: Int): Bitmap {
-    require(canvasWidth > 0 && canvasHeight > 0 && strokes.any { it.points.size >= 2 })
+    require(canvasWidth > 0 && canvasHeight > 0 && strokes.any { it.points.isNotEmpty() })
     require(strokes.size <= 300 && strokes.sumOf { it.points.size } <= 60_000)
     val geometry = signatureExportGeometry(canvasWidth, canvasHeight)
     val bitmap = Bitmap.createBitmap(geometry.width, geometry.height, Bitmap.Config.ARGB_8888)
@@ -24,8 +24,27 @@ internal fun renderSignature(strokes: List<SignatureStroke>, canvasWidth: Int, c
         bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
         val canvas = Canvas(bitmap)
         strokes.forEach { stroke ->
-            if (stroke.points.size < 2) return@forEach
+            if (stroke.points.isEmpty()) return@forEach
             require(stroke.widthFraction.isFinite() && stroke.widthFraction in .0001f..1f)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = stroke.colorArgb
+                style = Paint.Style.STROKE
+                strokeWidth = stroke.widthFraction * geometry.width
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            if (stroke.points.size == 1) {
+                val pt = stroke.points[0]
+                require(pt.x.isFinite() && pt.y.isFinite())
+                val dotPaint = Paint(paint).apply { style = Paint.Style.FILL }
+                canvas.drawCircle(
+                    pt.x.coerceIn(0f, 1f) * geometry.width,
+                    pt.y.coerceIn(0f, 1f) * geometry.height,
+                    paint.strokeWidth * 0.5f,
+                    dotPaint
+                )
+                return@forEach
+            }
             val path = Path()
             stroke.points.forEachIndexed { index, point ->
                 require(point.x.isFinite() && point.y.isFinite())
@@ -43,13 +62,7 @@ internal fun renderSignature(strokes: List<SignatureStroke>, canvasWidth: Int, c
                     if (index == stroke.points.lastIndex) path.lineTo(x, y)
                 }
             }
-            canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = stroke.colorArgb
-                style = Paint.Style.STROKE
-                strokeWidth = stroke.widthFraction * geometry.width
-                strokeCap = Paint.Cap.ROUND
-                strokeJoin = Paint.Join.ROUND
-            })
+            canvas.drawPath(path, paint)
         }
         return bitmap
     } catch (error: Throwable) {

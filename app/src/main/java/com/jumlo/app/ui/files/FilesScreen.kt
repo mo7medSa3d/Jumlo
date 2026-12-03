@@ -97,11 +97,17 @@ import com.jumlo.app.model.*
     val dragState = rememberFileDragDropState()
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val currentLockedFolderIds by rememberUpdatedState(settings.lockedFolderIds)
+    val currentFoldersById = remember(settings.fileFolders) { settings.fileFolders.associateBy { it.id } }
+    var keepUnlockedForPicker by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                keepUnlockedForPicker = false
+            } else if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !keepUnlockedForPicker) {
                 unlockedFolderIds = emptySet()
-                if (activeFolderId != null && activeFolderId in currentLockedFolderIds) activeFolderId = null
+                if (activeFolderId != null && isFolderChainLocked(activeFolderId, currentLockedFolderIds, currentFoldersById)) {
+                    activeFolderId = null
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -297,19 +303,18 @@ import com.jumlo.app.model.*
         }
     }
     val density=LocalDensity.current
-    val visible=remember(outputs,search,sort,type,settings.favoriteOutputIds,settings.outputFolderIds,settings.lockedFolderIds,unlockedFolderIds,activeFolder) {
+    val visible = remember(outputs, search, sort, type, settings.favoriteOutputIds, settings.outputFolderIds, settings.lockedFolderIds, unlockedFolderIds, activeFolder, currentFoldersById) {
         outputs.filter { out ->
-            val fid = settings.outputFolderIds[out.id]
-            val hiddenInVault = fid != null && fid in settings.lockedFolderIds && fid !in unlockedFolderIds
+            val hiddenInVault = isOutputLockedByVault(out.id, settings, currentFoldersById, unlockedFolderIds)
             if (hiddenInVault) return@filter false
             val inScope = when {
                 activeFolder != null -> settings.outputFolderIds[out.id] == activeFolder.id
                 search.isNotBlank() || type != "all" -> true
                 else -> settings.outputFolderIds[out.id] == null
             }
-            inScope && out.displayName.contains(search,true) && (type=="all" || (type=="favorites" && out.id in settings.favoriteOutputIds) || StoragePaths.category(out.mimeType)==type)
-        }.let {list->
-            when(sort) {"name"->list.sortedBy {it.displayName.lowercase()};"size"->list.sortedByDescending {it.sizeBytes};"type"->list.sortedWith(compareBy({StoragePaths.category(it.mimeType)},{it.displayName}));else->list.sortedByDescending {it.createdAtEpochMs}}
+            inScope && out.displayName.contains(search, true) && (type == "all" || (type == "favorites" && out.id in settings.favoriteOutputIds) || StoragePaths.category(out.mimeType) == type)
+        }.let { list ->
+            when (sort) { "name" -> list.sortedBy { it.displayName.lowercase() }; "size" -> list.sortedByDescending { it.sizeBytes }; "type" -> list.sortedWith(compareBy({ StoragePaths.category(it.mimeType) }, { it.displayName })); else -> list.sortedByDescending { it.createdAtEpochMs } }
         }
     }
     val visibleTrashed=remember(trashed,search) {
@@ -543,7 +548,7 @@ import com.jumlo.app.model.*
         }
         when(section) {
             "outputs" -> {
-                if (outputs.isNotEmpty() && activeFolder == null) item("filter", contentType = "filter") { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                if (outputs.isNotEmpty()) item("filter", contentType = "filter") { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         items(outputFilters,key={it},contentType={"filter-chip"}) {filter->
                             val active = type==filter
@@ -1177,7 +1182,7 @@ import com.jumlo.app.model.*
                 shadowElevation = 16.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = activeFolder?.name ?: stringResource(R.string.files_quick_add_title),
                         style = QuietTheme.typography.sectionTitle,
@@ -1194,7 +1199,7 @@ import com.jumlo.app.model.*
                     SheetActionRow(
                         icon = Icons.Rounded.Add,
                         title = stringResource(R.string.files_import_action),
-                        onClick = { quickAddOpen = false; haptics.actionClick(); onImportToFolder(activeFolderId) }
+                        onClick = { quickAddOpen = false; keepUnlockedForPicker = true; haptics.actionClick(); onImportToFolder(activeFolderId) }
                     )
                     SheetActionRow(
                         icon = Icons.Rounded.Folder,
@@ -1325,8 +1330,18 @@ import com.jumlo.app.model.*
             onRename = { folderNameInput = folder.name; renameFolderTarget = folder },
             onDelete = { deleteFolderTarget = folder },
             isLocked = folder.id in settings.lockedFolderIds,
-            onToggleLock = { haptics.actionClick(); vm.toggleFolderLock(folder.id); folderMenuTarget = null },
-            onImportToFolder = { haptics.actionClick(); onImportToFolder(folder.id) }
+            onToggleLock = {
+                haptics.actionClick()
+                val currentlyLocked = folder.id in settings.lockedFolderIds
+                if (!currentlyLocked && !com.jumlo.app.data.files.BiometricVaultGuard.canAuthenticate(context)) {
+                    vm.notifyMessage("VAULT_UNAVAILABLE")
+                } else {
+                    vm.toggleFolderLock(folder.id)
+                    if (!currentlyLocked && activeFolderId == folder.id) activeFolderId = null
+                }
+                folderMenuTarget = null
+            },
+            onImportToFolder = { haptics.actionClick(); keepUnlockedForPicker = true; onImportToFolder(folder.id) }
         )
     }
     if (createFolderOpen) {

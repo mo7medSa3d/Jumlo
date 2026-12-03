@@ -283,7 +283,7 @@ fun ActiveDragDropBanner(
     )
 
     AnimatedVisibility(
-        visible = dragState.isDragging,
+        visible = dragState.isDragging && activeFolderId != null,
         enter = fadeIn() + expandVertically(),
         exit = fadeOut() + shrinkVertically(),
         modifier = modifier.fillMaxWidth()

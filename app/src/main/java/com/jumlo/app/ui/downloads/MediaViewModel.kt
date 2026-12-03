@@ -145,11 +145,17 @@ data class MediaUiState(
                     useRangeGet = true
                 } else {
                     if (response.code !in 200..299) throw OperationFailure("HTTP_${response.code}")
-                    val mime=response.header("Content-Type")?.substringBefore(';')
-                    require(!mime.equals("text/html",true) && !mime.equals("application/xhtml+xml",true)) { "DOWNLOAD_NOT_A_FILE" }
+                    val mime = response.header("Content-Type")?.substringBefore(';')
+                    val isHtml = mime.equals("text/html", true) || mime.equals("application/xhtml+xml", true)
+                    if (isHtml && DownloadLinkPolicy.isGoogleDriveDownload(uri.toString())) {
+                        val cleanTitle = DownloadLinkPolicy.cleanName(uri.toString(), response.header("Content-Disposition"), null)
+                        val kind = DownloadLinkPolicy.classifyDirectFile(cleanTitle, null)
+                        return DirectPreview(cleanTitle, null, null, kind)
+                    }
+                    require(!isHtml) { "DOWNLOAD_NOT_A_FILE" }
                     val rangeTotal = response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()?.takeIf { it >= 0 }
                     val size = rangeTotal ?: response.header("Content-Length")?.toLongOrNull()?.takeIf { it >= 0 && !useRangeGet }
-                    val cleanTitle = DownloadLinkPolicy.cleanName(url,response.header("Content-Disposition"),mime)
+                    val cleanTitle = DownloadLinkPolicy.cleanName(uri.toString(), response.header("Content-Disposition"), mime)
                     val kind = DownloadLinkPolicy.classifyDirectFile(cleanTitle, mime)
                     return DirectPreview(cleanTitle, size, mime, kind)
                 }

@@ -49,7 +49,7 @@ object PdfRedactionEngine {
                         } else {
                             val raster = rasterizer ?: PdfPageRasterizer(inputPdf, checkCancel).also { rasterizer = it }
                             val size = raster.pageSize(pageIndex)
-                            val bmp = raster.render(pageIndex, 2000, minOf(maxBitmapBytes / 2, 24L * 1024 * 1024))
+                            val bmp = raster.render(pageIndex, 2400, minOf(maxBitmapBytes / 2, 32L * 1024 * 1024))
                             try {
                                 val mutable = if (bmp.isMutable) bmp else bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, true) ?: throw OutOfMemoryError("LOW_MEMORY")
                                 try {
@@ -69,7 +69,7 @@ object PdfRedactionEngine {
                                     }
                                     val outPage = PDPage(PDRectangle(size.first.toFloat(), size.second.toFloat()))
                                     dst.addPage(outPage)
-                                    val img = JPEGFactory.createFromImage(dst, mutable, 0.92f)
+                                    val img = JPEGFactory.createFromImage(dst, mutable, 0.95f)
                                     PDPageContentStream(dst, outPage).use { cs ->
                                         cs.drawImage(img, 0f, 0f, size.first.toFloat(), size.second.toFloat())
                                     }

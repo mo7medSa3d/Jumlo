@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -468,12 +469,15 @@ internal fun PrintPageTile(
     val density = LocalDensity.current
     val stepPx = with(density) { 94.dp.toPx() }
     var displacement by remember(position) { mutableFloatStateOf(0f) }
+    var tileOrigin by remember { mutableStateOf(Offset.Zero) }
+    val activeTranslation = if (lifted && lift != 0f) lift else displacement
     val accent = MaterialTheme.colorScheme.primary
     Column(
         Modifier
             .width(84.dp)
+            .onGloballyPositioned { tileOrigin = it.positionInRoot() }
             .graphicsLayer {
-                translationX = displacement
+                translationX = activeTranslation
                 if (lifted) { scaleX = 1.06f; scaleY = 1.06f; shadowElevation = 12f }
             }
             .pointerInput(position) {
@@ -483,7 +487,7 @@ internal fun PrintPageTile(
                     onDragCancel = { onDragEnd(false); displacement = 0f },
                     onDrag = { change, drag ->
                         change.consume()
-                        onDragPosition(change.position)
+                        onDragPosition(tileOrigin + change.position)
                         displacement += drag.x
                         onDragOffset(displacement)
                         val step = (displacement / stepPx).toInt()

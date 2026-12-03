@@ -798,11 +798,16 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
             finally { endBusy() }
         }
     }
-    fun intakeLocalFile(file:java.io.File,displayName:String,mimeType:String?) {
+    fun intakeLocalFile(file:java.io.File,displayName:String,mimeType:String?,replaceId:String?=null) {
         val receivingSession=_sessionEpoch.value
         operationScope.launch { initialized.await();beginBusy();try {
             val source=sources.importLocalFile(file,displayName,mimeType)
-            if(receivingSession==_sessionEpoch.value) addSource(source.id,source.displayName)
+            if(receivingSession==_sessionEpoch.value) {
+                if(replaceId!=null) {
+                    removeSource(replaceId)
+                }
+                addSource(source.id,source.displayName)
+            }
             refreshStorage()
         } catch(cancel:CancellationException) { throw cancel } catch(error:Exception) { _message.value=stableError(error) } finally {endBusy()} }
     }

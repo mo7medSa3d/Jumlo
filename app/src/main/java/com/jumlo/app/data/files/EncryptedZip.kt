@@ -164,7 +164,14 @@ object EncryptedZip {
         val stageDir = Files.createTempDirectory(parent.toPath(), ".ezip-extract-").toFile()
         try {
             return ZipFile(sourceZip, password).use { zip ->
-                val headers = zip.fileHeaders
+                val headers = try {
+                    zip.fileHeaders
+                } catch (ze: net.lingala.zip4j.exception.ZipException) {
+                    if (ze.type == net.lingala.zip4j.exception.ZipException.Type.WRONG_PASSWORD) {
+                        throw IllegalArgumentException("ZIP_PASSWORD_INCORRECT", ze)
+                    }
+                    throw ze
+                }
                 require(headers.isNotEmpty()) { "ARCHIVE_HAS_NO_FILES" }
                 require(headers.size <= limits.maxEntries) { "ARCHIVE_ENTRY_LIMIT" }
                 val planned = ArrayList<Pair<FileHeader, File>>(headers.size)
@@ -219,20 +226,28 @@ object EncryptedZip {
                         val destinationParent = requireNotNull(dest.parentFile) { "OUTPUT_CREATE_FAILED" }
                         require(destinationParent.mkdirs() || destinationParent.isDirectory) { "OUTPUT_CREATE_FAILED" }
                         require(!dest.exists()) { "ARCHIVE_COLLISION" }
-                        zip.getInputStream(header).use { input ->
-                            FileOutputStream(dest).use { output ->
-                                while (true) {
-                                    checkCancel()
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    require(count.toLong() <= limits.maxBytes - actualBytes) { "ARCHIVE_SIZE_LIMIT" }
-                                    if (count > 0) {
-                                        output.write(buffer, 0, count)
-                                        actualBytes += count
+                        try {
+                            zip.getInputStream(header).use { input ->
+                                FileOutputStream(dest).use { output ->
+                                    while (true) {
+                                        checkCancel()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        require(count.toLong() <= limits.maxBytes - actualBytes) { "ARCHIVE_SIZE_LIMIT" }
+                                        if (count > 0) {
+                                            output.write(buffer, 0, count)
+                                            actualBytes += count
+                                        }
                                     }
+                                    output.fd.sync()
                                 }
-                                output.fd.sync()
                             }
+                        } catch (ze: net.lingala.zip4j.exception.ZipException) {
+                            dest.delete()
+                            if (ze.type == net.lingala.zip4j.exception.ZipException.Type.WRONG_PASSWORD) {
+                                throw IllegalArgumentException("ZIP_PASSWORD_INCORRECT", ze)
+                            }
+                            throw ze
                         }
                         require(dest.length() == header.uncompressedSize) { "ARCHIVE_SIZE_MISMATCH" }
                         relativeOutputs += dest.relativeTo(stageDir.canonicalFile).path

@@ -26,12 +26,25 @@ object SourceMediaType {
             prefix(0xff,0xd8,0xff) -> "image/jpeg"
             ascii(0,"GIF87a") || ascii(0,"GIF89a") -> "image/gif"
             ascii(0,"RIFF") && ascii(8,"WEBP") -> "image/webp"
-            prefix(0x50,0x4b,0x03,0x04) || prefix(0x50,0x4b,0x05,0x06) || prefix(0x50,0x4b,0x07,0x08) -> "application/zip"
+            ascii(0,"RIFF") && ascii(8,"WAVE") -> "audio/wav"
+            prefix(0x52,0x61,0x72,0x21,0x1a,0x07) -> "application/vnd.rar"
+            prefix(0x37,0x7a,0xbc,0xaf,0x27,0x1c) -> "application/x-7z-compressed"
+            prefix(0x1f,0x8b,0x08) -> "application/gzip"
+            prefix(0x1a,0x45,0xdf,0xa3) -> if(name.endsWith(".webm",ignoreCase=true)) "video/webm" else "video/x-matroska"
+            ascii(0,"OggS") -> "audio/ogg"
+            ascii(0,"fLaC") -> "audio/flac"
+            prefix(0x50,0x4b,0x03,0x04) || prefix(0x50,0x4b,0x05,0x06) || prefix(0x50,0x4b,0x07,0x08) -> when {
+                name.endsWith(".docx", ignoreCase = true) -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                name.endsWith(".xlsx", ignoreCase = true) -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                name.endsWith(".pptx", ignoreCase = true) -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                name.endsWith(".epub", ignoreCase = true) -> "application/epub+zip"
+                else -> "application/zip"
+            }
             brand in heicBrands -> "image/heic"
             brand in avifBrands -> "image/avif"
             brand in mp4Brands ->
                 if(name.endsWith(".m4a",ignoreCase=true) || brand=="m4a ") "audio/mp4" else "video/mp4"
-            prefix(0x49,0x44,0x33) -> "audio/mpeg"
+            prefix(0x49,0x44,0x33) || (header.size >= 2 && (header[0].toInt() and 0xff) == 0xff && ((header[1].toInt() and 0xe0) == 0xe0)) -> "audio/mpeg"
             else -> "application/octet-stream"
         }
     }

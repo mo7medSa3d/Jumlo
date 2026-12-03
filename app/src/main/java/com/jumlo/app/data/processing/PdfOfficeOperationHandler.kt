@@ -96,18 +96,19 @@ class PdfOfficeOperationHandler @Inject constructor(private val ocr: MlKitOcrEng
                                 val size = raster().pageSize(page)
                                 imgW = size.first.toDouble()
                                 imgH = size.second.toDouble()
-                                val bitmap = raster().render(page, 2000, minOf(context.budget.maxBitmapBytes / 2, 24L * 1024 * 1024))
-                                try {
-                                    val recognized = recognizeOcr(bitmap)
-                                    text = if (recognized.isNotBlank()) OfficeTextPage.fromPlainText(recognized) else OfficeTextPage(emptyList())
-                                    if (text.isBlank) {
-                                        pageJpeg = ByteArrayOutputStream().use { bytes ->
-                                            if (bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)) bytes.toByteArray() else null
+                                    val bitmap = raster().render(page, 2000, minOf(context.budget.maxBitmapBytes / 2, 24L * 1024 * 1024))
+                                    try {
+                                        val recognized = recognizeOcr(bitmap)
+                                        text = if (recognized.isNotBlank()) OfficeTextPage.fromPlainText(recognized) else OfficeTextPage(emptyList())
+                                        if (text.isBlank) {
+                                            if (arabicModelMissing) emptyPages++
+                                            pageJpeg = ByteArrayOutputStream().use { bytes ->
+                                                if (bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)) bytes.toByteArray() else null
+                                            }
                                         }
-                                    }
-                                } finally { bitmap.recycle() }
-                            }
-                            if (text.isBlank && pageJpeg == null) emptyPages++
+                                    } finally { bitmap.recycle() }
+                                }
+                                if (text.isBlank && pageJpeg == null) emptyPages++
                             progress(index)
                             text.copy(pageImageJpeg = pageJpeg, imageWidthPt = imgW, imageHeightPt = imgH)
                         }, ::check)

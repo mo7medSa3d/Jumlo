@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,6 +42,7 @@ import com.jumlo.app.ui.AppViewModel
 import com.jumlo.app.ui.DataLoadStatus
 import com.jumlo.app.ui.components.*
 import com.jumlo.app.ui.files.fileDateLabel
+import com.jumlo.app.ui.files.isOutputLockedByVault
 import com.jumlo.app.ui.icons.Icons
 import com.jumlo.app.ui.icons.rounded.DocumentScanner
 import com.jumlo.app.ui.theme.LocalReducedMotion
@@ -101,27 +104,24 @@ fun HomeScreen(
         }.take(8)
     }
     val active = remember(jobs) { jobs.filter { it.isActive() }.take(2) }
-    val visibleRecent = remember(outputs, settings.outputFolderIds, settings.lockedFolderIds) {
-        outputs.filter { out ->
-            val fid = settings.outputFolderIds[out.id]
-            fid == null || fid !in settings.lockedFolderIds
-        }.take(6)
+    val visibleRecent = remember(outputs, settings.outputFolderIds, settings.lockedFolderIds, settings.fileFolders) {
+        val byId = settings.fileFolders.associateBy { it.id }
+        outputs.filterNot { out -> isOutputLockedByVault(out.id, settings, byId) }.take(6)
     }
     val sourceNamesById = remember(sources) { sources.associate { it.id to it.displayName } }
     fun open(id: String) {
         val targetId = ToolCatalogue.canonicalId(id)
         CapabilityRegistry.tools.firstOrNull { it.id == targetId }?.let(onTool)
     }
-    // Exactly 8 balanced quick actions in a 4x2 grid: 7 core tools + Explore Tools.
     val actions = remember(onScan, onScanIdCard, onTool, onTools) {
-        listOf(
+        listOfNotNull(
             HomeQuickActionSpec(R.string.modern_scan, "scan", "scan_doc", onScan),
             HomeQuickActionSpec(R.string.tool_scan_id_card_title, "id_card", "scan_id_card", onScanIdCard),
             HomeQuickActionSpec(R.string.modern_convert, "convert", "convert", { showConvert = true }),
             HomeQuickActionSpec(R.string.modern_compress, "compress", "pdf_compress", { open("pdf_compress") }),
             HomeQuickActionSpec(R.string.modern_pdf_word, "pdf_word", "pdf_to_docx", { open("pdf_to_docx") }),
             HomeQuickActionSpec(R.string.home_quick_ocr, "ocr", "pdf_ocr", { open("pdf_ocr") }),
-            HomeQuickActionSpec(R.string.modern_download, "download", "dl_media", { open("dl_media") }),
+            HomeQuickActionSpec(R.string.modern_download, "download", "dl_media", { open("dl_media") }).takeIf { CapabilityRegistry.enabled("dl_media") },
             HomeQuickActionSpec(R.string.home_explore_tools, "all_tools", "explore_tools", onTools)
         )
     }
@@ -358,7 +358,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(20.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(

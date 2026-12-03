@@ -299,10 +299,19 @@ object PdfImageCompressor {
                 else -> { flate.cosObject.close(); null to "NOT_SMALLER" }
             }
         }
-        // JPEG bytes do not include the PDF's color-space or sample mapping.
-        // The bitmap codec cannot reproduce ICC/CMYK/Decode transformations.
+        // JPEG bytes do not include CMYK/Decode mappings, while standard ICCBased (/N=1 Gray, /N=3 sRGB)
+        // JPEGs from modern scanners/phones decode cleanly through Android's YCbCr/Gray JPEG decoder.
         val colorSpace = dict.getDictionaryObject(COSName.COLORSPACE)
-        if (colorSpace != COSName.DEVICERGB && colorSpace != COSName.DEVICEGRAY) return null to "COLORSPACE"
+        val supportedColorSpace = when {
+            colorSpace == COSName.DEVICERGB || colorSpace == COSName.DEVICEGRAY -> true
+            colorSpace is COSArray && colorSpace.size() >= 2 && colorSpace.getObject(0) == COSName.ICCBASED -> {
+                val iccStream = colorSpace.getObject(1) as? COSStream
+                val components = iccStream?.getInt(COSName.N) ?: -1
+                components == 1 || components == 3
+            }
+            else -> false
+        }
+        if (!supportedColorSpace) return null to "COLORSPACE"
         if (dict.getDictionaryObject(COSName.DECODE) != null) return null to "DECODE_MAPPING"
         if (dict.getDictionaryObject(COSName.DECODE_PARMS) != null) return null to "DECODE_PARAMETERS"
         // Encoded images are not allowed to allocate arbitrary byte arrays, even

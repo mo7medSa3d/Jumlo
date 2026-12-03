@@ -164,12 +164,16 @@ import kotlin.math.roundToInt
                                 if (request.toolId == "img_04" && originalSize > 0L && output.quality < 96) {
                                     val targetBytes = (originalSize * output.quality.coerceIn(1, 95) / 100.0).toLong().coerceAtLeast(4096L)
                                     BitmapTransforms.compressToTarget(cropped.bitmap, ticket.stageFile, output.copy(format = effectiveFormat), targetBytes,
-                                        effectiveBudget, checkCancel = context.checkCancellation)
+                                        effectiveBudget, maxAllowedBytes = 0L, checkCancel = context.checkCancellation)
                                 } else if (isEncodePipeline) {
-                                    ImageOutputEncoder.encode(cropped.bitmap, ticket.stageFile, request.toolId, output, originalSize,
-                                        effectiveBudget, checkCancel = context.checkCancellation)
+                                    try {
+                                        ImageOutputEncoder.encode(cropped.bitmap, ticket.stageFile, request.toolId, output, originalSize,
+                                            effectiveBudget, checkCancel = context.checkCancellation)
+                                    } catch (_: OutOfMemoryError) {
+                                        encodeWithOomRetry(cropped.bitmap, ticket.stageFile, output.copy(format = effectiveFormat), effectiveBudget, context.checkCancellation)
+                                    }
                                 } else {
-                                    BitmapTransforms.encode(cropped.bitmap, ticket.stageFile, output, effectiveBudget, context.checkCancellation)
+                                    encodeWithOomRetry(cropped.bitmap, ticket.stageFile, output, effectiveBudget, context.checkCancellation)
                                 }
                                 context.outputs.publish(ticket) { context.outputs.inspect(it, ticket.mimeType, originalSizeBytes = originalSize) }
                             }
@@ -180,10 +184,14 @@ import kotlin.math.roundToInt
                                 if (request.toolId == "img_04" && originalSize > 0L && output.quality < 96) {
                                     val targetBytes = (originalSize * output.quality.coerceIn(1, 95) / 100.0).toLong().coerceAtLeast(4096L)
                                     BitmapTransforms.compressToTarget(bmp, ticket.stageFile, output.copy(format = effectiveFormat), targetBytes,
-                                        effectiveBudget, checkCancel = context.checkCancellation)
+                                        effectiveBudget, maxAllowedBytes = originalSize, checkCancel = context.checkCancellation)
                                 } else if (isEncodePipeline) {
-                                    ImageOutputEncoder.encode(bmp,ticket.stageFile,request.toolId,output,originalSize,
-                                        effectiveBudget,checkCancel=context.checkCancellation)
+                                    try {
+                                        ImageOutputEncoder.encode(bmp,ticket.stageFile,request.toolId,output,originalSize,
+                                            effectiveBudget,checkCancel=context.checkCancellation)
+                                    } catch (_: OutOfMemoryError) {
+                                        encodeWithOomRetry(bmp, ticket.stageFile, output.copy(format = effectiveFormat), effectiveBudget, context.checkCancellation)
+                                    }
                                 } else {
                                     encodeWithOomRetry(bmp, ticket.stageFile, output, effectiveBudget, context.checkCancellation)
                                 }

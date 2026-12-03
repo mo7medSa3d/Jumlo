@@ -130,8 +130,7 @@ internal fun VisualWatermarkEditor(vm:AppViewModel,sourceId:String,draft:Workspa
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             WATERMARK_MODES.forEach {(value,label)->
                 FilterChip(shape=QuietTheme.shapes.pill,border=null,selected=useImage==value,onClick={edit {current->
-                    val ids=if(!value && overlayId!=null) current.sourceIds-overlayId else current.sourceIds
-                    if(imageTool) current.copy(flag1=value,sourceIds=ids) else current.copy(watermarkUseImage=value,sourceIds=ids)
+                    if(imageTool) current.copy(flag1=value) else current.copy(watermarkUseImage=value)
                 }},label={Text(stringResource(label))})
             }
         }

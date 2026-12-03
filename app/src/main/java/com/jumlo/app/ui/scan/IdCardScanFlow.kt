@@ -14,7 +14,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -152,10 +154,12 @@ internal fun IdCardScanFlow(
     }.onFailure { AppDiagnostics.report("id_card_import", it) }.getOrNull()
 
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
+        if (uri != null && !busy && !externalBusy) {
+            busy = true
             errorRes = null
             scope.launch {
                 val bmp = withContext(Dispatchers.IO) { decodeUri(uri, snapEdges = false) }
+                busy = false
                 if (bmp != null) {
                     cropPendingSide = capturingFront to bmp
                 } else {
@@ -169,7 +173,7 @@ internal fun IdCardScanFlow(
         scannerLaunched = false
         if (activityResult.resultCode != Activity.RESULT_OK) {
             busy = false
-            if (frontBmp == null && backBmp == null) onBack()
+            // Stay on ID card flow after cancelling so the user can still choose Gallery or Front/Back slots.
             return@rememberLauncherForActivityResult
         }
         val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(activityResult.data)
@@ -255,12 +259,9 @@ internal fun IdCardScanFlow(
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            frontBmp = null
-            backBmp = null
-        }
-    }
+    DisposeOwnedPreviewBitmap(frontBmp)
+    DisposeOwnedPreviewBitmap(backBmp)
+    DisposeOwnedPreviewBitmap(cropPendingSide?.second?.takeUnless { it === frontBmp || it === backBmp })
 
     val filterChoices = remember {
         listOf(
@@ -270,126 +271,140 @@ internal fun IdCardScanFlow(
             ScanFilter.MAGIC_COLOR to R.string.scan_filter_magic
         )
     }
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp).testTag("scan.idcard.screen"),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .testTag("scan.idcard.screen")
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.scan_back))
+        val controlsEnabled = !busy && !externalBusy
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = maxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.scan_back))
+                }
+                Text(stringResource(R.string.scan_id_card_title), style = QuietTheme.typography.sectionTitle, color = colors.onSurface)
             }
-            Text(stringResource(R.string.scan_id_card_title), style = QuietTheme.typography.sectionTitle, color = colors.onSurface)
-        }
-        errorRes?.let { msgRes ->
-            Surface(
-                shape = QuietTheme.shapes.card,
-                color = colors.errorContainer,
+            errorRes?.let { msgRes ->
+                Surface(
+                    shape = QuietTheme.shapes.card,
+                    color = colors.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        stringResource(msgRes),
+                        style = QuietTheme.typography.metadataStrong,
+                        color = colors.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CardSlot(
+                    label = stringResource(R.string.scan_id_front),
+                    bmp = frontBmp,
+                    filter = filter,
+                    enabled = controlsEnabled,
+                    modifier = Modifier.weight(1f),
+                    onRotate = {
+                        frontBmp?.takeUnless { it.isRecycled }?.let { src ->
+                            val m = Matrix().apply { postRotate(90f) }
+                            frontBmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                        }
+                    },
+                    onCrop = {
+                        frontBmp?.takeUnless { it.isRecycled }?.let { src -> cropPendingSide = true to src }
+                    },
+                    onPick = {
+                        capturingFront = true; errorRes = null
+                        launchMlIdScanner(maxPages = if (backBmp == null) 2 else 1)
+                    }
+                )
+                CardSlot(
+                    label = stringResource(R.string.scan_id_back),
+                    bmp = backBmp,
+                    filter = filter,
+                    enabled = controlsEnabled,
+                    modifier = Modifier.weight(1f),
+                    onRotate = {
+                        backBmp?.takeUnless { it.isRecycled }?.let { src ->
+                            val m = Matrix().apply { postRotate(90f) }
+                            backBmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                        }
+                    },
+                    onCrop = {
+                        backBmp?.takeUnless { it.isRecycled }?.let { src -> cropPendingSide = false to src }
+                    },
+                    onPick = {
+                        capturingFront = false; errorRes = null
+                        launchMlIdScanner(maxPages = 1)
+                    }
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuietTonalButton(
+                    text = stringResource(R.string.scan_id_scan_now),
+                    enabled = controlsEnabled,
+                    onClick = {
+                        capturingFront = frontBmp == null || (backBmp != null && capturingFront)
+                        launchMlIdScanner(maxPages = if (frontBmp == null && backBmp == null) 2 else 1)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                QuietTonalButton(
+                    text = stringResource(R.string.scan_gallery_short),
+                    enabled = controlsEnabled,
+                    onClick = {
+                        capturingFront = frontBmp == null || (backBmp != null && !capturingFront)
+                        galleryPicker.launch("image/*")
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filterChoices, key = { it.first.name }, contentType = { "filter-chip" }) { (f, labelRes) ->
+                    FilterChip(
+                        selected = filter == f,
+                        onClick = { filter = f },
+                        shape = QuietTheme.shapes.pill,
+                        border = null,
+                        label = { Text(stringResource(labelRes), style = QuietTheme.typography.metadataStrong) }
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f, fill = true))
+            if (busy || externalBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            QuietPrimaryButton(
+                text = stringResource(R.string.scan_id_create_a4),
+                enabled = frontBmp != null && backBmp != null && controlsEnabled,
+                onClick = {
+                    val f = frontBmp ?: return@QuietPrimaryButton
+                    val b = backBmp ?: return@QuietPrimaryButton
+                    busy = true
+                    errorRes = null
+                    scope.launch {
+                        val out = File(context.cacheDir, "jumlo-scan-id-${System.currentTimeMillis()}.pdf")
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { IdCardA4Composer.compose(f, b, filter, out) }
+                        }
+                        busy = false
+                        result.onSuccess { onPdfReady(out) }.onFailure { err ->
+                            out.delete()
+                            AppDiagnostics.report("id_card_compose", err)
+                            errorRes = R.string.scan_compose_failed
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    stringResource(msgRes),
-                    style = QuietTheme.typography.metadataStrong,
-                    color = colors.onErrorContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardSlot(
-                label = stringResource(R.string.scan_id_front),
-                bmp = frontBmp,
-                filter = filter,
-                modifier = Modifier.weight(1f),
-                onRotate = {
-                    frontBmp?.takeUnless { it.isRecycled }?.let { src ->
-                        val m = Matrix().apply { postRotate(90f) }
-                        frontBmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
-                    }
-                },
-                onCrop = {
-                    frontBmp?.takeUnless { it.isRecycled }?.let { src -> cropPendingSide = true to src }
-                },
-                onPick = {
-                    capturingFront = true; errorRes = null
-                    launchMlIdScanner(maxPages = if (backBmp == null) 2 else 1)
-                }
-            )
-            CardSlot(
-                label = stringResource(R.string.scan_id_back),
-                bmp = backBmp,
-                filter = filter,
-                modifier = Modifier.weight(1f),
-                onRotate = {
-                    backBmp?.takeUnless { it.isRecycled }?.let { src ->
-                        val m = Matrix().apply { postRotate(90f) }
-                        backBmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
-                    }
-                },
-                onCrop = {
-                    backBmp?.takeUnless { it.isRecycled }?.let { src -> cropPendingSide = false to src }
-                },
-                onPick = {
-                    capturingFront = false; errorRes = null
-                    launchMlIdScanner(maxPages = 1)
-                }
             )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietTonalButton(
-                text = stringResource(R.string.scan_id_scan_now),
-                enabled = !busy && !externalBusy,
-                onClick = {
-                    capturingFront = frontBmp == null
-                    launchMlIdScanner(maxPages = if (frontBmp == null && backBmp == null) 2 else 1)
-                },
-                modifier = Modifier.weight(1f)
-            )
-            QuietTonalButton(
-                text = stringResource(R.string.scan_gallery_short),
-                enabled = !busy && !externalBusy,
-                onClick = {
-                    capturingFront = frontBmp == null
-                    galleryPicker.launch("image/*")
-                },
-                modifier = Modifier.weight(1f)
-            )
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filterChoices, key = { it.first.name }, contentType = { "filter-chip" }) { (f, labelRes) ->
-                FilterChip(
-                    selected = filter == f,
-                    onClick = { filter = f },
-                    shape = QuietTheme.shapes.pill,
-                    border = null,
-                    label = { Text(stringResource(labelRes), style = QuietTheme.typography.metadataStrong) }
-                )
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        if (busy || externalBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        QuietPrimaryButton(
-            text = stringResource(R.string.scan_id_create_a4),
-            enabled = frontBmp != null && backBmp != null && !busy && !externalBusy,
-            onClick = {
-                val f = frontBmp ?: return@QuietPrimaryButton
-                val b = backBmp ?: return@QuietPrimaryButton
-                busy = true
-                errorRes = null
-                scope.launch {
-                    val out = File(context.cacheDir, "jumlo-scan-id-${System.currentTimeMillis()}.pdf")
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching { IdCardA4Composer.compose(f, b, filter, out) }
-                    }
-                    busy = false
-                    result.onSuccess { onPdfReady(out) }.onFailure { err ->
-                        out.delete()
-                        AppDiagnostics.report("id_card_compose", err)
-                        errorRes = R.string.scan_compose_failed
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 
     cropPendingSide?.let { (isFrontSide, sourceBitmap) ->
@@ -424,6 +439,7 @@ private fun CardSlot(
     label: String,
     bmp: Bitmap?,
     filter: ScanFilter,
+    enabled: Boolean,
     modifier: Modifier,
     onRotate: (() -> Unit)? = null,
     onCrop: (() -> Unit)? = null,
@@ -443,6 +459,7 @@ private fun CardSlot(
     DisposeOwnedPreviewBitmap(filtered.takeUnless { it === bmp })
     Surface(
         onClick = onPick,
+        enabled = enabled,
         shape = QuietTheme.shapes.card,
         color = pillars.cardSurface,
         modifier = modifier.height(168.dp)
@@ -459,6 +476,7 @@ private fun CardSlot(
                     if (onCrop != null) {
                         Surface(
                             onClick = onCrop,
+                            enabled = enabled,
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                             modifier = Modifier.size(32.dp)
@@ -471,6 +489,7 @@ private fun CardSlot(
                     if (onRotate != null) {
                         Surface(
                             onClick = onRotate,
+                            enabled = enabled,
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                             modifier = Modifier.size(32.dp)
@@ -482,7 +501,7 @@ private fun CardSlot(
                     }
                 }
             } else {
-                QuietTonalButton(label, onPick)
+                QuietTonalButton(label, onPick, enabled = enabled)
             }
         }
     }

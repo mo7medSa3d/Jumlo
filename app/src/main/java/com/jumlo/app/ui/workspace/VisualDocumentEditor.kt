@@ -244,9 +244,10 @@ internal fun VisualDocumentEditor(
         }
 
         val frame = preview
+        val supportsTransform = tool == "img_03" || tool == "img_04"
         if (frame != null && !frame.bitmap.isRecycled) {
             val sourceAspect = frame.bitmap.width.coerceAtLeast(1).toFloat() / frame.bitmap.height.coerceAtLeast(1)
-            val rotated = tool == "img_03" && draft.turns % 2 != 0
+            val rotated = supportsTransform && draft.turns % 2 != 0
             val aspect = if (rotated) 1f / sourceAspect else sourceAspect
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val canvasWidth = minOf(maxWidth, 450.dp, (440.dp * aspect).coerceAtLeast(75.dp))
@@ -256,16 +257,16 @@ internal fun VisualDocumentEditor(
                         .clip(QuietTheme.shapes.innerPanel)
                         .background(colors.surfaceContainerLowest)
                         .pointerInput(sourceId, currentPage) { detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero }) }
-                        .transformable(transformState, canPan = { zoom > 1f }),
+                        .transformable(transformState, canPan = { zoom > 1f && !dragging }),
                     contentAlignment = Alignment.Center
                 ) {
                     val sourceWidth = if (rotated) canvasHeight else canvasWidth
                     val sourceHeight = if (rotated) canvasWidth else canvasHeight
                     Box(
                         Modifier.requiredSize(sourceWidth, sourceHeight).graphicsLayer {
-                            rotationZ = if (tool == "img_03") (draft.turns % 4) * 90f else 0f
-                            scaleX = zoom * (if (tool == "img_03" && draft.flipX) -1f else 1f)
-                            scaleY = zoom * (if (tool == "img_03" && draft.flipY) -1f else 1f)
+                            rotationZ = if (supportsTransform) (draft.turns % 4) * 90f else 0f
+                            scaleX = zoom * (if (supportsTransform && draft.flipX) -1f else 1f)
+                            scaleY = zoom * (if (supportsTransform && draft.flipY) -1f else 1f)
                             val maxX = size.width * (zoom - 1f) / 2f
                             val maxY = size.height * (zoom - 1f) / 2f
                             translationX = pan.x.coerceIn(-maxX, maxX)
@@ -301,7 +302,7 @@ internal fun VisualDocumentEditor(
                                         change.consume()
                                         val snapped = active.draggedWithSnap(
                                             handle, delta.x / size.width, delta.y / size.height,
-                                            if (lockedAspect > 0f) sourceCropAspect(lockedAspect, if (tool == "img_03") currentDraft.turns else 0) / sourceAspect else 0f
+                                            if (lockedAspect > 0f) sourceCropAspect(lockedAspect, if (supportsTransform) currentDraft.turns else 0) / sourceAspect else 0f
                                         )
                                         rect = snapped.rect
                                         if (snapped.snapped) {
@@ -410,9 +411,11 @@ internal fun VisualDocumentEditor(
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ASPECT_PRESETS.forEach { (label, ratio) ->
-                    FilterChip(selected = lockedAspect == ratio, shape = QuietTheme.shapes.pill, border = null, onClick = {
+                    val isPresetSelected = if (ratio == 0f) lockedAspect == 0f
+                    else lockedAspect > 0f && (kotlin.math.abs(lockedAspect - ratio) < 0.01f || kotlin.math.abs(lockedAspect - 1f / ratio) < 0.01f)
+                    FilterChip(selected = isPresetSelected, shape = QuietTheme.shapes.pill, border = null, onClick = {
                         val box = if (ratio == 0f) VisualRect.WHOLE
-                        else VisualRect.fitAspect(frame.width, frame.height, sourceCropAspect(ratio, if (tool == "img_03") draft.turns else 0))
+                        else VisualRect.fitAspect(frame.width, frame.height, sourceCropAspect(ratio, if (supportsTransform) draft.turns else 0))
                         if (rect != box || lockedAspect != ratio) recordSnapshot()
                         lockedAspect = ratio
                         rect = box
@@ -421,7 +424,7 @@ internal fun VisualDocumentEditor(
                     }, label = { Text(stringResource(label)) })
                 }
             }
-            if (tool == "img_03") {
+            if (supportsTransform) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = {
                         recordSnapshot()

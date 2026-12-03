@@ -523,7 +523,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
             LocalToolTransitionOrigin provides if(root) shellRoute else transitionOrigin) {
         com.jumlo.app.ui.adaptive.HingeSafeViewport {
         Scaffold(
-            snackbarHost={SnackbarHost(snackbar, modifier=Modifier.padding(bottom=if(showDock) 84.dp else 0.dp))},
+            snackbarHost={SnackbarHost(snackbar, modifier=if(showDock) Modifier.padding(bottom=84.dp) else Modifier.navigationBarsPadding())},
             contentWindowInsets=WindowInsets(0,0,0,0)
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).testTag("route.$shellRoute").graphicsLayer {

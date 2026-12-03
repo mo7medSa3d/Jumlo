@@ -274,7 +274,9 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
 
     private fun isTikTokHost(url: String): Boolean {
         val host = runCatching { URI(url).host.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-        return host == "tiktok.com" || host.endsWith(".tiktok.com")
+        return host == "tiktok.com" || host.endsWith(".tiktok.com") ||
+            host == "tiktokv.com" || host.endsWith(".tiktokv.com") ||
+            host == "douyin.com" || host.endsWith(".douyin.com")
     }
 
     private fun isLinkedInHost(url: String): Boolean {
@@ -408,7 +410,8 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             .replace("\\u0026", "&")
             .replace("\\u003D", "=")
             .replace("\\u003d", "=")
-        val title = Html5MediaDiscovery.title(html)?.take(180)?.ifBlank { "LinkedIn media" } ?: "LinkedIn media"
+        val htmlHead = html.take(262_144)
+        val title = Html5MediaDiscovery.title(htmlHead)?.take(180)?.ifBlank { "LinkedIn media" } ?: "LinkedIn media"
         val videosByUrl = linkedMapOf<String, RankedVideo>()
         var sawHls = false
 
@@ -494,7 +497,7 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             val u = m.groupValues[1].ifBlank { m.groupValues[2] }
             if (u.isNotBlank()) addVideo(u)
         }
-        for (src in Html5MediaDiscovery.discover(pageUrl, html, allowHttp)) {
+        for (src in Html5MediaDiscovery.discover(pageUrl, html.take(262_144), allowHttp)) {
             val mime = src.mimeType.orEmpty()
             if (src.extension in VIDEO_EXT || mime.startsWith("video/", ignoreCase = true)) {
                 addVideo(src.url, mimeType = mime)
@@ -540,7 +543,7 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             } else if (images.size == 1) {
                 found[images[0]] = Remote(images[0], "jpg", title, null)
             } else {
-                val ogThumb = runCatching { Html5MediaDiscovery.thumbnail(pageUrl, html) }.getOrNull()
+                val ogThumb = runCatching { Html5MediaDiscovery.thumbnail(pageUrl, htmlHead) }.getOrNull()
                 if (ogThumb != null && ogThumb.contains("licdn.com", ignoreCase = true) && !ogThumb.contains("profile-displayphoto", ignoreCase = true)) {
                     found[ogThumb] = Remote(ogThumb, "jpg", title, null)
                 }
@@ -581,8 +584,9 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             if (isLinkedInHost(page.url) && !isLnkdInHost(page.url)) sawLinkedInHost = true
             val scan = extractLinkedInCandidates(page.url, page.html, allowHttp)
             if (scan.streams.isNotEmpty()) {
-                val title = Html5MediaDiscovery.title(page.html)?.takeIf { it.isNotBlank() } ?: lastTitle ?: scan.streams.first().title
-                val thumb = runCatching { Html5MediaDiscovery.thumbnail(page.url, page.html) }.getOrNull() ?: lastThumb
+                val headHtml = page.html.take(262_144)
+                val title = Html5MediaDiscovery.title(headHtml)?.takeIf { it.isNotBlank() } ?: lastTitle ?: scan.streams.first().title
+                val thumb = runCatching { Html5MediaDiscovery.thumbnail(page.url, headHtml) }.getOrNull() ?: lastThumb
                 return Inspection(title, "Html5", scan.streams, thumbnailUrl = thumb)
             }
             if (scan.hasHlsOnly) {
@@ -657,7 +661,7 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
      *  video/audio/PDF URLs and falls back to high-res OpenGraph/Twitter images when no stream exists. */
     private fun extractUniversalPageMedia(pageUrl: String, html: String, allowHttp: Boolean): List<Remote> {
         val decoded = html.replace("&quot;", "\"").replace("&amp;", "&").replace("\\u002F", "/").replace("\\/", "/")
-        val title = Html5MediaDiscovery.title(html)?.take(180)?.ifBlank { "Web media" } ?: "Web media"
+        val title = Html5MediaDiscovery.title(html.take(262_144))?.take(180)?.ifBlank { "Web media" } ?: "Web media"
         val found = linkedMapOf<String, Remote>()
         for (m in PLATFORM_JSON_VIDEO_REGEX.findAll(decoded)) {
             val u = m.groupValues[1].trim()
@@ -741,7 +745,7 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
         val hd = data.optString("hdplay")
         val sd = data.optString("play")
         if (hd.isNotBlank()) addIfHttps(hd, "mp4", "hd_size")
-        else if (sd.isNotBlank()) addIfHttps(sd, "mp4", "size")
+        if (sd.isNotBlank() && sd != hd) addIfHttps(sd, "mp4", "size")
         val music = data.optString("music")
         if (music.isNotBlank()) addIfHttps(music, "mp3", "music_size")
         if (streams.isEmpty()) return null
@@ -788,9 +792,12 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             if (streams.isEmpty()) {
                 streams += extractUniversalPageMedia(pageUrl, html, allowHttp)
             }
-            if (streams.isNotEmpty()) return Inspection(
-                Html5MediaDiscovery.title(html) ?: streams.first().title, "Html5", streams,
-                thumbnailUrl = runCatching { Html5MediaDiscovery.thumbnail(pageUrl, html) }.getOrNull())
+            if (streams.isNotEmpty()) {
+                val headHtml = html.take(262_144)
+                return Inspection(
+                    Html5MediaDiscovery.title(headHtml) ?: streams.first().title, "Html5", streams,
+                    thumbnailUrl = runCatching { Html5MediaDiscovery.thumbnail(pageUrl, headHtml) }.getOrNull())
+            }
             if (!BrowserProfilePolicy.tryAlternatePage(streams.isNotEmpty(), currentPage.profileIndex, profiles.size))
                 throw OperationFailure("MEDIA_SITE_UNSUPPORTED")
             nextProfile = currentPage.profileIndex + 1
@@ -802,10 +809,13 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
         val normalized = MediaLinks.normalize(url, allowHttp)
         val found = inspectCandidates(normalized, allowHttp, check)
         val formats = found.streams.mapIndexed { index, source ->
-            val isAudio = source.extension in AUDIO_EXT
+            val extLower = source.extension.lowercase(Locale.ROOT)
+            val isAudio = extLower in AUDIO_EXT
             MediaFormat(id = if (found.extractor == "DirectMedia") "source" else "page_$index",
-                extension = source.extension, videoCodec = if (isAudio) "none" else "direct",
-                audioCodec = if (isAudio) "direct" else "none", bytes = source.size,
+                extension = source.extension,
+                videoCodec = if (isAudio) "none" else "direct",
+                audioCodec = if (isAudio) "direct" else "none",
+                bytes = source.size,
                 protocol = if (source.url.startsWith("bundle:")) "https" else URI(source.url).scheme.lowercase(Locale.ROOT))
         }
         return MediaAsset(

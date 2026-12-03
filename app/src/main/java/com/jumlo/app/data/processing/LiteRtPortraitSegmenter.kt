@@ -2,6 +2,11 @@ package com.jumlo.app.data.processing
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tflite.java.TfLite
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,16 +35,31 @@ class LiteRtPortraitSegmenter @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private var interpreter: InterpreterApi? = null
-    private var unavailable = false
+    private var lastFailureAtMs = 0L
     private val lock = Any()
 
     suspend fun segmentMask(bitmap: Bitmap): FloatArray? {
-        if (unavailable || bitmap.isRecycled) return null
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return null
         val engine = getOrCreateInterpreter() ?: return null
-        val resized = Bitmap.createScaledBitmap(bitmap, INPUT_SIZE, INPUT_SIZE, true)
+        // Letterbox into 256x256 with aspect preserved so tall/wide portraits are never squashed.
+        val scale = minOf(INPUT_SIZE.toFloat() / bitmap.width, INPUT_SIZE.toFloat() / bitmap.height)
+        val fitW = (bitmap.width * scale).toInt().coerceIn(1, INPUT_SIZE)
+        val fitH = (bitmap.height * scale).toInt().coerceIn(1, INPUT_SIZE)
+        val padX = (INPUT_SIZE - fitW) / 2
+        val padY = (INPUT_SIZE - fitH) / 2
+        val letterboxed = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888)
         return try {
+            Canvas(letterboxed).apply {
+                drawColor(Color.BLACK)
+                drawBitmap(
+                    bitmap,
+                    null,
+                    RectF(padX.toFloat(), padY.toFloat(), (padX + fitW).toFloat(), (padY + fitH).toFloat()),
+                    Paint(Paint.FILTER_BITMAP_FLAG)
+                )
+            }
             val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
-            resized.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)
+            letterboxed.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)
 
             val inputBuffer = ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3 * 4)
                 .order(ByteOrder.nativeOrder())
@@ -57,15 +77,19 @@ class LiteRtPortraitSegmenter @Inject constructor(
                 engine.run(inputBuffer, outputBuffer)
             }
             outputBuffer.rewind()
-            val smallMask = FloatArray(INPUT_SIZE * INPUT_SIZE)
-            outputBuffer.asFloatBuffer().get(smallMask)
-            upsampleMaskBilinear(smallMask, INPUT_SIZE, INPUT_SIZE, bitmap.width, bitmap.height)
+            val fullMask = FloatArray(INPUT_SIZE * INPUT_SIZE)
+            outputBuffer.asFloatBuffer().get(fullMask)
+            val activeMask = FloatArray(fitW * fitH)
+            for (y in 0 until fitH) {
+                System.arraycopy(fullMask, (padY + y) * INPUT_SIZE + padX, activeMask, y * fitW, fitW)
+            }
+            upsampleMaskBilinear(activeMask, fitW, fitH, bitmap.width, bitmap.height)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
             null
         } finally {
-            if (resized !== bitmap && !resized.isRecycled) resized.recycle()
+            if (!letterboxed.isRecycled) letterboxed.recycle()
         }
     }
 
@@ -79,14 +103,15 @@ class LiteRtPortraitSegmenter @Inject constructor(
     private suspend fun getOrCreateInterpreter(): InterpreterApi? {
         synchronized(lock) {
             interpreter?.let { return it }
-            if (unavailable) return null
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastFailureAtMs != 0L && now - lastFailureAtMs < RETRY_COOLDOWN_MS) return null
         }
         try {
             TfLite.initialize(context).awaitTask()
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
-            synchronized(lock) { unavailable = true }
+            synchronized(lock) { lastFailureAtMs = android.os.SystemClock.elapsedRealtime() }
             return null
         }
         return synchronized(lock) {
@@ -99,9 +124,10 @@ class LiteRtPortraitSegmenter @Inject constructor(
                     .setNumThreads(4)
                 val created = InterpreterApi.create(modelBuffer, opts)
                 interpreter = created
+                lastFailureAtMs = 0L
                 created
             } catch (_: Exception) {
-                unavailable = true
+                lastFailureAtMs = android.os.SystemClock.elapsedRealtime()
                 null
             }
         }
@@ -126,6 +152,7 @@ class LiteRtPortraitSegmenter @Inject constructor(
     companion object {
         private const val MODEL_ASSET_PATH = "ml/selfie_segmenter.tflite"
         const val INPUT_SIZE = 256
+        private const val RETRY_COOLDOWN_MS = 60_000L
 
         /** Bilinearly upsamples a `[srcW x srcH]` probability mask to `[dstW x dstH]`. */
         internal fun upsampleMaskBilinear(

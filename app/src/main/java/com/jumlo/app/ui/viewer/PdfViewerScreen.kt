@@ -308,7 +308,7 @@ private fun PdfViewerContent(
                 val overwritten = try {
                     withContext(Dispatchers.IO) {
                         val coroutine = currentCoroutineContext()
-                        PdfMarkupFlattener.flattenInPlace(context, Uri.parse(uri), snapshot) { coroutine.ensureActive() }
+                        PdfMarkupFlattener.flattenInPlace(context, Uri.parse(uri), snapshot, password = unlockPassword) { coroutine.ensureActive() }
                     }
                 } catch (cancel: CancellationException) {
                     markupSaving = false
@@ -392,9 +392,14 @@ private fun PdfViewerContent(
 
     val currentPage by remember { derivedStateOf { list.firstVisibleItemIndex } }
 
-    LaunchedEffect(infoOpen, uri) {
+    LaunchedEffect(uri, unlockPassword) {
+        info = emptyMap()
+        infoError = false
+    }
+
+    LaunchedEffect(infoOpen, uri, unlockPassword) {
         if (infoOpen && info.isEmpty() && !infoError) {
-            info = pdfInfo(context, uri)
+            info = pdfInfo(context, uri, unlockPassword)
             if (info.isEmpty()) infoError = true
         }
     }
@@ -768,14 +773,16 @@ private fun PdfViewerContent(
                     signatureScaleNorm = scale
                     val selId = selectedItemId
                     if (selId != null) {
-                        markupItems = markupItems.map { item ->
-                            if (item.id != selId || item !is PdfMarkupItem.SavedSignatureStamp) item else {
-                                val aspect = if (item.normW > 0.001f) item.normH / item.normW else 0.36f
-                                val nextW = scale.coerceIn(0.08f, (1f - item.normX).coerceAtMost(0.85f))
-                                val nextH = (nextW * aspect).coerceIn(0.04f, (1f - item.normY).coerceAtMost(0.55f))
-                                item.copy(normW = nextW, normH = nextH)
+                        commitMarkup(
+                            markupItems.map { item ->
+                                if (item.id != selId || item !is PdfMarkupItem.SavedSignatureStamp) item else {
+                                    val aspect = if (item.normW > 0.001f) item.normH / item.normW else 0.36f
+                                    val nextW = scale.coerceIn(0.08f, (1f - item.normX).coerceAtMost(0.85f))
+                                    val nextH = (nextW * aspect).coerceIn(0.04f, (1f - item.normY).coerceAtMost(0.55f))
+                                    item.copy(normW = nextW, normH = nextH)
+                                }
                             }
-                        }
+                        )
                     }
                 },
                 onUndo = { history.undo(markupItems)?.let { markupItems = it } },
@@ -815,7 +822,7 @@ private fun PdfViewerContent(
                         searchBusy = true
                         var launched: Job? = null
                         launched = scope.launch {
-                            try { searchResults = searchPdf(context, uri, query) }
+                            try { searchResults = searchPdf(context, uri, query, unlockPassword) }
                             finally { if (searchJob === launched) searchBusy = false }
                         }
                         searchJob = launched
@@ -1301,10 +1308,10 @@ private suspend fun copyToCache(context: Context, uri: String, prefix: String): 
     catch (_: Exception) { file?.delete(); null }
 }
 
-private suspend fun pdfInfo(context: Context, uri: String): Map<String, String> = withContext(Dispatchers.IO) {
+private suspend fun pdfInfo(context: Context, uri: String, password: String? = null): Map<String, String> = withContext(Dispatchers.IO) {
     val file = copyToCache(context, uri, "pdf-info") ?: return@withContext emptyMap()
     try {
-        PdfPageText.open(file).use { doc ->
+        PdfPageText.open(file, password).use { doc ->
             val info = doc.documentInformation
             mutableMapOf<String, String>().apply {
                 info?.title?.takeIf { it.isNotBlank() }?.let { put("Title", it) }
@@ -1322,10 +1329,10 @@ private suspend fun pdfInfo(context: Context, uri: String): Map<String, String> 
     } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { emptyMap() } finally { file.delete() }
 }
 
-private suspend fun searchPdf(context: Context, uri: String, query: String): List<Int> = withContext(Dispatchers.IO) {
+private suspend fun searchPdf(context: Context, uri: String, query: String, password: String? = null): List<Int> = withContext(Dispatchers.IO) {
     val file = copyToCache(context, uri, "pdf-search") ?: return@withContext emptyList()
     try {
-        PdfPageText.open(file).use { doc ->
+        PdfPageText.open(file, password).use { doc ->
             val needle = query.lowercase()
             val matches = mutableListOf<Int>()
             for (page in 0 until doc.numberOfPages) {

@@ -276,7 +276,12 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
     val relevantJobs=remember(jobs,selectedJob) { jobs.filter { selectedJob==null || it.request.id==selectedJob } }
     val activeJobs=remember(relevantJobs) { relevantJobs.filter(JobSnapshot::isActive).sortedByDescending(JobSnapshot::updatedAtEpochMs) }
     val recentJobs=remember(relevantJobs) { relevantJobs.filterNot(JobSnapshot::isActive).sortedByDescending(JobSnapshot::updatedAtEpochMs) }
-    val availableOutputs=remember(outputs,selectedJob) { outputs.filter { selectedJob==null || it.jobId==selectedJob } }
+    val availableOutputs=remember(outputs,selectedJob,settings.outputFolderIds,settings.lockedFolderIds,settings.fileFolders) {
+        val byId = settings.fileFolders.associateBy { it.id }
+        outputs.filter {
+            (selectedJob==null || it.jobId==selectedJob) && !com.jumlo.app.ui.files.isOutputLockedByVault(it.id, settings, byId)
+        }
+    }
     val jobHasTrashedOutputs=remember(trashed,selectedJob) { selectedJob!=null && trashed.any { it.jobId==selectedJob } }
     val sourceNamesById=remember(sources) { sources.associate { it.id to it.displayName } }
     val focusJob=remember(relevantJobs,selectedJob) { selectedJob?.let { id -> relevantJobs.firstOrNull { it.request.id==id } } }
