@@ -1,5 +1,7 @@
 package com.jumlo.app.core
 
+import java.util.Locale
+
 /**
  * The visible catalogue.
  *
@@ -125,6 +127,26 @@ object ToolCatalogue {
         "pdf_05" -> "extract pages split استخراج صفحات تقسيم"
         "pdf_long_image" -> "pdf to images png jpg convert long image تحويل صور صورة طويلة"
         else -> ""
+    }
+
+    fun normalizeSearchText(text: String): String = buildString(text.length) {
+        for (ch in text.lowercase(Locale.ROOT)) {
+            when (ch) {
+                'أ', 'إ', 'آ', 'ٱ' -> append('ا')
+                'ى' -> append('ي')
+                'ة' -> append('ه')
+                'ؤ' -> append('و')
+                'ئ' -> append('ي')
+                in '\u064B'..'\u065F', '\u0670', '\u0640' -> Unit // strip Arabic diacritics & tatweel
+                else -> append(ch)
+            }
+        }
+    }
+
+    fun matchesSearch(query: String, vararg fields: String): Boolean {
+        val normQuery = normalizeSearchText(query.trim())
+        if (normQuery.isEmpty()) return true
+        return fields.any { normalizeSearchText(it).contains(normQuery) }
     }
 
     fun isListed(toolId: String): Boolean =

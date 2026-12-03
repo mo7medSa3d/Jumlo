@@ -153,7 +153,10 @@ object PureDomainAlgorithms {
         val used = mutableSetOf<String>()
         return names.mapIndexed { index, original ->
             val ext = original.substringAfterLast('.', "").takeIf { original.contains('.') }?.let { ".$it" } ?: ""
-            var candidate = pattern.replace("{date}", date).replace("{n}", (startAt.toLong() + index).toString()).replace("{name}", original.removeSuffix(ext)).replace("{ext}", ext.removePrefix("."))
+            val baseName = original.removeSuffix(ext)
+            val extNoDot = ext.removePrefix(".")
+            val numStr = (startAt.toLong() + index).toString()
+            var candidate = Regex("\\{(date|n|name|ext)\\}").replace(pattern) { m -> when (m.groupValues[1]) { "date" -> date; "n" -> numStr; "name" -> baseName; else -> extNoDot } }
             if (!candidate.endsWith(ext, true) && ext.isNotEmpty() && !pattern.contains("{ext}")) candidate += ext
             val safe = com.jumlo.app.core.SafeNames.basename(candidate)
             val unique = com.jumlo.app.core.SafeNames.unique(used, safe); used += unique.lowercase(Locale.ROOT); unique

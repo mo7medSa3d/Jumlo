@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import com.jumlo.app.ui.icons.Icons
+import com.jumlo.app.ui.icons.automirrored.rounded.ChevronRight
 import com.jumlo.app.ui.icons.rounded.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -115,26 +117,26 @@ fun SettingsScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().align(Alignment.TopCenter).testTag("settings.screen"),
+            modifier = Modifier.fillMaxSize().widthIn(max = 680.dp).align(Alignment.TopCenter).testTag("settings.screen"),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item("pro-banner", contentType = "pro") {
                 val colors = MaterialTheme.colorScheme
-                val goldBorder = Color(0xFFD4A017)
-                val goldDeep = Color(0xFFB47B00)
-                val goldLight = Color(0xFFFFE58F)
+                val goldBorder = Color(0xFFF59E0B)
+                val goldDeep = Color(0xFFB45309)
+                val goldLight = Color(0xFFFDE68A)
                 val proBg = if (dark) {
-                    Brush.horizontalGradient(listOf(Color(0xFF211A0B), Color(0xFF2C220B)))
+                    Brush.horizontalGradient(listOf(Color(0xFF17130B), Color(0xFF221B0D)))
                 } else {
-                    Brush.horizontalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFFFF3CF)))
+                    Brush.horizontalGradient(listOf(Color(0xFFFFFCF3), Color(0xFFFFF4D6)))
                 }
                 Surface(
                     onClick = { proSheetOpen = true },
                     shape = QuietTheme.shapes.heroCard,
                     color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, goldBorder.copy(alpha = if (dark) 0.55f else 0.45f)),
-                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, goldBorder.copy(alpha = if (dark) 0.42f else 0.35f)),
+                    shadowElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth().clip(QuietTheme.shapes.heroCard)
                 ) {
                     Row(
@@ -145,20 +147,11 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Surface(
-                            shape = QuietTheme.shapes.iconTile,
-                            color = goldBorder.copy(alpha = if (dark) 0.22f else 0.16f),
-                            border = BorderStroke(1.dp, goldBorder.copy(alpha = 0.35f)),
+                        Image(
+                            painter = painterResource(R.drawable.ic_pro_crown),
+                            contentDescription = null,
                             modifier = Modifier.size(46.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_pro_crown),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                            }
-                        }
+                        )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -167,7 +160,10 @@ fun SettingsScreen(
                                 Text(
                                     stringResource(if (proEntitlement.isPro) R.string.pro_active_badge else R.string.pro_title),
                                     style = QuietTheme.typography.sectionTitle.copy(fontWeight = FontWeight.Bold),
-                                    color = if (dark) Color(0xFFFFF8E1) else Color(0xFF2A1E00)
+                                    color = if (dark) Color(0xFFFFF8E1) else Color(0xFF2A1E00),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Surface(
                                     shape = QuietTheme.shapes.pill,
@@ -184,9 +180,15 @@ fun SettingsScreen(
                             Text(
                                 stringResource(R.string.pro_upgrade_subtitle),
                                 style = QuietTheme.typography.metadata,
-                                color = if (dark) goldLight.copy(alpha = 0.8f) else goldDeep
+                                color = if (dark) goldLight.copy(alpha = 0.85f) else goldDeep
                             )
                         }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = if (dark) goldLight else goldDeep,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -224,7 +226,7 @@ fun SettingsScreen(
                         onRequestNotifications,
                         Modifier.testTag("settings.notifications"),
                         iconStyle = settingsIconStyleFor("notifications", dark),
-                        grouped = false
+                        grouped = true
                     )
                 }
             }
@@ -346,5 +348,5 @@ internal fun colorSystemLabel(system: String, language: AppLanguage): String {
                 }
             }
         }
-    }, confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_cancel)) } })
+    }, confirmButton = {}, dismissButton = { TextButton(onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) } })
 }

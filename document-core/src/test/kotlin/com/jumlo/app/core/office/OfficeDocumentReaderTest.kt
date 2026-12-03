@@ -414,4 +414,51 @@ class OfficeDocumentReaderTest {
             file.delete()
         }
     }
+
+    @Test fun detectRejectsDoctypeInContentTypesInsteadOfExtensionFallback() {
+        val types = """<?xml version="1.0"?>
+<!DOCTYPE Types [<!ENTITY x "boom">]>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>""".toByteArray(Charsets.UTF_8)
+        val document = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Ok</w:t></w:r></w:p></w:body></w:document>""".toByteArray(Charsets.UTF_8)
+        val file = packageFile(mapOf("[Content_Types].xml" to types, "word/document.xml" to document))
+        try {
+            val failure = assertThrows(IllegalArgumentException::class.java) {
+                OfficeDocumentReader.detect(file, "evil.docx")
+            }
+            assertEquals("OFFICE_INVALID", failure.message)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun officePackageValidatorRejectsZeroPagesAndDoctype() {
+        val file = docxFile()
+        try {
+            val zeroPages = assertThrows(IllegalArgumentException::class.java) {
+                OfficePackageValidator.validatePptx(file, 0)
+            }
+            assertEquals("OFFICE_VERIFY_FAILED", zeroPages.message)
+        } finally {
+            file.delete()
+        }
+        val dtdDoc = """<?xml version="1.0"?><!DOCTYPE w:document><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>""".toByteArray(Charsets.UTF_8)
+        val types = """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>""".toByteArray(Charsets.UTF_8)
+        val rels = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>""".toByteArray(Charsets.UTF_8)
+        val styles = """<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>""".toByteArray(Charsets.UTF_8)
+        val dtdFile = packageFile(mapOf(
+            "[Content_Types].xml" to types,
+            "_rels/.rels" to rels,
+            "word/document.xml" to dtdDoc,
+            "word/styles.xml" to styles
+        ))
+        try {
+            assertThrows(Exception::class.java) {
+                OfficePackageValidator.validateDocx(dtdFile, 1)
+            }
+        } finally {
+            dtdFile.delete()
+        }
+    }
 }

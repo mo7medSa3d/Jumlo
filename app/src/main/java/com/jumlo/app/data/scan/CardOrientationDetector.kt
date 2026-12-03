@@ -9,8 +9,8 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.jumlo.app.data.ocr.OcrImageEnhancer
 import com.jumlo.app.data.ocr.awaitNativeCompletion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
 
 /**
  * Automatically fixes rotated or upside-down ID card & passport scans before A4 layout.
@@ -70,6 +70,8 @@ internal object CardOrientationDetector {
                 }
             }
             if (lineCount == 0) 0 else OcrImageEnhancer.quarterTurnFromBaselineVector(sumDx, sumDy)
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Exception) {
             0
         } finally {
@@ -99,6 +101,8 @@ internal object CardOrientationDetector {
             val upright = detector.process(InputImage.fromBitmap(source, 0)).awaitNativeCompletion()
             if (upright.isNotEmpty()) return@withTimeoutOrNull 0
             90
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Exception) {
             90
         } finally {
@@ -123,6 +127,8 @@ internal object CardOrientationDetector {
             } finally {
                 if (flipped !== source && !flipped.isRecycled) flipped.recycle()
             }
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Exception) {
             0
         } finally {

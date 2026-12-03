@@ -35,7 +35,7 @@ import javax.inject.Singleton
             context.outputs.find(request.id, key)?.let {
                 return@withContext listOf(ItemOutcome(key, ItemStatus.CREATED, it.id))
             }
-            val settings = Json.decodeFromString<OfficeToPdfSettings>(request.settingsJson)
+            val settings = Json { ignoreUnknownKeys = true; isLenient = true }.decodeFromString<OfficeToPdfSettings>(request.settingsJson.ifBlank { "{}" })
             val source = context.sources.get(request.sourceIds.single())
             val sourceName = source.displayName
             val base = AutoOutputName.cleanBaseName(sourceName, "Document")

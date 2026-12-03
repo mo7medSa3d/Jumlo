@@ -66,7 +66,7 @@ class OkHttpTransport(
             }
             val body=response.body
             if(body==null) { response.close(); throw IOException("EMPTY_HTTP_BODY") }
-            return TransportResponse(response.code,response.headers.names().associate { it.lowercase(Locale.ROOT) to response.header(it).orEmpty() },body.byteStream()) { response.close() }
+            return TransportResponse(response.code,response.headers.names().associate { it.lowercase(Locale.ROOT) to response.headers(it).joinToString(", ") },body.byteStream()) { response.close() }
         }
         throw IOException("MEDIA_PROFILE_NEGOTIATION_FAILED")
     }

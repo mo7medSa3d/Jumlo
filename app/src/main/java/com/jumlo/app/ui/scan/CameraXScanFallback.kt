@@ -415,6 +415,7 @@ internal fun CameraXScanFallback(
     }
 
     val currentReview = reviewIndex?.takeIf { it in pagePaths.indices }
+    LaunchedEffect(currentReview) { if (currentReview == null) cropTargetBitmap = null }
 
     Box(
         Modifier
@@ -436,7 +437,7 @@ internal fun CameraXScanFallback(
             DisposeOwnedPreviewBitmap(cropTargetBitmap?.second)
             val currentFilter = pageFilters[path] ?: ScanFilter.ORIGINAL
 
-            cropTargetBitmap?.let { (targetPath, targetBmp) ->
+            cropTargetBitmap?.takeUnless { it.second.isRecycled }?.let { (targetPath, targetBmp) ->
                 InteractiveDocumentCropDialog(
                     initialBitmap = targetBmp,
                     autoDetectInitial = true,

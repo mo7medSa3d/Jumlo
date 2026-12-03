@@ -76,7 +76,7 @@ internal class BenchmarkUi(private val device:UiDevice) {
 
     fun openCropWorkspaceAndReturn() {
         tools(requireContent=false)
-        val cropTile=By.pkg(TARGET_PACKAGE).text(exact(listOf("Crop pages","قص الصفحات")))
+        val cropTile=By.pkg(TARGET_PACKAGE).text(exact(listOf("Crop PDF","قص PDF")))
         var target=device.findObject(cropTile)
         repeat(20) {
             if(target!=null) return@repeat

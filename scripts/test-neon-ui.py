@@ -103,7 +103,7 @@ class NeonReferenceRedesign(unittest.TestCase):
         self.assertIn('SectionHeader(', tools)
         self.assertIn('items(filtered, key = { it.id }, contentType = { "tool" })', tools)
         self.assertIn('ToolTile(tool, language, { onTool(tool) }', tools)
-        self.assertEqual(0, tools.count('QuietSearchBar('))
+        self.assertEqual(1, tools.count('QuietSearchBar('))
         self.assertNotIn('item("workspace-"', tools)
         self.assertNotIn('groupBy(', tools)
         self.assertIn('R.string.files_bundle_selected,selectedOutputs.size', files)

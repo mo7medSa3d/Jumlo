@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
         val effectiveBudget = ImageWorkPolicy.effectiveBudget(context.budget.maxBitmapBytes)
         val embedBudget = (effectiveBudget / 2L).coerceAtLeast(4L * 1024 * 1024)
         val orientation = info.orientation
-        if (orientation == 1 && info.decodePeakBytes <= embedBudget) return file
+        if (orientation == 1 && info.decodePeakBytes <= embedBudget && info.mimeType in setOf("image/jpeg", "image/png")) return file
         val temp = File.createTempFile("upright-", ".png", file.parentFile)
         try {
             val decoded = if (info.decodePeakBytes <= embedBudget && maxOf(info.normalizedWidth, info.normalizedHeight) <= ImageWorkPolicy.MAX_EDGE_PX) {

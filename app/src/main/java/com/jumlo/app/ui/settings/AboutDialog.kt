@@ -1,9 +1,10 @@
 package com.jumlo.app.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,7 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -37,6 +37,7 @@ import com.jumlo.app.ui.icons.rounded.Close
 import com.jumlo.app.ui.icons.rounded.Description
 import com.jumlo.app.ui.icons.rounded.Lock
 import com.jumlo.app.ui.icons.rounded.Security
+import com.jumlo.app.ui.icons.rounded.Star
 import com.jumlo.app.ui.theme.QuietTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -226,6 +227,18 @@ internal fun JumloAboutDialog(
                             title = stringResource(R.string.quick_start_replay),
                             subtitle = null,
                             onClick = { onDismiss(); onReplayGuide() }
+                        )
+                        HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                        AboutActionRow(
+                            icon = Icons.Rounded.Star,
+                            title = stringResource(R.string.about_rate_play),
+                            subtitle = stringResource(R.string.about_rate_play_sub),
+                            onClick = {
+                                val pkg = context.packageName
+                                val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+                                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+                                runCatching { context.startActivity(market) }.onFailure { runCatching { context.startActivity(web) } }
+                            }
                         )
                         HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
                         AboutActionRow(

@@ -73,7 +73,6 @@
     <string name="scan_title">Scan document</string>
     <string name="scan_smart_retry">Retry smart scan</string>
     <string name="scan_use_basic_camera">Use basic camera</string>
-    <string name="scan_capture">Capture &amp; correct perspective</string>
     <string name="scan_back">Back</string>
     <string name="signature_title">Draw signature</string>
     <string name="signature_clear">Clear</string>
@@ -176,7 +175,6 @@
     <string name="files_images_to_pdf_selected">Images to PDF (%1$d)</string>
     <string name="output_saved_location">Saved in %1$s</string>
     <string name="output_saved_privately">Saved inside Jumlo only. Use Share or Export to save a copy outside the app.</string>
-    <string name="settings_ui_sounds">Interface sounds</string>
     <string name="files_folders_heading">Folders</string>
     <string name="files_folder_count_items">%1$d files</string>
     <string name="files_folder_empty_short">Empty</string>
@@ -281,20 +279,13 @@
     <string name="reader_password_prompt">Enter password to unlock PDF</string>
     <string name="reader_unlock_action">Unlock PDF</string>
     <string name="msg_pdf_wrong_password">Incorrect password. Check your password and try again.</string>
-    <string name="scan_id_hint_front">Align front of ID card inside the frame</string>
-    <string name="scan_id_hint_back">Now flip and align back of ID card</string>
-    <string name="scan_flash">Flash</string>
     <string name="scan_gallery_short">Gallery</string>
     <string name="pro_lifetime">Lifetime</string>
     <string name="pro_annual">Annual</string>
-    <string name="pro_one_time">One-time</string>
-    <string name="pro_yearly">Per year</string>
-    <string name="pro_unlock_action">Unlock Jumlo Pro</string>
     <string name="completed_channel">Completed files</string>
     <string name="completed_notification_title">Ready</string>
     <string name="completed_notification_single">%1$s is ready to open or share</string>
     <string name="completed_notification_multi">%1$d files are ready in Files</string>
-    <string name="pref_alerts_feedback">Alerts &amp; feedback</string>
     <string name="files_quick_add_title">Add to Files</string>
     <string name="files_adaptive_tools_subtitle">Recommended tools for this file</string>
     <string name="home_hero_title">Your Document Studio</string>
@@ -304,9 +295,6 @@
     <string name="files_drop_here">Drop here to move into %1$s</string>
     <string name="files_drop_root">Drop here to move to Files</string>
     <string name="files_dragging_hint">Tap a folder with another finger to open it</string>
-    <string name="scan_camera_permission_title">Camera Access Needed</string>
-    <string name="scan_camera_permission_body">Allow camera access to scan your ID card, or import photos from your gallery.</string>
-    <string name="scan_open_settings">Open Settings</string>
     <string name="scan_capture_failed">Could not capture image. Hold steady and try again.</string>
     <string name="scan_compose_failed">Could not create the A4 PDF. Check free storage and try again.</string>
     <string name="pro_hero_headline">Upgrade to Jumlo Pro</string>
@@ -350,7 +338,6 @@
     <string name="viewer_office_page_break">Page %1$d</string>
     <string name="viewer_office_prev_slide">Previous slide</string>
     <string name="viewer_office_next_slide">Next slide</string>
-    <string name="field_nup_gap">Page spacing (pt)</string>
     <string name="field_nup_col_gap">Horizontal spacing (pt)</string>
     <string name="field_nup_row_gap">Vertical spacing (pt)</string>
     <string name="field_keep_original_quality">Keep original quality</string>
@@ -364,9 +351,7 @@
     <string name="scan_crop_auto">Auto edges</string>
     <string name="scan_crop_hint">Drag any corner to align the document precisely.</string>
     <string name="scan_crop_action">Crop &amp; straighten</string>
-    <string name="pro_eyebrow">PREMIUM SUITE</string>
     <string name="pro_badge_short">PRO</string>
-    <string name="pro_banner_cta">Explore plans</string>
     <string name="pro_lifetime_subtitle">Full studio toolkit · Every pro release included</string>
     <string name="pro_annual_subtitle">Flexible yearly access · Priority AI &amp; PDF suite</string>
     <string name="pro_unlock_lifetime">Unlock Lifetime</string>

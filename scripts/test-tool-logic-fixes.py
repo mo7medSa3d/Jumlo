@@ -43,7 +43,7 @@ for rel, label in [
     )
     check(
         f"{label}: submitted DownloadSettings are decoded and used directly",
-        "Json.decodeFromString<DownloadSettings>(request.settingsJson)" in src,
+        "decodeFromString<DownloadSettings>(request.settingsJson)" in src,
     )
 
 # The enforcement code the override had neutered must still exist.

@@ -4,7 +4,6 @@
     <string name="modern_storage_usage">مساحة التخزين</string>
     <string name="modern_clear_cache">مسح ذاكرة التخزين المؤقت</string>
     <string name="modern_about">عن جملو</string>
-    <string name="modern_about_body">جملو %1$s\nمستندات وصور وتنزيلات — بإتقان، على جهازك. ملفاتك تحت تحكمك.</string>
     <string name="modern_chosen_folder">المجلد المحدد</string>
     <string name="modern_change_folder">تغيير المجلد</string>
     <string name="modern_scan">مسح</string>

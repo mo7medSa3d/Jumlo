@@ -142,8 +142,15 @@ object OfficeDocumentReader {
         reader.errorHandler = handler
         // Parse through the configured XMLReader directly. SAXParser.parse(...,
         // DefaultHandler) replaces the reader's resolver with the handler's default.
-        reader.parse(InputSource(DoctypeRejectingInputStream(stream)))
+        try {
+            reader.parse(InputSource(DoctypeRejectingInputStream(stream)))
+        } catch (e: IOException) {
+            if (e.message == "OFFICE_DTD_NOT_ALLOWED") throw SAXException("OFFICE_DTD_NOT_ALLOWED", e)
+            throw e
+        }
     }
+
+    internal fun rejectDoctype(input: InputStream): InputStream = DoctypeRejectingInputStream(input)
 
     private fun packageByteLimit(requested: Long): Long {
         require(requested > 0L) { "OFFICE_SIZE_LIMIT" }
@@ -259,7 +266,7 @@ object OfficeDocumentReader {
         val out = LinkedHashMap<String, String>()
         stream.use { parseXml(it, object : DefaultHandler() {
             override fun startElement(uri: String?, local: String, qName: String, attrs: Attributes) {
-                if (local == "Relationship") {
+                if (local == "Relationship" && !attr(attrs, "TargetMode").equals("External", ignoreCase = true)) {
                     val id = attr(attrs, "Id")
                     val target = attr(attrs, "Target")
                     if (id != null && target != null) out[id] = target
@@ -275,7 +282,7 @@ object OfficeDocumentReader {
         val out = ArrayList<Triple<String, String, String>>()
         stream.use { parseXml(it, object : DefaultHandler() {
             override fun startElement(uri: String?, local: String, qName: String, attrs: Attributes) {
-                if (local == "Relationship") {
+                if (local == "Relationship" && !attr(attrs, "TargetMode").equals("External", ignoreCase = true)) {
                     val id = attr(attrs, "Id") ?: return
                     val target = attr(attrs, "Target") ?: return
                     out += Triple(id, target, attr(attrs, "Type") ?: "")
@@ -580,7 +587,7 @@ object OfficeDocumentReader {
                             currentRow = ArrayList()
                             rowHasHeader = false
                         }
-                        "trPr" -> inTrPr = true
+                        "trPr" -> if (inTable == 1) inTrPr = true
                         "tblHeader" -> if (inTrPr) rowHasHeader = true
                         "tc" -> if (inTable == 1) {
                             acc.reserveTableCell()
@@ -589,7 +596,7 @@ object OfficeDocumentReader {
                             cellBold = false
                             cellSpan = 1
                         }
-                        "tcPr" -> inTcPr = true
+                        "tcPr" -> if (inTable == 1) inTcPr = true
                         "gridSpan" -> if (inTcPr) {
                             val span = attr(attrs, "val")?.toIntOrNull()
                                 ?: throw IllegalArgumentException("OFFICE_INVALID")
@@ -947,15 +954,17 @@ object OfficeDocumentReader {
         }
         val presRels = rels(zip, map, "ppt/_rels/presentation.xml.rels")
         val acc = Accumulator(maxImageBytes)
-        slideIds.forEachIndexed { slideIndex, rid ->
+        var renderedSlides = 0
+        slideIds.forEach { rid ->
             checkCancel()
-            val target = presRels[rid]?.let { resolve(presentation, it) } ?: return@forEachIndexed
-            if (slideIndex > 0) acc.add(OfficeBlock.PageBreak)
+            val target = presRels[rid]?.let { resolve(presentation, it) } ?: return@forEach
+            val stream = open(zip, map, target) ?: return@forEach
+            if (renderedSlides > 0) acc.add(OfficeBlock.PageBreak)
+            renderedSlides++
             val slideDir = target.substringBeforeLast('/', "")
             val slideRelsPath = if (slideDir.isEmpty()) "_rels/$target.rels" else "$slideDir/_rels/${target.substringAfterLast('/')}.rels"
             val slideRels = rels(zip, map, slideRelsPath)
             val slideRelTargets = slideRels.mapValues { (_, t) -> resolve(target, t) }
-            val stream = open(zip, map, target) ?: return@forEachIndexed
             stream.use { parseXml(it, object : DefaultHandler() {
                     var runs = ArrayList<OfficeRun>()
                 var runText = StringBuilder()

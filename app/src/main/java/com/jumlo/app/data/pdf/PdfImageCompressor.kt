@@ -155,7 +155,7 @@ object PdfImageCompressor {
      */
     private fun downscaleFlateImage(doc: PDDocument, image: PDImageXObject, maxWidth: Int, maxHeight: Int,
                                    jpegQuality: Int, maxWorkingBytes: Long, checkCancel: () -> Unit): PDImageXObject? {
-        if (image.width <= maxWidth && image.height <= maxHeight && jpegQuality >= 95) return null
+        if (image.width <= maxWidth && image.height <= maxHeight && jpegQuality >= 80) return null
         val cosStream = image.cosObject as? COSStream ?: return null
         val dict = cosStream as COSDictionary
         val filter = dict.getDictionaryObject(COSName.FILTER)

@@ -209,7 +209,7 @@ object PdfBoxBackend {
         permission.setCanFillInForm(permissions.allowForms)
         permission.setCanExtractForAccessibility(true)
         val policy = StandardProtectionPolicy(String(ownerPassword), String(userPassword), permission)
-        policy.encryptionKeyLength = 128
+        policy.encryptionKeyLength = 256
         policy.isPreferAES = true
         doc.protect(policy)
         doc.save(out)
@@ -289,11 +289,11 @@ object PdfBoxBackend {
             if (rawWidth > 1650f) paint.textSize *= 1650f / rawWidth
             val metrics = paint.fontMetrics
             val rasterWidth = (paint.measureText(text) + 48f).toInt().coerceIn(64,1710)
-            val rasterHeight = (metrics.descent - metrics.ascent + 36f).toInt().coerceIn(80,220)
+            val rasterHeight = (metrics.bottom - metrics.top + 36f).toInt().coerceIn(80,320)
             val bitmap = android.graphics.Bitmap.createBitmap(
                 rasterWidth,rasterHeight,android.graphics.Bitmap.Config.ARGB_8888)
             val image = try {
-                android.graphics.Canvas(bitmap).drawText(text,24f,18f-metrics.ascent,paint)
+                android.graphics.Canvas(bitmap).drawText(text,24f,18f-metrics.top,paint)
                 LosslessFactory.createFromImage(doc,bitmap)
             } finally {
                 bitmap.recycle()
@@ -505,6 +505,7 @@ object PdfBoxBackend {
             removed += if (lower in contentKeys) "content:$name" else name
         }
         keys.forEach { key ->
+            if (key.name.equals("Trapped", ignoreCase = true)) return@forEach
             if (!(keepTitle && key.name.lowercase(java.util.Locale.ROOT) in contentKeys)) cos.removeItem(key)
         }
         val catalog = doc.documentCatalog

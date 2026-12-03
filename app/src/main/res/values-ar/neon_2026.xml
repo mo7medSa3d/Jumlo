@@ -24,4 +24,17 @@
     <string name="workspace_action_compress_images">ضغط الصور</string>
     <string name="workspace_action_create_zip">إنشاء ZIP</string>
     <string name="workspace_action_extract_zip">فك ضغط ZIP</string>
+    <string name="workspace_action_office_to_pdf">تحويل إلى PDF</string>
+    <string name="workspace_action_apply_watermark">تطبيق العلامة المائية</string>
+    <string name="workspace_action_create_nup">إنشاء صفحات مجمعة</string>
+    <string name="workspace_action_redact_pdf">طمس البيانات</string>
+    <string name="workspace_action_create_collage">إنشاء كولاج</string>
+    <string name="workspace_action_rename_files">إعادة تسمية الملفات</string>
+    <string name="ui_clear_all">مسح الكل</string>
+    <string name="field_bg_precision">دقة التفريغ</string>
+    <string name="bg_precision_balanced">متوازن</string>
+    <string name="bg_precision_strict">صارم (للخلفيات المعقدة)</string>
+    <string name="bg_precision_hair">تفاصيل الشعر</string>
+    <string name="about_rate_play">قيّم جملو على Google Play</string>
+    <string name="about_rate_play_sub">ادعم التطبيق بتقييم سريع</string>
 </resources>

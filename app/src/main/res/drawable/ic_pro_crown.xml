@@ -1,47 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="80dp"
     android:height="80dp"
     android:viewportWidth="80"
     android:viewportHeight="80">
-    <!-- Subtle champagne-gold ambient ring -->
+    <!-- Deep obsidian-gold squircle emblem -->
+    <path android:pathData="M22,6 H58 C67.5,6 74,12.5 74,22 V58 C74,67.5 67.5,74 58,74 H22 C12.5,74 6,67.5 6,58 V22 C6,12.5 12.5,6 22,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="8"
+                android:startY="8"
+                android:endX="72"
+                android:endY="72">
+                <item android:offset="0.0" android:color="#FF292214" />
+                <item android:offset="1.0" android:color="#FF110E08" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp inner champagne border -->
     <path
-        android:fillColor="#22D4A017"
-        android:pathData="M40,40 m-35,0 a35,35 0 1,0 70,0 a35,35 0 1,0 -70,0" />
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#66F59E0B"
+        android:strokeWidth="1.5"
+        android:pathData="M22,7.5 H58 C66.6,7.5 72.5,13.4 72.5,22 V58 C72.5,66.6 66.6,72.5 58,72.5 H22 C13.4,72.5 7.5,66.6 7.5,58 V22 C7.5,13.4 13.4,7.5 22,7.5 Z" />
+    <!-- Faceted metallic gold crown -->
+    <path android:pathData="M21,51 L18.5,31 L31.5,39.5 L40,24 L48.5,39.5 L61.5,31 L59,51 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="19"
+                android:startY="24"
+                android:endX="61"
+                android:endY="51">
+                <item android:offset="0.0" android:color="#FFFDE68A" />
+                <item android:offset="0.5" android:color="#FFF59E0B" />
+                <item android:offset="1.0" android:color="#FFB45309" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Left bright facet -->
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#55E6B83A"
-        android:strokeWidth="1.2"
-        android:pathData="M40,40 m-31,0 a31,31 0 1,0 62,0 a31,31 0 1,0 -62,0" />
-
-    <!-- Crown main faceted gold body -->
+        android:fillColor="#44FFFFFF"
+        android:pathData="M21,51 L18.5,31 L31.5,39.5 L40,24 L40,51 Z" />
+    <!-- Precision base bar -->
     <path
-        android:fillColor="#FFD4A017"
-        android:pathData="M16,52 L14,27 L29,37 L40,20 L51,37 L66,27 L64,52 Z" />
-    <!-- Left sunlit gold highlight facet -->
+        android:fillColor="#FFFBBF24"
+        android:pathData="M22,54 H58 A2,2 0 0 1 60,56 A2,2 0 0 1 58,58 H22 A2,2 0 0 1 20,56 A2,2 0 0 1 22,54 Z" />
+    <!-- Center diamond apex -->
     <path
-        android:fillColor="#FFFFE58F"
-        android:pathData="M16,52 L14,27 L29,37 L40,20 L40,52 Z" />
-    <!-- Right deeper antique-gold facet -->
-    <path
-        android:fillColor="#FFB97A00"
-        android:pathData="M40,20 L51,37 L66,27 L64,52 L40,52 Z" />
-    <!-- Base metallic band -->
-    <path
-        android:fillColor="#FF8C5A00"
-        android:pathData="M16,53.5 L64,53.5 A2.5,2.5 0 0 1 66.5,56 A2.5,2.5 0 0 1 64,58.5 L16,58.5 A2.5,2.5 0 0 1 13.5,56 A2.5,2.5 0 0 1 16,53.5 Z" />
-    <path
-        android:fillColor="#FFFFE082"
-        android:pathData="M16,53.5 L64,53.5 L64,55.2 L16,55.2 Z" />
-
-    <!-- Three crown crest jewels -->
-    <path
-        android:fillColor="#FFFFF4CC"
-        android:pathData="M40,18 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
-    <path
-        android:fillColor="#FFFFE082"
-        android:pathData="M14,25 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
-    <path
-        android:fillColor="#FFFFE082"
-        android:pathData="M66,25 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
+        android:fillColor="#FFFFFBEB"
+        android:pathData="M40,15 L42.4,19.6 L47,22 L42.4,24.4 L40,29 L37.6,24.4 L33,22 L37.6,19.6 Z" />
 </vector>

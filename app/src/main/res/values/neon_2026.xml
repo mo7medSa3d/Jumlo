@@ -24,4 +24,17 @@
     <string name="workspace_action_compress_images">Compress images</string>
     <string name="workspace_action_create_zip">Create ZIP</string>
     <string name="workspace_action_extract_zip">Extract ZIP</string>
+    <string name="workspace_action_office_to_pdf">Convert to PDF</string>
+    <string name="workspace_action_apply_watermark">Apply watermark</string>
+    <string name="workspace_action_create_nup">Create sheet PDF</string>
+    <string name="workspace_action_redact_pdf">Redact PDF</string>
+    <string name="workspace_action_create_collage">Create collage</string>
+    <string name="workspace_action_rename_files">Rename files</string>
+    <string name="ui_clear_all">Clear all</string>
+    <string name="field_bg_precision">Cutout precision</string>
+    <string name="bg_precision_balanced">Balanced</string>
+    <string name="bg_precision_strict">Strict (complex)</string>
+    <string name="bg_precision_hair">Fine hair</string>
+    <string name="about_rate_play">Rate Jumlo on Google Play</string>
+    <string name="about_rate_play_sub">Support the app with a quick rating</string>
 </resources>

@@ -29,6 +29,11 @@ private val BG_MODES = listOf(
     "DARK" to R.string.bg_mode_dark,
     "BLUE" to R.string.bg_mode_blue
 )
+private val BG_PRECISION_MODES = listOf(
+    "BALANCED" to R.string.bg_precision_balanced,
+    "STRICT" to R.string.bg_precision_strict,
+    "SOFT_HAIR" to R.string.bg_precision_hair
+)
 private val VISUAL_PDF_TOOLS = setOf("pdf_02","pdf_07","pdf_long_image","pdf_compress")
 private val SCALE_PRESETS = listOf(25,50,75,100,150,200)
 private val EDGE_PRESETS = listOf(640,1280,1920,2560,4096)
@@ -102,6 +107,10 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                         val nextFormat = if (mode == "TRANSPARENT" && current.format == "JPEG") "PNG" else current.format
                         current.copy(text1 = mode, format = nextFormat)
                     }
+                }
+                val activePrecision = draft.text2.ifBlank { "BALANCED" }
+                PresetChoices(stringResource(R.string.field_bg_precision), BG_PRECISION_MODES, activePrecision) { precision ->
+                    edit { it.copy(text2 = precision) }
                 }
                 InteractiveToggle(stringResource(R.string.field_bg_trim), draft.flag1) { v ->
                     edit { it.copy(flag1 = v) }

@@ -1,9 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
- <group android:translateX="-22" android:translateY="-22">
- <path android:fillColor="#FFFFFFFF" android:strokeColor="#290F172A" android:strokeWidth="2.2" android:pathData="M43 24H63L77 38V72C77 77 73 81 68 81H42C36 81 33 77 33 71V34C33 28 36 24 43 24Z"/>
- <path android:fillColor="#FF83F5D2" android:pathData="M63 24V34C63 37 65 39 69 39H77L63 24Z"/>
- <path android:fillColor="@android:color/transparent" android:strokeColor="#FF3734B6" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M59 46V60C59 68 55 72 48 72C43 72 39 69 38 66"/>
- <path android:fillColor="@android:color/transparent" android:strokeColor="#FF3734B6" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M49 46H69"/>
- </group>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Squircle app container matching launcher icon -->
+    <path android:pathData="M18,2 H46 C55.5,2 62,8.5 62,18 V46 C62,55.5 55.5,62 46,62 H18 C8.5,62 2,55.5 2,46 V18 C2,8.5 8.5,2 18,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="4"
+                android:endX="60"
+                android:endY="60">
+                <item android:offset="0.0" android:color="#FF2563EB" />
+                <item android:offset="0.55" android:color="#FF1D4ED8" />
+                <item android:offset="1.0" android:color="#FF0F172A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp white document sheet -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M23.5,12 H39.5 L50,22.5 V45 C50,48.8 47.2,52 43.2,52 H23.5 C19.5,52 16.5,48.8 16.5,45 V19 C16.5,15 19.5,12 23.5,12 Z" />
+    <!-- Mint-teal folded corner -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M39.5,12 V19.5 C39.5,21.2 40.8,22.5 42.5,22.5 H50 L39.5,12 Z" />
+    <!-- Bold geometric J monogram -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF1D4ED8"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M37.5,27 V37.5 C37.5,42.2 34.2,45 29.8,45 C26.8,45 24.6,43.5 23.6,41.5" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF1D4ED8"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M30.5,27 H42.5" />
+    <!-- Precision mint-teal accent dot -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M24.2,27 m-2.3,0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0" />
 </vector>

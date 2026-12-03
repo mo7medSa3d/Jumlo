@@ -65,7 +65,8 @@ class BackgroundRemovalPolicyTest {
         conf[2 * w + 0] = 0.45f
 
         val stats = SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(pixels, conf, w, h)
-        assertEquals(10, stats.foregroundPixels)
+        // 0.45 confidence is a soft edge under the tuned thresholds (alpha < 96); only the 3x3 core is solid.
+        assertEquals(9, stats.foregroundPixels)
         assertTrue("Expected edge decontamination on border pixel", stats.edgeDecontaminatedPixels > 0)
 
         assertEquals(0, (pixels[0] ushr 24) and 0xFF)
@@ -113,5 +114,31 @@ class BackgroundRemovalPolicyTest {
         assertEquals(16, stats.foregroundPixels)
         assertEquals("Isolated corner speck should be pruned", 0, (pixels[0] ushr 24) and 0xFF)
         assertEquals("Isolated 2px dust speck should be pruned", 0, (pixels[9 * w + 9] ushr 24) and 0xFF)
+    }
+
+    @Test fun strictPrecisionFiltersLowConfidenceEdgeWhileSoftHairKeepsIt() {
+        val w = 5
+        val h = 5
+        val bgWhite = Color.argb(255, 255, 255, 255)
+        val fgRed = Color.argb(255, 200, 20, 20)
+        val basePixels = IntArray(w * h) { bgWhite }
+        val baseConf = FloatArray(w * h) { 0.02f }
+        for (y in 1..3) for (x in 1..3) {
+            basePixels[y * w + x] = fgRed
+            baseConf[y * w + x] = 0.96f
+        }
+        baseConf[2 * w + 0] = 0.30f // soft fringe pixel
+
+        val strictPixels = basePixels.copyOf()
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(
+            strictPixels, baseConf, w, h, SubjectSegmentationEngine.PRECISION_STRICT
+        )
+        assertEquals("STRICT mode should zero out 0.30 confidence fringe", 0, (strictPixels[2 * w + 0] ushr 24) and 0xFF)
+
+        val hairPixels = basePixels.copyOf()
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(
+            hairPixels, baseConf, w, h, SubjectSegmentationEngine.PRECISION_SOFT_HAIR
+        )
+        assertTrue("SOFT_HAIR mode should keep 0.30 confidence hair edge", ((hairPixels[2 * w + 0] ushr 24) and 0xFF) > 0)
     }
 }

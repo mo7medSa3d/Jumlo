@@ -15,7 +15,7 @@ data class DecodedImage(val bitmap:Bitmap,val normalizedExifOrientation:Int=1):C
 data class ImageEncodingResult(val format:String,val quality:Int?,val width:Int,val height:Int,val sizeBytes:Long)
 
 object BitmapTransforms {
-    data class ImageInfo(val width: Int, val height: Int, val orientation: Int) {
+    data class ImageInfo(val width: Int, val height: Int, val orientation: Int, val mimeType: String = "") {
         val normalizedWidth: Int get() = if (orientation in 5..8) height else width
         val normalizedHeight: Int get() = if (orientation in 5..8) width else height
         val decodePeakBytes: Long get() = ImageWorkPolicy.bytes(width, height) * if (orientation in 2..8) 2 else 1
@@ -28,7 +28,7 @@ object BitmapTransforms {
         rejectAnimation(file, bounds.outMimeType)
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "INVALID_DIMENSIONS" }
         val orientation = try { ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) } catch (_: Exception) { 1 }
-        return ImageInfo(bounds.outWidth, bounds.outHeight, orientation)
+        return ImageInfo(bounds.outWidth, bounds.outHeight, orientation, bounds.outMimeType.orEmpty())
     }
 
     /** Exact, EXIF-normalized decode. Resource failure is explicit; geometry never silently changes. */
@@ -253,7 +253,7 @@ object BitmapTransforms {
                 val c=geometry.crop; val d=geometry.draw
                 val sourceRect=Rect((c.left*source.width).roundToInt(),(c.top*source.height).roundToInt(),(c.right*source.width).roundToInt(),(c.bottom*source.height).roundToInt())
                 canvas.drawBitmap(source,sourceRect,RectF(d.left.toFloat(),d.top.toFloat(),d.right.toFloat(),d.bottom.toFloat()),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                if (!source.hasAlpha() || (mode == FitMode.PAD && Color.alpha(matte) == 255)) created.setHasAlpha(false)
+                if (if (mode == FitMode.PAD) Color.alpha(matte) == 255 else !source.hasAlpha()) created.setHasAlpha(false)
                 return created
             } catch(oom: OutOfMemoryError) {
                 out?.let { if (!it.isRecycled) it.recycle() }
@@ -306,7 +306,7 @@ object BitmapTransforms {
         val format=when(settings.format) {
             "JPEG" -> Bitmap.CompressFormat.JPEG
             "PNG" -> Bitmap.CompressFormat.PNG
-            "WEBP" -> if(Build.VERSION.SDK_INT>=30) Bitmap.CompressFormat.WEBP_LOSSY else {
+            "WEBP" -> if(Build.VERSION.SDK_INT>=30) { if (settings.quality == 100) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY } else {
                 @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
             }
             else -> throw IllegalArgumentException("UNSUPPORTED_IMAGE_FORMAT")
@@ -548,10 +548,10 @@ object BitmapExtras {
         if(measured>1650f) paint.textSize*=1650f/measured
         val metrics=paint.fontMetrics
         val width=(paint.measureText(clean)+48f).toInt().coerceIn(64,1710)
-        val height=(metrics.descent-metrics.ascent+36f).toInt().coerceIn(80,220)
+        val height=(metrics.bottom-metrics.top+36f).toInt().coerceIn(80,320)
         ImageWorkPolicy.requireFits(width,height,0L,budget)
         val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
-        try {Canvas(bitmap).drawText(clean,24f,18f-metrics.ascent,paint);return bitmap}
+        try {Canvas(bitmap).drawText(clean,24f,18f-metrics.top,paint);return bitmap}
         catch(failure:Throwable) {if (!bitmap.isRecycled) bitmap.recycle();throw failure}
     }
 

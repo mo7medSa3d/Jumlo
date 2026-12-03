@@ -18,9 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -96,11 +93,12 @@ fun HomeScreen(
         if (q.isEmpty()) emptyList()
         else CapabilityRegistry.tools.filter { t ->
             CapabilityRegistry.visible(t.id) && CapabilityRegistry.enabled(t.id) && ToolCatalogue.isSearchable(t.id) &&
-                listOf(
+                ToolCatalogue.matchesSearch(
+                    q,
                     t.titleEn, t.titleAr, t.subtitleEn, t.subtitleAr,
                     shortToolLabel(t, AppLanguage.ENGLISH), shortToolLabel(t, AppLanguage.ARABIC),
                     ToolCatalogue.searchAliases(t.id)
-                ).any { it.contains(q, true) }
+                )
         }.take(8)
     }
     val active = remember(jobs) { jobs.filter { it.isActive() }.take(2) }
@@ -205,17 +203,53 @@ fun HomeScreen(
                     }
                     if (homeSearch.isNotBlank()) {
                         if (searchResults.isEmpty()) {
-                            Text(stringResource(R.string.tools_no_matching), style = QuietTheme.typography.metadata, color = colors.onSurfaceVariant)
+                            QuietStateCard(
+                                title = stringResource(R.string.tools_no_matching),
+                                subtitle = stringResource(R.string.tools_no_matching_sub),
+                                actionLabel = stringResource(R.string.tools_reset_filters),
+                                onAction = { homeSearch = "" }
+                            )
                         } else {
-                            Surface(shape = QuietTheme.shapes.card, color = pillars.cardSurface, modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                shape = QuietTheme.shapes.card,
+                                color = pillars.cardSurface,
+                                border = BorderStroke(1.dp, pillars.cardBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     searchResults.forEach { matched ->
+                                        val accent = remember(matched.id) { ToolIconColors.iconColorFor(matched.id) }
+                                        val glyph = remember(accent) { ToolIconColors.glyphOn(accent) }
+                                        val sub = if (settings.language.isRtl) matched.subtitleAr else matched.subtitleEn
                                         Row(
-                                            Modifier.fillMaxWidth().clip(QuietTheme.shapes.inputField).pressFeedback().clickable { homeSearch = ""; onTool(matched) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            Modifier.fillMaxWidth().clip(QuietTheme.shapes.inputField).pressFeedback().clickable { homeSearch = ""; onTool(matched) }.padding(horizontal = 10.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
-                                            Text(shortToolLabel(matched, settings.language), style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.onSurface, modifier = Modifier.weight(1f))
+                                            Box(
+                                                Modifier.size(36.dp).clip(QuietTheme.shapes.thumbnail).background(accent),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                ToolIcon(matched.id, glyph, Modifier.size(18.dp))
+                                            }
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                Text(
+                                                    shortToolLabel(matched, settings.language),
+                                                    style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (sub.isNotBlank()) {
+                                                    Text(
+                                                        sub,
+                                                        style = QuietTheme.typography.metadata,
+                                                        color = colors.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -232,6 +266,9 @@ fun HomeScreen(
                                         onClick = spec.onClick,
                                         modifier = Modifier.weight(1f).testTag("home.action.${spec.tag}")
                                     )
+                                }
+                                repeat(actionColumns - row.size) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -329,7 +366,7 @@ fun HomeScreen(
                                 visibleRecent.chunked(recentColumns).forEach { rowOutputs ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         rowOutputs.forEach { output ->
-                                            RecentOutputCard(output, Modifier.weight(1f).height(188.dp))
+                                            RecentOutputCard(output, Modifier.weight(1f).heightIn(min = 196.dp))
                                         }
                                         repeat(recentColumns - rowOutputs.size) {
                                             Spacer(Modifier.weight(1f))
@@ -340,7 +377,7 @@ fun HomeScreen(
                         } else {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(visibleRecent, key = { it.id }, contentType = { "recent-output" }) { output ->
-                                    RecentOutputCard(output, Modifier.width(156.dp).height(196.dp))
+                                    RecentOutputCard(output, Modifier.width(156.dp).heightIn(min = 196.dp))
                                 }
                             }
                         }
@@ -427,7 +464,7 @@ private val ConvertSheetOptions = listOf(
     "pdf_to_pptx" to R.string.modern_pdf_powerpoint,
     "office_to_pdf" to R.string.modern_office_to_pdf,
     "pdf_07" to R.string.modern_pdf_images,
-    "img_04" to R.string.modern_convert_images
+    "img_01" to R.string.modern_convert_images
 )
 
 @Composable
@@ -463,7 +500,8 @@ private fun HomeQuickAction(
             style = QuietTheme.typography.metadataStrong,
             color = colors.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            minLines = 2,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )

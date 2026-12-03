@@ -101,14 +101,13 @@ class PdfOfficeOperationHandler @Inject constructor(private val ocr: MlKitOcrEng
                                         val recognized = recognizeOcr(bitmap)
                                         text = if (recognized.isNotBlank()) OfficeTextPage.fromPlainText(recognized) else OfficeTextPage(emptyList())
                                         if (text.isBlank) {
-                                            if (arabicModelMissing) emptyPages++
                                             pageJpeg = ByteArrayOutputStream().use { bytes ->
                                                 if (bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)) bytes.toByteArray() else null
                                             }
                                         }
                                     } finally { bitmap.recycle() }
                                 }
-                                if (text.isBlank && pageJpeg == null) emptyPages++
+                                if (text.isBlank) emptyPages++
                             progress(index)
                             text.copy(pageImageJpeg = pageJpeg, imageWidthPt = imgW, imageHeightPt = imgH)
                         }, ::check)

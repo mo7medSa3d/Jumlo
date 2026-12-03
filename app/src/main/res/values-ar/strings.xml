@@ -73,7 +73,6 @@
     <string name="scan_title">مسح المستند</string>
     <string name="scan_smart_retry">إعادة المسح الذكي</string>
     <string name="scan_use_basic_camera">استخدام الكاميرا الأساسية</string>
-    <string name="scan_capture">التقط وصحّح المنظور</string>
     <string name="scan_back">رجوع</string>
     <string name="signature_title">ارسم التوقيع</string>
     <string name="signature_clear">مسح</string>
@@ -177,7 +176,6 @@
     <string name="files_images_to_pdf_selected">صور إلى PDF (%1$d)</string>
     <string name="output_saved_location">محفوظ في %1$s</string>
     <string name="output_saved_privately">محفوظ داخل جملو فقط. استخدم مشاركة أو تصدير لحفظ نسخة خارج التطبيق.</string>
-    <string name="settings_ui_sounds">أصوات الواجهة</string>
     <string name="files_folders_heading">المجلدات</string>
     <string name="files_folder_count_items">%1$d ملفات</string>
     <string name="files_folder_empty_short">فارغ</string>
@@ -282,20 +280,13 @@
     <string name="reader_password_prompt">أدخل كلمة المرور لفتح الملف</string>
     <string name="reader_unlock_action">فتح الملف</string>
     <string name="msg_pdf_wrong_password">كلمة المرور غير صحيحة. تحقق منها وحاول مجددًا.</string>
-    <string name="scan_id_hint_front">ضع الوجه الأمامي للبطاقة داخل الإطار</string>
-    <string name="scan_id_hint_back">اقلب البطاقة وضع الوجه الخلفي داخل الإطار</string>
-    <string name="scan_flash">الفلاش</string>
     <string name="scan_gallery_short">المعرض</string>
     <string name="pro_lifetime">مدى الحياة</string>
     <string name="pro_annual">سنوي</string>
-    <string name="pro_one_time">دفعة واحدة</string>
-    <string name="pro_yearly">سنويًا</string>
-    <string name="pro_unlock_action">تفعيل جملو Pro</string>
     <string name="completed_channel">الملفات الجاهزة</string>
     <string name="completed_notification_title">تم الإنجاز</string>
     <string name="completed_notification_single">%1$s جاهز للفتح أو المشاركة</string>
     <string name="completed_notification_multi">تم تجهيز %1$d ملفات في ملفاتي</string>
-    <string name="pref_alerts_feedback">الإشعارات والتفاعل</string>
     <string name="files_quick_add_title">إضافة إلى ملفاتي</string>
     <string name="files_adaptive_tools_subtitle">الأدوات المناسبة لهذا الملف</string>
     <string name="home_hero_title">استوديو المستندات</string>
@@ -305,9 +296,6 @@
     <string name="files_drop_here">أفلت هنا للنقل إلى %1$s</string>
     <string name="files_drop_root">أفلت هنا للنقل إلى الملفات</string>
     <string name="files_dragging_hint">اضغط على مجلد بإصبع آخر لفتحه</string>
-    <string name="scan_camera_permission_title">مطلوب إذن الكاميرا</string>
-    <string name="scan_camera_permission_body">اسمح بالوصول إلى الكاميرا لمسح البطاقة، أو استورد الصور من المعرض.</string>
-    <string name="scan_open_settings">فتح الإعدادات</string>
     <string name="scan_capture_failed">تعذّر التقاط الصورة. ثبّت يدك وحاول مجدداً.</string>
     <string name="scan_compose_failed">تعذّر إنشاء ملف PDF بحجم A4. تحقّق من مساحة التخزين وحاول مجدداً.</string>
     <string name="pro_hero_headline">ارتقِ إلى جملو Pro</string>
@@ -351,7 +339,6 @@
     <string name="viewer_office_page_break">صفحة %1$d</string>
     <string name="viewer_office_prev_slide">الشريحة السابقة</string>
     <string name="viewer_office_next_slide">الشريحة التالية</string>
-    <string name="field_nup_gap">المسافة بين الصفحات (pt)</string>
     <string name="field_nup_col_gap">المسافة الأفقية بين الصفحات (pt)</string>
     <string name="field_nup_row_gap">المسافة الرأسية بين الصفحات (pt)</string>
     <string name="field_keep_original_quality">الحفاظ على الجودة الأصلية</string>
@@ -365,9 +352,7 @@
     <string name="scan_crop_auto">تحديد تلقائي</string>
     <string name="scan_crop_hint">اسحب أي زاوية لضبط حدود المستند بدقة.</string>
     <string name="scan_crop_action">قص واستعدال</string>
-    <string name="pro_eyebrow">الباقة الاحترافية</string>
     <string name="pro_badge_short">PRO</string>
-    <string name="pro_banner_cta">عرض الباقات</string>
     <string name="pro_lifetime_subtitle">وصول كامل للاستوديو مع جميع التحديثات القادمة</string>
     <string name="pro_annual_subtitle">اشتراك سنوي مرن · جميع أدوات PDF والذكاء الاصطناعي</string>
     <string name="pro_unlock_lifetime">فتح مدى الحياة</string>

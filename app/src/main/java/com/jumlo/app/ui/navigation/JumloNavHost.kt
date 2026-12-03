@@ -534,9 +534,10 @@ fun JumloNavHost(viewModel:AppViewModel) {
                 }
             }) {
                 Column(Modifier.fillMaxSize()) {
+                    val shellTab = MainDockTabs.firstOrNull { it.route == shellRoute } ?: tab
                     if(root) QuietRootTopBar(
                         title=if(shellRoute=="home") stringResource(R.string.app_name)
-                            else if(settings.language.isRtl) tab.labelAr else tab.labelEn,
+                            else if(settings.language.isRtl) shellTab.labelAr else shellTab.labelEn,
                         titleContent=if(shellRoute=="home") {{ JumloWordmark() }} else null,
                         onSettingsClick={navigateTab(DockTab.SETTINGS)},showSettings=false
                     ) else if(shellRoute!="viewer" && shellRoute!="scan") QuietWorkspaceTopBar(

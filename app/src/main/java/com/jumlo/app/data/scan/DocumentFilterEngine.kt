@@ -133,13 +133,15 @@ object DocumentFilterEngine {
                     val ng = (g0 * 255 / localPaper).coerceIn(0, 255)
                     val nb = (b0 * 255 / localPaper).coerceIn(0, 255)
 
-                    val (fr, fg, fb) = when (filter) {
-                        ScanFilter.ORIGINAL -> Triple(r0, g0, b0)
+                    val fr: Int
+                    val fg: Int
+                    val fb: Int
+                    when (filter) {
+                        ScanFilter.ORIGINAL -> { fr = r0; fg = g0; fb = b0 }
                         ScanFilter.CLEAN_DOCUMENT -> {
-                            val cr = (((nr - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
-                            val cg = (((ng - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
-                            val cb = (((nb - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
-                            Triple(cr, cg, cb)
+                            fr = (((nr - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
+                            fg = (((ng - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
+                            fb = (((nb - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
                         }
                         ScanFilter.CRISP_BW -> {
                             val lum = (nr * 77 + ng * 150 + nb * 29) shr 8
@@ -147,13 +149,12 @@ object DocumentFilterEngine {
                                 lum >= 220 -> 255
                                 lum <= 85 -> 0
                                 else -> {
-                                    // Smooth S-curve preserves faint ink and portrait midtones while whiten-crisp paper.
                                     val t = (lum - 85) / 135f
                                     val s = t * t * (3f - 2f * t)
                                     (s * 255f).roundToInt().coerceIn(0, 255)
                                 }
                             }
-                            Triple(crisp, crisp, crisp)
+                            fr = crisp; fg = crisp; fb = crisp
                         }
                         ScanFilter.MAGIC_COLOR -> {
                             val lum = (nr * 77 + ng * 150 + nb * 29) shr 8
@@ -161,10 +162,9 @@ object DocumentFilterEngine {
                             val sr = (lum + (nr - lum) * sat).roundToInt().coerceIn(0, 255)
                             val sg = (lum + (ng - lum) * sat).roundToInt().coerceIn(0, 255)
                             val sb = (lum + (nb - lum) * sat).roundToInt().coerceIn(0, 255)
-                            val cr = (((sr - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
-                            val cg = (((sg - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
-                            val cb = (((sb - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
-                            Triple(cr, cg, cb)
+                            fr = (((sr - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
+                            fg = (((sg - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
+                            fb = (((sb - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
                         }
                     }
                     pixels[rowOff + x] = (a0 shl 24) or (fr shl 16) or (fg shl 8) or fb

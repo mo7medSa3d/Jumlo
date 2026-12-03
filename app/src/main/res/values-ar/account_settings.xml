@@ -21,7 +21,6 @@
     <string name="pref_theme_amoled">أسود OLED</string>
     <string name="pref_app_color">نظام الألوان</string>
     <string name="pref_language">اللغة</string>
-    <string name="pref_haptics">استجابة اللمس</string>
     <string name="pref_save_location">مكان حفظ التنزيلات</string>
     <string name="pref_notifications">الإشعارات</string>
     <string name="pref_clear_temporary">تنظيف الملفات المؤقتة غير المستخدمة</string>

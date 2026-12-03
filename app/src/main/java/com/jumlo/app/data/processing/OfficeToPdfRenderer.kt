@@ -23,6 +23,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.font.encoding.WinAnsiEncoding
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import java.io.Closeable
 import kotlin.math.min
 
@@ -299,7 +300,7 @@ object OfficeToPdfRenderer {
                     if (paragraph.runs.any { it.bold }) Typeface.BOLD else Typeface.NORMAL)
                 if (paragraph.runs.any { it.italic }) textSkewX = -0.25f
             }
-            val rtl = isRtlText(displayText)
+            val rtl = isRtlText(paragraph.text)
             val align = when (paragraph.align) {
                 "center" -> android.text.Layout.Alignment.ALIGN_CENTER
                 "right" -> if (rtl) android.text.Layout.Alignment.ALIGN_NORMAL else android.text.Layout.Alignment.ALIGN_OPPOSITE
@@ -357,7 +358,7 @@ object OfficeToPdfRenderer {
                     layout.draw(canvas)
                     canvas.restore()
                     val heightPt = slicePx / SCALE
-                    val image = JPEGFactory.createFromImage(document, bitmap, 0.92f)
+                    val image = LosslessFactory.createFromImage(document, bitmap)
                     stream!!.drawImage(image, xPt, cursorY - heightPt, drawWidthPt, heightPt)
                     cursorY -= heightPt
                     hasContent = true
@@ -655,7 +656,7 @@ object OfficeToPdfRenderer {
                     }
                     val heightPt = chunkHeightPx / SCALE
                     needSpace(heightPt)
-                    val image = JPEGFactory.createFromImage(document, bitmap, 0.92f)
+                    val image = LosslessFactory.createFromImage(document, bitmap)
                     stream!!.drawImage(image, margin, cursorY - heightPt, availWidth, heightPt)
                     cursorY -= heightPt
                     hasContent = true

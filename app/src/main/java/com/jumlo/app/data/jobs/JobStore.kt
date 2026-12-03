@@ -47,10 +47,21 @@ import javax.inject.Singleton
                     .filter { it.stage !in CLEANABLE_TERMINAL_STAGES }
                     .flatMap { runCatching { json.decodeFromString<JobRequest>(it.requestJson).sourceIds }.getOrDefault(emptyList()) }
                     .toSet()
-                val draftBlobs = runCatching { dao.allDrafts().map { it.requestJson } }.getOrDefault(emptyList())
+                val draftBlobs = try {
+                    dao.allDrafts().map { it.requestJson }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 cleanable.forEach { row ->
-                    runCatching { cleanupTerminalArtifacts(row.id, json.decodeFromString(row.requestJson), activeJobSources, draftBlobs) }
-                        .onFailure { AppDiagnostics.report("job_recovery", it) }
+                    try {
+                        cleanupTerminalArtifacts(row.id, json.decodeFromString(row.requestJson), activeJobSources, draftBlobs)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (error: Exception) {
+                        AppDiagnostics.report("job_recovery", error)
+                    }
                 }
             }
         }
@@ -100,7 +111,7 @@ import javax.inject.Singleton
         }
         // Automatically reap temporary inbound tool-input copies so only published outputs & explicit library imports stay in app storage.
         if (request.sourceIds.isNotEmpty()) {
-            runCatching {
+            try {
                 val activeJobSources = precomputedActiveSources ?: dao.jobs().first()
                     .filter { it.id != jobId && it.stage !in CLEANABLE_TERMINAL_STAGES }
                     .flatMap { runCatching { json.decodeFromString<JobRequest>(it.requestJson).sourceIds }.getOrDefault(emptyList()) }
@@ -108,9 +119,19 @@ import javax.inject.Singleton
                 val draftBlobs = precomputedDraftBlobs ?: dao.allDrafts().map { it.requestJson }
                 request.sourceIds.distinct().forEach { sourceId ->
                     if (sourceId !in activeJobSources && draftBlobs.none { it.contains(sourceId) }) {
-                        runCatching { sources.discardNewImport(sourceId) }
+                        try {
+                            sources.discardNewImport(sourceId)
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            // Best-effort inbound import cleanup.
+                        }
                     }
                 }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Best-effort terminal artifact cleanup.
             }
         }
     }

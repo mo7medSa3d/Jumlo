@@ -98,7 +98,7 @@ object PdfNupComposer {
                     }
                 } else {
                     val effectiveBudget = ImageWorkPolicy.effectiveBudget(maxBitmapBytes)
-                    val renderBudget = (effectiveBudget / 2).coerceAtLeast(4L)
+                    val renderBudget = (effectiveBudget / 2).coerceAtLeast(4L * 1024 * 1024)
                     PdfPageRasterizer(inputPdf, checkCancel).use { raster ->
                         var idx = 0
                         while (idx < total) {

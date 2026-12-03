@@ -80,7 +80,7 @@ class NewToolsTest(unittest.TestCase):
 
     def test_workspace_wires_office_to_pdf(self):
         screen = read("app/src/main/java/com/jumlo/app/ui/workspace/WorkspaceScreen.kt")
-        self.assertIn('"pdf_to_docx","pdf_to_pptx","pdf_ocr","office_to_pdf"', screen.replace(" ", ""))
+        self.assertIn('tool=="office_to_pdf"->mime!inToolInputPolicy.OFFICE_MIMES', screen.replace(" ", ""))
         self.assertIn("rebuild_office_note", screen)
 
     def test_message_mappings(self):

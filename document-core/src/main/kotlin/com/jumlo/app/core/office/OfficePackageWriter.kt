@@ -62,8 +62,8 @@ object OfficePackageWriter {
                 checkCancel()
                 val current = page(index)
                 require(current.paragraphs.size <= MAX_PAGE_TEXT && current.paragraphs.sumOf { it.text.length.toLong() } <= MAX_PAGE_TEXT) { "OFFICE_TEXT_BUDGET_EXCEEDED" }
-                val imgBytes = current.pageImageJpeg
-                hasContent = hasContent || !current.isBlank || (imgBytes != null && imgBytes.isNotEmpty())
+                val validJpeg = current.pageImageJpeg?.takeIf { it.size >= 4 && it[0] == 0xff.toByte() && it[1] == 0xd8.toByte() }
+                hasContent = hasContent || !current.isBlank || validJpeg != null
                 if (index > 0) docXml.append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
                 current.paragraphs.forEach { paragraph ->
                     checkCancel()
@@ -89,12 +89,12 @@ object OfficePackageWriter {
                     }
                     docXml.append("</w:p>")
                 }
-                if (imgBytes != null && imgBytes.size >= 4 && imgBytes[0] == 0xff.toByte() && imgBytes[1] == 0xd8.toByte()) {
+                if (validJpeg != null) {
                     val relId = "rIdImg$imgId"
                     val mediaName = "media/page$imgId.jpg"
                     docRels += Triple(relId, "image", mediaName)
                     zip.putNextEntry(ZipEntry("word/$mediaName"))
-                    zip.write(imgBytes)
+                    zip.write(validJpeg)
                     zip.closeEntry()
                     val maxW = 6_650_000L // ~7.27 in (A4 width minus margins)
                     val maxH = 8_600_000L
@@ -180,7 +180,7 @@ object OfficePackageWriter {
                     }.joinToString("") + "</a:p>"
                 }
                 // Transparent text stays editable/selectable without drawing a second text copy over the page image.
-                val textShape = if (current.text.isBlank()) "" else """<p:sp><p:nvSpPr><p:cNvPr id="3" name="Extracted page text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(x,y,width,height)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/>$textXml</p:txBody></p:sp>"""
+                val textShape = if (current.text.isBlank()) "" else """<p:sp><p:nvSpPr><p:cNvPr id="3" name="Extracted page text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(x,y,width,height)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>$textXml</p:txBody></p:sp>"""
                 zip.xml("ppt/slides/slide${index + 1}.xml", """<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:cSld><p:spTree>${group()}<p:pic><p:nvPicPr><p:cNvPr id="2" name="PDF page ${index + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${transform(x,y,width,height)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>$textShape</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>""")
                 zip.xml("ppt/slides/_rels/slide${index + 1}.xml.rels", relationships(listOf(
                     Triple("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"),
@@ -275,12 +275,14 @@ object OfficePackageValidator {
     private const val W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     private const val P = "http://schemas.openxmlformats.org/presentationml/2006/main"
     fun validateDocx(file: File, pages: Int, checkCancel: () -> Unit = {}) {
+        require(pages in 1..OfficePackageWriter.MAX_PAGES) { "OFFICE_VERIFY_FAILED" }
         validate(file, setOf("[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml"), checkCancel) { name, uri, local, attributes ->
             if (name == "word/document.xml" && uri == W && local == "br" && attributes.getValue(W, "type") == "page") 1 else 0
         }.also { require(it == pages - 1) { "OFFICE_VERIFY_FAILED" } }
     }
     fun validatePptx(file: File, pages: Int, checkCancel: () -> Unit = {}) {
         checkCancel()
+        require(pages in 1..OfficePackageWriter.MAX_PAGES) { "OFFICE_VERIFY_FAILED" }
         val required = setOf("[Content_Types].xml", "_rels/.rels", "ppt/presentation.xml", "ppt/presProps.xml", "ppt/theme/theme1.xml", "ppt/slideMasters/slideMaster1.xml", "ppt/slideLayouts/slideLayout1.xml") +
             (1..pages).flatMap { listOf("ppt/slides/slide$it.xml", "ppt/slides/_rels/slide$it.xml.rels", "ppt/media/page$it.jpg") }
         validate(file, required, checkCancel) { name, uri, local, _ -> if (name == "ppt/presentation.xml" && uri == P && local == "sldId") 1 else 0 }
@@ -301,6 +303,7 @@ object OfficePackageValidator {
                 runCatching { isXIncludeAware = false }
             }
             var totalExpandedBytes = 0L
+            var actualExpandedBytes = 0L
             for (entry in entries) {
                 checkCancel()
                 require(!entry.isDirectory && entry.name.isNotEmpty() && !entry.name.startsWith('/') &&
@@ -309,8 +312,9 @@ object OfficePackageValidator {
                     entry.size in 0..128L * 1024 * 1024) { "OFFICE_VERIFY_FAILED" }
                 require(entry.size <= OfficeDocumentReader.MAX_EXPANDED_PACKAGE_BYTES - totalExpandedBytes) { "OFFICE_VERIFY_FAILED" }
                 totalExpandedBytes += entry.size
+                val entryLimit = minOf(entry.size, OfficeDocumentReader.MAX_EXPANDED_PACKAGE_BYTES - actualExpandedBytes)
                 zip.getInputStream(entry).use { raw ->
-                    val input = LimitedInput(raw, 128L * 1024 * 1024, checkCancel)
+                    val input = LimitedInput(raw, entryLimit, checkCancel)
                     if (entry.name.endsWith(".xml") || entry.name.endsWith(".rels")) {
                         val reader = factory.newSAXParser().xmlReader
                         // External entities are never needed by an Office package. The resolver is a second guard on parsers that don't support the flags.
@@ -320,6 +324,7 @@ object OfficePackageValidator {
                             !reader.getFeature("http://xml.org/sax/features/external-parameter-entities")) { "OFFICE_VERIFY_FAILED" }
                         runCatching { reader.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
                         runCatching { reader.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                        runCatching { reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
                         reader.entityResolver = org.xml.sax.EntityResolver { _, _ -> throw SAXException("OFFICE_EXTERNAL_ENTITY") }
                         reader.contentHandler = object : DefaultHandler() {
                             override fun startElement(uri: String, local: String, qName: String, attributes: Attributes) {
@@ -335,11 +340,17 @@ object OfficePackageValidator {
                                 }
                             }
                         }
-                        reader.parse(org.xml.sax.InputSource(input))
+                        try {
+                            reader.parse(org.xml.sax.InputSource(OfficeDocumentReader.rejectDoctype(input)))
+                        } catch (e: java.io.IOException) {
+                            if (e.message == "OFFICE_DTD_NOT_ALLOWED") throw IllegalArgumentException("OFFICE_VERIFY_FAILED", e)
+                            throw e
+                        }
                     } else {
                         val buffer = ByteArray(32 * 1024)
                         while (input.read(buffer) >= 0) Unit
                     }
+                    actualExpandedBytes += input.bytesRead
                 }
             }
         }
@@ -347,6 +358,7 @@ object OfficePackageValidator {
     }
     private class LimitedInput(input: InputStream, private val limit: Long, private val checkCancel: () -> Unit) : FilterInputStream(input) {
         private var total = 0L
+        val bytesRead: Long get() = total
         override fun read(): Int {
             checkCancel()
             return super.read().also { if (it >= 0) checkSize(1) }

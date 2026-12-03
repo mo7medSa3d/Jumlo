@@ -22,8 +22,10 @@ class ReconstructionContractTests(unittest.TestCase):
         self.assertIn('hasCompletedOnboarding', nav)
         self.assertIn('onShowGuide', nav)
         self.assertIn('onShowGuide', settings)
-        self.assertIn('"about" -> AlertDialog(', settings)
-        self.assertIn('onShowGuide() }) { Text(stringResource(R.string.quick_start_replay)) }', settings)
+        about = text('app/src/main/java/com/jumlo/app/ui/settings/AboutDialog.kt')
+        self.assertIn('"about" -> JumloAboutDialog(', settings)
+        self.assertIn('onReplayGuide = { panel = null; onShowGuide() }', settings)
+        self.assertIn('R.string.quick_start_replay', about)
 
     def test_interactive_guide_is_accessible(self):
         guide = text('app/src/main/java/com/jumlo/app/ui/components/OnboardingGuide.kt')

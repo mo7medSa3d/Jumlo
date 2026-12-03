@@ -34,7 +34,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -52,7 +51,8 @@ class SubjectSegmentationEngine @Inject constructor(
     suspend fun removeBackground(
         source: Bitmap,
         backgroundMode: String = MODE_TRANSPARENT,
-        trimTransparent: Boolean = false
+        trimTransparent: Boolean = false,
+        precisionMode: String = PRECISION_BALANCED
     ): Bitmap = withContext(Dispatchers.Default) {
         currentCoroutineContext().ensureActive()
         val working = prepareWorkingBitmap(source)
@@ -97,7 +97,13 @@ class SubjectSegmentationEngine @Inject constructor(
 
             // Dual-model portrait hair-edge fusion via LiteRT selfie segmenter.
             if (hasPortraitFace) {
-                val portraitMask = runCatching { portraitSegmenter.segmentMask(working) }.getOrNull()
+                val portraitMask = try {
+                    portraitSegmenter.segmentMask(working)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
+                }
                 if (portraitMask != null && portraitMask.size >= total) {
                     primaryConfidence = if (primaryConfidence == null) {
                         portraitMask
@@ -106,11 +112,11 @@ class SubjectSegmentationEngine @Inject constructor(
                         for (i in 0 until total) {
                             val m = merged[i]
                             val p = portraitMask[i]
-                            if (m in 0.03f..0.94f) {
-                                merged[i] = (0.68f * m + 0.32f * p).coerceIn(0f, 1f)
-                            } else if (m < 0.03f && p > 0.78f) {
+                            if (m in 0.10f..0.88f && kotlin.math.abs(m - p) < 0.45f) {
+                                merged[i] = (0.72f * m + 0.28f * p).coerceIn(0f, 1f)
+                            } else if (m < 0.10f && p > 0.85f) {
                                 // Rescue fine hair wisps missed by general subject segmentation.
-                                merged[i] = (p * 0.65f).coerceIn(0f, 1f)
+                                merged[i] = (p * 0.55f).coerceIn(0f, 1f)
                             }
                         }
                         merged
@@ -120,7 +126,7 @@ class SubjectSegmentationEngine @Inject constructor(
 
             // Rare fallback: if confidence mask was unavailable and portrait fallback didn't cover it, request bitmap mask.
             if (primaryConfidence == null && primaryError == null) {
-                runCatching {
+                try {
                     val bmpClient = SubjectSegmentation.getClient(
                         SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
                     )
@@ -129,13 +135,17 @@ class SubjectSegmentationEngine @Inject constructor(
                     } finally {
                         runCatching { bmpClient.close() }
                     }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // Best-effort fallback when confidence mask is unavailable.
                 }
             }
 
             cutout = if (primaryConfidence != null) {
                 val pixels = IntArray(total)
                 working.getPixels(pixels, 0, w, 0, 0, w, h)
-                val stats = applyConfidenceMaskAndDecontaminate(pixels, primaryConfidence!!, w, h)
+                val stats = applyConfidenceMaskAndDecontaminate(pixels, primaryConfidence!!, w, h, precisionMode)
                 if (stats.foregroundPixels == 0) {
                     throw OperationFailure("BG_REMOVE_NO_SUBJECT")
                 }
@@ -300,9 +310,13 @@ class SubjectSegmentationEngine @Inject constructor(
         } finally {
             runCatching { modules.unregisterListener(listener) }
         }
-        val availableAfter = runCatching {
+        val availableAfter = try {
             modules.areModulesAvailable(segmenter).awaitCancelable().areModulesAvailable()
-        }.getOrDefault(false)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            false
+        }
         if (!availableAfter) {
             throw OperationFailure("BG_REMOVE_MODEL_UNAVAILABLE")
         }
@@ -321,12 +335,16 @@ class SubjectSegmentationEngine @Inject constructor(
         const val MODE_DARK = "DARK"
         const val MODE_BLUE = "BLUE"
 
+        const val PRECISION_BALANCED = "BALANCED"
+        const val PRECISION_STRICT = "STRICT"
+        const val PRECISION_SOFT_HAIR = "SOFT_HAIR"
+
         private const val MIN_INPUT_DIM = 32
         private const val MAX_INPUT_DIM = 2400
         private const val MODULE_INSTALL_TIMEOUT_MS = 25_000L
 
-        private const val CONF_LOW = 0.12f
-        private const val CONF_HIGH = 0.88f
+        private const val CONF_LOW = 0.26f
+        private const val CONF_HIGH = 0.86f
         private const val SOLID_ALPHA = 205
 
         internal fun normalizeMode(raw: String?): String = when (raw?.trim()?.uppercase()) {
@@ -359,19 +377,32 @@ class SubjectSegmentationEngine @Inject constructor(
             pixels: IntArray,
             confidence: FloatArray,
             width: Int,
-            height: Int
+            height: Int,
+            precisionMode: String = PRECISION_BALANCED
         ): CutoutStats {
             val total = width * height
+            val normalizedPrecision = precisionMode.trim().uppercase()
+            val confLow = when (normalizedPrecision) {
+                PRECISION_STRICT -> 0.36f
+                PRECISION_SOFT_HAIR -> 0.18f
+                else -> CONF_LOW
+            }
+            val confHigh = when (normalizedPrecision) {
+                PRECISION_STRICT -> 0.88f
+                PRECISION_SOFT_HAIR -> 0.82f
+                else -> CONF_HIGH
+            }
+            val refined = refineEdgeBandWithColor(pixels, confidence, width, height)
             val alphas = ByteArray(total)
             var foregroundPixels = 0
 
             for (i in 0 until total) {
-                val c = confidence[i].coerceIn(0f, 1f)
+                val c = refined[i].coerceIn(0f, 1f)
                 val alpha = when {
-                    c <= CONF_LOW -> 0
-                    c >= CONF_HIGH -> 255
+                    c <= confLow -> 0
+                    c >= confHigh -> 255
                     else -> {
-                        val t = (c - CONF_LOW) / (CONF_HIGH - CONF_LOW)
+                        val t = (c - confLow) / (confHigh - confLow)
                         val smooth = t * t * (3f - 2f * t)
                         (smooth * 255f).roundToInt().coerceIn(0, 255)
                     }
@@ -397,8 +428,10 @@ class SubjectSegmentationEngine @Inject constructor(
                     var tail = 0
                     visited[start] = true
                     queue[tail++] = start
+                    var sumAlpha = 0L
                     while (head < tail) {
                         val curr = queue[head++]
+                        sumAlpha += (alphas[curr].toInt() and 0xFF)
                         val cx = curr % width
                         val cy = curr / width
                         if (cx > 0) {
@@ -418,7 +451,11 @@ class SubjectSegmentationEngine @Inject constructor(
                             if (!visited[n] && (alphas[n].toInt() and 0xFF) > 0) { visited[n] = true; queue[tail++] = n }
                         }
                     }
-                    if (tail < minIslandSize) {
+                    val meanAlpha = if (tail > 0) (sumAlpha / tail).toInt() else 0
+                    val clutterDivisor = if (normalizedPrecision == PRECISION_STRICT) 20 else 40
+                    val clutterAlphaCap = if (normalizedPrecision == PRECISION_STRICT) 185 else 165
+                    val weakClutter = tail < max(minIslandSize, foregroundPixels / clutterDivisor) && meanAlpha < clutterAlphaCap
+                    if (tail < minIslandSize || weakClutter) {
                         for (k in 0 until tail) {
                             val idx = queue[k]
                             if ((alphas[idx].toInt() and 0xFF) >= 96) foregroundPixels--
@@ -461,27 +498,36 @@ class SubjectSegmentationEngine @Inject constructor(
                     var sumB = 0f
                     var weightSum = 0f
 
-                    val yMin = max(0, y - 2)
-                    val yMax = min(height - 1, y + 2)
-                    val xMin = max(0, x - 2)
-                    val xMax = min(width - 1, x + 2)
-                    for (ny in yMin..yMax) {
-                        val dy = ny - y
-                        val nRow = ny * width
-                        for (nx in xMin..xMax) {
-                            val nIdx = nRow + nx
-                            val nAlpha = alphas[nIdx].toInt() and 0xFF
-                            if (nAlpha >= SOLID_ALPHA) {
-                                val dx = nx - x
-                                val distSq = (dx * dx + dy * dy).coerceAtLeast(1)
-                                val w = (nAlpha / 255f) / distSq
-                                val np = pixels[nIdx]
-                                sumR += ((np ushr 16) and 0xFF) * w
-                                sumG += ((np ushr 8) and 0xFF) * w
-                                sumB += (np and 0xFF) * w
-                                weightSum += w
+                    for (radiusStep in 0..1) {
+                        val radius = if (radiusStep == 0) 2 else 5
+                        val stride = if (radiusStep == 0) 1 else 2
+                        val yMin = max(0, y - radius)
+                        val yMax = min(height - 1, y + radius)
+                        val xMin = max(0, x - radius)
+                        val xMax = min(width - 1, x + radius)
+                        var ny = yMin
+                        while (ny <= yMax) {
+                            val dy = ny - y
+                            val nRow = ny * width
+                            var nx = xMin
+                            while (nx <= xMax) {
+                                val nIdx = nRow + nx
+                                val nAlpha = alphas[nIdx].toInt() and 0xFF
+                                if (nAlpha >= SOLID_ALPHA) {
+                                    val dx = nx - x
+                                    val distSq = (dx * dx + dy * dy).coerceAtLeast(1)
+                                    val w = (nAlpha / 255f) / distSq
+                                    val np = pixels[nIdx]
+                                    sumR += ((np ushr 16) and 0xFF) * w
+                                    sumG += ((np ushr 8) and 0xFF) * w
+                                    sumB += (np and 0xFF) * w
+                                    weightSum += w
+                                }
+                                nx += stride
                             }
+                            ny += stride
                         }
+                        if (weightSum > 0f) break
                     }
 
                     val r0 = (src ushr 16) and 0xFF
@@ -503,6 +549,58 @@ class SubjectSegmentationEngine @Inject constructor(
                 }
             }
             return CutoutStats(foregroundPixels, decontaminated)
+        }
+
+        /**
+         * Joint bilateral refinement restricted to the soft transition band (0.08..0.92).
+         * Snaps upscaled ML confidence masks onto actual RGB object boundaries to prevent
+         * background bleed and blocky halos on complex scenes.
+         */
+        private fun refineEdgeBandWithColor(
+            pixels: IntArray,
+            confidence: FloatArray,
+            width: Int,
+            height: Int
+        ): FloatArray {
+            if (width < 8 || height < 8) return confidence
+            val out = confidence.copyOf()
+            val invColorSigmaSq = 1f / (2f * 28f * 28f)
+            for (y in 1 until height - 1) {
+                val row = y * width
+                for (x in 1 until width - 1) {
+                    val idx = row + x
+                    val c = confidence[idx]
+                    if (c <= 0.08f || c >= 0.92f) continue
+                    val p = pixels[idx]
+                    val r0 = (p ushr 16) and 0xFF
+                    val g0 = (p ushr 8) and 0xFF
+                    val b0 = p and 0xFF
+                    var sum = 0f
+                    var wSum = 0f
+                    val yMin = max(0, y - 2)
+                    val yMax = min(height - 1, y + 2)
+                    val xMin = max(0, x - 2)
+                    val xMax = min(width - 1, x + 2)
+                    for (ny in yMin..yMax) {
+                        val nRow = ny * width
+                        val dy = ny - y
+                        for (nx in xMin..xMax) {
+                            val nIdx = nRow + nx
+                            val np = pixels[nIdx]
+                            val dr = ((np ushr 16) and 0xFF) - r0
+                            val dg = ((np ushr 8) and 0xFF) - g0
+                            val db = (np and 0xFF) - b0
+                            val colorDistSq = (dr * dr + dg * dg + db * db).toFloat()
+                            val spatial = 1f / (1f + 0.25f * ((nx - x) * (nx - x) + dy * dy))
+                            val w = spatial * kotlin.math.exp(-colorDistSq * invColorSigmaSq)
+                            sum += confidence[nIdx] * w
+                            wSum += w
+                        }
+                    }
+                    if (wSum > 0f) out[idx] = (sum / wSum).coerceIn(0f, 1f)
+                }
+            }
+            return out
         }
 
         internal fun computeTrimBounds(

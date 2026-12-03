@@ -133,7 +133,12 @@ import kotlinx.serialization.json.Json
                 } else {
                     converted
                 }
-                Json.encodeToString(com.jumlo.app.data.processing.ImageBgRemoveSettings(mode, flag1, bgOut))
+                val precision = when (text2.trim().uppercase()) {
+                    "STRICT" -> "STRICT"
+                    "SOFT_HAIR" -> "SOFT_HAIR"
+                    else -> "BALANCED"
+                }
+                Json.encodeToString(com.jumlo.app.data.processing.ImageBgRemoveSettings(mode, flag1, bgOut, precision))
             }
             "file_batch_rename" -> {
                 val pattern=text1.ifBlank{"file-{n}"}
@@ -151,7 +156,7 @@ import kotlinx.serialization.json.Json
             when(id) {
                 "pdf_signature" -> initial.copy(cropLeft="0.6",cropTop="0.75",cropRight="0.95",cropBottom="0.95")
                 "pdf_compress" -> initial.copy(num1="180",quality="75")
-                "img_bg_remove" -> initial.copy(text1="TRANSPARENT")
+                "img_bg_remove" -> initial.copy(text1="TRANSPARENT", text2="BALANCED")
                 "file_batch_rename" -> initial.copy(renameDate=java.time.LocalDate.now().toString())
                 else -> initial
             }

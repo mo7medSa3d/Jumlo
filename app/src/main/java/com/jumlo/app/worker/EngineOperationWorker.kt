@@ -36,7 +36,13 @@ class EngineOperationWorker @AssistedInject constructor(
             AppDiagnostics.reportFailure("worker_start", "MISSING_JOB_ID", elapsedMs())
             return Result.failure()
         }
-        val initialToolTitle = runCatching { jobs.snapshot(id)?.request?.toolId }.getOrNull()?.let(::localizedToolTitle)
+        val initialToolTitle = try {
+            jobs.snapshot(id)?.request?.toolId
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }?.let(::localizedToolTitle)
         return try {
             // WorkManager owns the foreground service lifecycle and OS stop handling.
             // On API 31-36, background retries or FGS quota limits can throw
@@ -86,11 +92,10 @@ class EngineOperationWorker @AssistedInject constructor(
             }
 
             if (ok) {
-                runCatching {
+                try {
                     val snap = jobs.snapshot(id)
                     val toolId = snap?.request?.toolId
-                    if (!ActiveTaskTracker.shouldNotifyCompletion(id, toolId)) return@runCatching
-                    when (snap?.progress?.stage) {
+                    if (ActiveTaskTracker.shouldNotifyCompletion(id, toolId)) when (snap?.progress?.stage) {
                         JobStage.COMPLETED -> {
                             val created = snap.outcomes.filter { it.status == ItemStatus.CREATED }
                             val firstId = created.firstOrNull()?.outputId
@@ -115,6 +120,10 @@ class EngineOperationWorker @AssistedInject constructor(
                         JobStage.FAILED -> postFailureNotification(id, toolId)
                         else -> Unit
                     }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // Best-effort completion notification; job already succeeded.
                 }
                 Result.success()
             } else Result.retry()
@@ -133,11 +142,15 @@ class EngineOperationWorker @AssistedInject constructor(
             } catch (persistenceError: Exception) {
                 AppDiagnostics.reportFailure("worker_failure_record", stableError(persistenceError), elapsedMs(), persistenceError)
             }
-            runCatching {
+            try {
                 val toolId = jobs.snapshot(id)?.request?.toolId
                 if (ActiveTaskTracker.shouldNotifyCompletion(id, toolId)) {
                     postFailureNotification(id, toolId)
                 }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Best-effort failure notification.
             }
             Result.failure()
         } finally {

@@ -18,7 +18,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -389,7 +388,7 @@ import com.jumlo.app.model.*
         state=listState,
         modifier=Modifier.weight(1f).fillMaxWidth(),
         contentPadding=PaddingValues(start=20.dp,end=20.dp,top=10.dp,
-            bottom=QuietTheme.spacing.listBottomBuffer + navBottomPadding + if(section=="outputs" && selecting && selectedOutputs.isNotEmpty()) 88.dp else 0.dp),
+            bottom=QuietTheme.spacing.listBottomBuffer + navBottomPadding + if(((section=="outputs" && selectedOutputs.isNotEmpty()) || (section=="trash" && selectedTrashed.isNotEmpty())) && selecting) 88.dp else 0.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)
     ) {
         if(selecting && (section=="outputs" || section=="trash")) {
@@ -449,7 +448,7 @@ import com.jumlo.app.model.*
                             onClick = { haptics.actionClick(); section = "outputs"; selecting = false; selected = emptySet(); search = "" },
                             shape = CircleShape,
                             color = colors.surfaceContainer,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Icon(
@@ -474,7 +473,7 @@ import com.jumlo.app.model.*
                                     haptics.selectionToggle()
                                     vm.setFileViewMode(if (settings.fileViewMode == FileViewMode.LIST) FileViewMode.GRID else FileViewMode.LIST)
                                 },
-                                modifier = Modifier.size(40.dp).testTag("files.trash.view")
+                                modifier = Modifier.size(48.dp).testTag("files.trash.view")
                             ) {
                                 Icon(
                                     if (settings.fileViewMode == FileViewMode.LIST) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
@@ -507,7 +506,7 @@ import com.jumlo.app.model.*
                                         onClick = { haptics.actionClick(); trashMenuOpen = true },
                                         shape = CircleShape,
                                         color = colors.surfaceContainer,
-                                        modifier = Modifier.size(38.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Icon(
@@ -669,7 +668,7 @@ import com.jumlo.app.model.*
                                                 maxLines = 1
                                             )
                                         }
-                                        IconButton(onClick = { haptics.actionClick(); openFolderMenuSafely(folder) }, modifier = Modifier.size(40.dp)) {
+                                        IconButton(onClick = { haptics.actionClick(); openFolderMenuSafely(folder) }, modifier = Modifier.size(48.dp)) {
                                             Icon(if (folder.id in settings.lockedFolderIds) Icons.Rounded.Lock else Icons.Rounded.MoreVert, stringResource(R.string.files_folder_actions_title), tint = if (folder.id in settings.lockedFolderIds) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                         }
                                     }
@@ -977,7 +976,7 @@ import com.jumlo.app.model.*
                                                     Box {
                                                         IconButton(
                                                             onClick = { haptics.actionClick(); itemMenuOpen = true },
-                                                            modifier = Modifier.pressFeedback().size(36.dp)
+                                                            modifier = Modifier.pressFeedback().size(48.dp)
                                                         ) {
                                                             Icon(Icons.Rounded.MoreVert, stringResource(R.string.ui_more_actions), Modifier.size(20.dp))
                                                         }
@@ -1120,7 +1119,7 @@ import com.jumlo.app.model.*
                     style = QuietTheme.typography.button
                 )
             },
-            shape = RoundedCornerShape(18.dp),
+            shape = QuietTheme.shapes.innerPanel,
             containerColor = colors.primary,
             contentColor = colors.onPrimary,
             elevation = FloatingActionButtonDefaults.elevation(
@@ -1421,13 +1420,20 @@ private fun RowScope.NeonBatchAction(
     onAction: () -> Unit,
     destructive: Boolean = false
 ) {
-    Column(Modifier.widthIn(min = 68.dp).pressFeedback(),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(onClick = onAction) {
-            Icon(icon, label, Modifier.size(23.dp),
-                tint = if(destructive) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.primary)
-        }
+    Column(
+        Modifier
+            .widthIn(min = 68.dp)
+            .heightIn(min = 48.dp)
+            .clip(QuietTheme.shapes.inputField)
+            .pressFeedback()
+            .clickable(onClick = onAction)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, null, Modifier.size(22.dp),
+            tint = if(destructive) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary)
         Text(label, style = QuietTheme.typography.metadata,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

@@ -79,7 +79,7 @@ data class QuietPrecisionSpacing(
 )
 
 /** Icon tiles and avatars use crisp squircles / circles from here. */
-val IconTileShape = RoundedCornerShape(JumloRadii.thumbnail)
+val IconTileShape = RoundedCornerShape(JumloRadii.iconTile)
 
 val Material3Shapes = Shapes(
     extraSmall = RoundedCornerShape(JumloRadii.extraSmall),

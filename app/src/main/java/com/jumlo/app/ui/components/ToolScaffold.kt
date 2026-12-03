@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -151,7 +152,7 @@ fun ToolResultScreen(
                 actions.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { action ->
-                            Button(onClick = action.onClick, modifier = Modifier.weight(1f)) {
+                            Button(onClick = action.onClick, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                 Icon(action.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(action.label, fontWeight = FontWeight.Medium)
@@ -163,6 +164,6 @@ fun ToolResultScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
-        TextButton(onClick = onBack) { Text(stringResource(R.string.action_close)) }
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_close)) }
     }
 }

@@ -1,5 +1,6 @@
 package com.jumlo.app.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 // Settings row icons retain their fixed semantic identity (see Color.kt).
 
 /** Every Material role a scheme needs, light or dark. */
+@Immutable
 data class SystemScheme(
     val background: Color,
     val surface: Color,
@@ -51,6 +53,7 @@ data class SystemScheme(
  * six tool accents per mode (PDF, Images, Downloads, Files, Organize,
  * Utilities), and studio hero/splash gradient colors.
  */
+@Immutable
 data class ColorSystem(
     val key: String,
     val nameEn: String,
@@ -92,7 +95,7 @@ object ColorSystems {
         taglineEn = "Electric blue", taglineAr = "أزرق ملكي",
         ramp = listOf(Color(0xFFFAFAFA), Color(0xFF00EEBA), Color(0xFF2E67FF), Color(0xFF0E142B)),
         light = SystemScheme(
-            background = Color(0xFFF2F4F8), surface = Color(0xFFF2F4F8),
+            background = Color(0xFFF2F4F8), surface = Color(0xFFFFFFFF),
             surfaceDim = Color(0xFFE6EAF2), surfaceBright = Color(0xFFFFFFFF),
             surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFFFFFF),
             surfaceContainer = Color(0xFFE8ECF4), surfaceHigh = Color(0xFFDFE4EE),
@@ -116,7 +119,7 @@ object ColorSystems {
             surfaceHighest = Color(0xFF26272E),
             onSurface = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF8A8E9E),
             outline = Color(0xFF323E62), outlineVariant = Color(0xFF26272E),
-            primary = Color(0xFF2B65FF), onPrimary = Color(0xFFFFFFFF),
+            primary = Color(0xFF5B8CFF), onPrimary = Color(0xFF08112A),
             primaryContainer = Color(0xFF000E39), onPrimaryContainer = Color(0xFFB3C9FF),
             secondary = Color(0xFFFFFFFF), onSecondary = Color(0xFF0E142B),
             secondaryContainer = Color(0xFF162151), onSecondaryContainer = Color(0xFFFFFFFF),

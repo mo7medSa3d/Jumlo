@@ -166,7 +166,7 @@ internal fun InteractiveIntSlider(
                     val needleH = size.height
                     drawRoundRect(
                         color = activeColor,
-                        topLeft = Offset((activeX - needleW / 2f).coerceIn(0f, size.width - needleW), 0f),
+                        topLeft = Offset((activeX - needleW / 2f).coerceIn(0f, (size.width - needleW).coerceAtLeast(0f)), 0f),
                         size = Size(needleW, needleH),
                         cornerRadius = CornerRadius(needleW / 2f, needleW / 2f)
                     )

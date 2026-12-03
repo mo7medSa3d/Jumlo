@@ -571,8 +571,8 @@ private fun PdfViewerContent(
                                     onResizeSignature = { id, dNormW, dNormH ->
                                         commitMarkup(markupItems.map { item ->
                                             if (item.id != id || item !is PdfMarkupItem.SavedSignatureStamp) item else {
-                                                val nextW = (item.normW + dNormW).coerceIn(0.08f, (1f - item.normX).coerceAtMost(0.85f))
-                                                val nextH = (item.normH + dNormH).coerceIn(0.04f, (1f - item.normY).coerceAtMost(0.55f))
+                                                val nextW = (item.normW + dNormW).coerceIn(0.08f, (1f - item.normX).coerceIn(0.08f, 0.85f))
+                                                val nextH = (item.normH + dNormH).coerceIn(0.04f, (1f - item.normY).coerceIn(0.04f, 0.55f))
                                                 item.copy(normW = nextW, normH = nextH)
                                             }
                                         })
@@ -777,8 +777,8 @@ private fun PdfViewerContent(
                             markupItems.map { item ->
                                 if (item.id != selId || item !is PdfMarkupItem.SavedSignatureStamp) item else {
                                     val aspect = if (item.normW > 0.001f) item.normH / item.normW else 0.36f
-                                    val nextW = scale.coerceIn(0.08f, (1f - item.normX).coerceAtMost(0.85f))
-                                    val nextH = (nextW * aspect).coerceIn(0.04f, (1f - item.normY).coerceAtMost(0.55f))
+                                    val nextW = scale.coerceIn(0.08f, (1f - item.normX).coerceIn(0.08f, 0.85f))
+                                    val nextH = (nextW * aspect).coerceIn(0.04f, (1f - item.normY).coerceIn(0.04f, 0.55f))
                                     item.copy(normW = nextW, normH = nextH)
                                 }
                             }

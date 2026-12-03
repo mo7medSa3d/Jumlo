@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,8 +47,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -74,9 +75,7 @@ fun QuietTonalIconButton(
             onClick()
         },
         modifier = modifier.pressFeedback()
-            .size(size)
-            // sizeIn after size: the minimum wins, so the target is never below 48dp.
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .size(size.coerceAtLeast(48.dp))
             .semantics { this.contentDescription = contentDescription },
         shape = QuietTheme.shapes.activeIndicatorPill,
         color = containerColor,
@@ -192,14 +191,14 @@ fun QuietSearchBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 56.dp)
             .then(if (onClickBar != null) Modifier.clip(QuietTheme.shapes.inputField).clickable(role = Role.Button, onClick = onClickBar) else Modifier),
         shape = QuietTheme.shapes.inputField,
         color = pillars.cardSurface,
         shadowElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -220,14 +219,14 @@ fun QuietSearchBar(
                     )
                 } else {
                     if (query.isEmpty()) {
-                        Text(text = placeholder, style = QuietTheme.typography.body, color = colors.onSurfaceVariant, maxLines = 1)
+                        Text(text = placeholder, style = QuietTheme.typography.body, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     BasicTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        textStyle = QuietTheme.typography.body.copy(color = colors.onSurface),
+                        textStyle = QuietTheme.typography.body.copy(color = colors.onSurface, textDirection = TextDirection.Content),
                         cursorBrush = SolidColor(colors.primary),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder }
                     )
@@ -253,7 +252,8 @@ fun QuietCheckbox(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val checkboxAnimation = if (LocalReducedMotion.current) snap<androidx.compose.ui.graphics.Color>() else spring<androidx.compose.ui.graphics.Color>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+    val reduced = LocalReducedMotion.current
+    val checkboxAnimation = remember(reduced) { if (reduced) snap<Color>() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium) }
     val fillState = animateColorAsState(
         targetValue = if (checked) colors.primary else colors.surfaceContainerHighest,
         animationSpec = checkboxAnimation,

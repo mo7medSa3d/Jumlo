@@ -102,8 +102,8 @@ fun NeonToolTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
-    val iconSurface = ToolIconColors.iconColorFor(tool.id)
-    val tint = ToolIconColors.glyphOn(iconSurface)
+    val iconSurface = remember(tool.id) { ToolIconColors.iconColorFor(tool.id) }
+    val tint = remember(iconSurface) { ToolIconColors.glyphOn(iconSurface) }
     val haptics = rememberAppHaptics()
     Surface(
         onClick = { haptics.actionClick(); onClick() },
@@ -206,12 +206,13 @@ fun NeonOutputPreview(
     }
     DisposeOwnedPreviewBitmap(pdfBitmap)
     val renderedPdf = pdfBitmap
-    Box(
+    BoxWithConstraints(
         modifier = modifier
-            .clip(QuietTheme.shapes.activeIndicatorPill)
+            .clip(QuietTheme.shapes.thumbnail)
             .background(tileBg),
         contentAlignment = Alignment.Center
     ) {
+        val showCornerBadge = maxWidth >= 64.dp
         when {
             isImage -> {
                 val request = remember(context, output.uri) {
@@ -219,7 +220,7 @@ fun NeonOutputPreview(
                         .crossfade(false).build()
                 }
                 AsyncImage(
-                    model = request, contentDescription = output.displayName,
+                    model = request, contentDescription = null,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
                 )
             }
@@ -227,7 +228,7 @@ fun NeonOutputPreview(
                 val imageBitmap = remember(renderedPdf) { renderedPdf.asImageBitmap() }
                 androidx.compose.foundation.Image(
                     bitmap = imageBitmap,
-                    contentDescription = output.displayName,
+                    contentDescription = null,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
                 )
             }
@@ -241,27 +242,29 @@ fun NeonOutputPreview(
                             isZip -> Icons.Rounded.FolderZip
                             else -> Icons.Rounded.InsertDriveFile
                         },
-                        contentDescription = output.displayName,
+                        contentDescription = null,
                         tint = tileIconTint,
                         modifier = Modifier.size(30.dp)
                     )
                 }
             }
         }
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(5.dp),
-            shape = QuietTheme.shapes.badge,
-            color = tileAccent.copy(alpha = 0.92f),
-            contentColor = ToolIconColors.glyphOn(tileAccent)
-        ) {
-            Text(
-                text = extBadge,
-                style = QuietTheme.typography.badge,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-            )
+        if (showCornerBadge) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp),
+                shape = QuietTheme.shapes.badge,
+                color = tileAccent.copy(alpha = 0.92f),
+                contentColor = remember(tileAccent) { ToolIconColors.glyphOn(tileAccent) }
+            ) {
+                Text(
+                    text = extBadge,
+                    style = QuietTheme.typography.badge,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
         }
     }
 }

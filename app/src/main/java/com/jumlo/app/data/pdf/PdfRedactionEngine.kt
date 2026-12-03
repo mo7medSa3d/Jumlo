@@ -10,7 +10,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocumentInformation
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
-import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import java.io.File
 
 /** Permanently burns opaque redaction boxes into rasterized target pages so underlying text/objects are destroyed,
@@ -33,7 +33,7 @@ object PdfRedactionEngine {
             require(totalPages > 0) { "EMPTY_PDF" }
             redactions.forEach { r ->
                 require(r.page in 1..totalPages) { "INVALID_PAGE_INDEX" }
-                require(r.left < r.right && r.top < r.bottom) { "INVALID_CROP" }
+                require(r.left in 0.0..1.0 && r.right in 0.0..1.0 && r.top in 0.0..1.0 && r.bottom in 0.0..1.0 && r.left < r.right && r.top < r.bottom) { "INVALID_CROP" }
             }
             PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { dst ->
                 // Strip both documentInformation and XMP /Metadata streams for complete privacy.
@@ -69,7 +69,7 @@ object PdfRedactionEngine {
                                     }
                                     val outPage = PDPage(PDRectangle(size.first.toFloat(), size.second.toFloat()))
                                     dst.addPage(outPage)
-                                    val img = JPEGFactory.createFromImage(dst, mutable, 0.95f)
+                                    val img = LosslessFactory.createFromImage(dst, mutable)
                                     PDPageContentStream(dst, outPage).use { cs ->
                                         cs.drawImage(img, 0f, 0f, size.first.toFloat(), size.second.toFloat())
                                     }

@@ -1,8 +1,6 @@
 <resources>
     <string name="redesign_link_hint">أضف الرابط</string>
-    <string name="redesign_paste_suggestion">لصق الرابط المنسوخ</string>
     <string name="redesign_ready_file">جاهز للحفظ</string>
-    <string name="redesign_download_retry_hint">تحقق من الرابط وحاول مجددًا.</string>
     <string name="redesign_download_now">بدء التنزيل</string>
     <string name="redesign_file_view">طريقة عرض الملفات</string>
     <string name="redesign_storage_folder">محفوظ في Jumlo / فيديو، صوت، PDF، صور، مستندات</string>

@@ -4,7 +4,6 @@
     <string name="modern_storage_usage">Storage usage</string>
     <string name="modern_clear_cache">Clear cache</string>
     <string name="modern_about">About Jumlo</string>
-    <string name="modern_about_body">Jumlo %1$s\nDocuments, images, and downloads — done beautifully, on your device. Your files stay under your control.</string>
     <string name="modern_chosen_folder">Selected folder</string>
     <string name="modern_change_folder">Change folder</string>
     <string name="modern_scan">Scan</string>

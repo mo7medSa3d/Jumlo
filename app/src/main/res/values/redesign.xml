@@ -1,8 +1,6 @@
 <resources>
     <string name="redesign_link_hint">Paste link</string>
-    <string name="redesign_paste_suggestion">Paste copied link</string>
     <string name="redesign_ready_file">Ready to save</string>
-    <string name="redesign_download_retry_hint">Check the link and try again.</string>
     <string name="redesign_download_now">Start download</string>
     <string name="redesign_file_view">Default file view</string>
     <string name="redesign_storage_folder">Saved in Jumlo / Video, Audio, PDF, Images, Documents</string>

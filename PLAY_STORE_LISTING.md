@@ -4,9 +4,9 @@ These are review drafts, not published listing assets. Remove or qualify any fea
 
 ## English
 
-**App name:** Jumlo: PDF, Images & Files
+**App name:** Jumlo: PDF Scanner & Editor
 
-**Short description:** Scan, edit, convert, and download — beautifully, on your device.
+**Short description:** Scan, edit, sign & compress PDFs, OCR Arabic/English, and remove backgrounds on device.
 
 **Full description:**
 
@@ -30,9 +30,9 @@ Most document work is local. Some scanner/OCR components require an initial Play
 
 ## العربية
 
-**اسم التطبيق:** Jumlo: أدوات PDF والصور
+**اسم التطبيق:** جملو: ماسح PDF وتعديل الصور
 
-**الوصف المختصر:** امسح وحرّر وحوّل ونزّل — باحتراف، على جهازك.
+**الوصف المختصر:** ماسح PDF، دمج وضغط وتوقيع، استخراج النص العربي، وإزالة خلفية الصور على جهازك.
 
 **الوصف الكامل:**
 

@@ -21,19 +21,19 @@ run_task() {
 case "$MODE" in
   gate)
     run_task configuration help
-    run_task debug :app:assembleDebug
-    run_task unit :app:testDebugUnitTest
-    run_task lint :app:lintDebug
-    run_task release :app:assembleRelease
-    run_task release-bundle :app:bundleRelease
+    run_task debug :app:assembleDirectDebug
+    run_task unit :app:testDirectDebugUnitTest
+    run_task lint :app:lintDirectDebug
+    run_task release :app:assembleDirectRelease
+    run_task release-bundle :app:bundlePlayRelease
     if [[ "${JUMLO_NATIVE_EXTENDED_MEDIA:-true}" == "true" ]]; then
       python3 scripts/inspect-media-artifact.py \
-        app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk \
+        app/build/outputs/apk/direct/debug/*.apk app/build/outputs/apk/direct/release/*.apk \
         > "$LOG_DIR/media-content.jsonl"
     else
       python3 scripts/inspect-standard-artifact.py \
-        app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk \
-        app/build/outputs/bundle/release/*.aab --output "$LOG_DIR/standard-content.json"
+        app/build/outputs/apk/direct/debug/*.apk app/build/outputs/apk/direct/release/*.apk \
+        app/build/outputs/bundle/playRelease/*.aab --output "$LOG_DIR/standard-content.json"
     fi
     sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
     zipalign_bin="$sdk/build-tools/36.0.0/zipalign"
@@ -42,14 +42,14 @@ case "$MODE" in
       exit 1
     fi
     : > "$LOG_DIR/apk-zip-alignment.log"
-    for apk in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
+    for apk in app/build/outputs/apk/direct/debug/*.apk app/build/outputs/apk/direct/release/*.apk; do
       [[ -f "$apk" ]] || { echo "ERROR: expected built APK missing: $apk" >&2; exit 1; }
       printf 'Checking %s\n' "$apk" | tee -a "$LOG_DIR/apk-zip-alignment.log"
       "$zipalign_bin" -c -P 16 4 "$apk" 2>&1 | tee -a "$LOG_DIR/apk-zip-alignment.log"
       printf 'PASS\n' | tee -a "$LOG_DIR/apk-zip-alignment.log"
     done
     run_task benchmark-compile :app:assembleBenchmark :benchmark:assembleBenchmark
-    run_task media-dependencies :app:dependencies --configuration releaseRuntimeClasspath
+    run_task media-dependencies :app:dependencies --configuration directReleaseRuntimeClasspath
     if [[ "${JUMLO_NATIVE_EXTENDED_MEDIA:-true}" == "true" ]]; then
       if ! grep -q 'youtubedl-android:library' "$LOG_DIR/media-dependencies.log"; then
         echo 'ERROR: full-media release is missing its media runtime' >&2
@@ -60,7 +60,7 @@ case "$MODE" in
       exit 1
     fi
     ;;
-  instrumentation) run_task instrumentation :app:connectedDebugAndroidTest ;;
+  instrumentation) run_task instrumentation :app:connectedDirectDebugAndroidTest ;;
   baseline)
     run_task baseline :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jumlo.benchmark.BaselineProfileGenerator
     ;;

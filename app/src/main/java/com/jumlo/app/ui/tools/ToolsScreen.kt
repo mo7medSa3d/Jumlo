@@ -154,12 +154,13 @@ internal fun ToolsCatalogue(
                 ToolCatalogue.isListed(tool.id)
             } else {
                 ToolCatalogue.isSearchable(tool.id) &&
-                    listOf(
+                    ToolCatalogue.matchesSearch(
+                        query,
                         tool.id, tool.titleEn, tool.titleAr, tool.subtitleEn, tool.subtitleAr,
                         shortToolLabel(tool, AppLanguage.ENGLISH),
                         shortToolLabel(tool, AppLanguage.ARABIC),
                         ToolCatalogue.searchAliases(tool.id)
-                    ).any { it.contains(query, ignoreCase = true) }
+                    )
             }
         }.sortedWith(compareBy<IndexedValue<UtilityTool>> { ranks[it.value.id] ?: Int.MAX_VALUE }
             .thenBy { it.index }).map { it.value }
@@ -228,6 +229,15 @@ internal fun ToolsCatalogue(
             verticalArrangement = Arrangement.spacedBy(if (isWideLandscape) 14.dp else 12.dp)
         ) {
 
+            item("tools-search", span = { GridItemSpan(maxLineSpan) }, contentType = "search") {
+                QuietSearchBar(
+                    query = search,
+                    placeholder = stringResource(R.string.neon_tools_search),
+                    onQueryChange = onSearch,
+                    onClear = { onSearch("") },
+                    modifier = Modifier.fillMaxWidth().testTag("tools.search")
+                )
+            }
             if (search.isBlank() && availableSections.isNotEmpty()) {
                 item("category-chips", span = { GridItemSpan(maxLineSpan) }, contentType = "category-chips") {
                     val pillars = QuietTheme.pillars
@@ -391,13 +401,19 @@ internal fun ToolTile(tool: UtilityTool, language: AppLanguage, onClick: () -> U
     val click: () -> Unit = { haptics.actionClick(); onClick() }
     val baseModifier = modifier
         .fillMaxWidth()
-        .clip(QuietTheme.shapes.inputField)
+        .clip(QuietTheme.shapes.card)
         .pressFeedback()
         .testTag("tool.${tool.id}")
     val interactiveModifier = if (onPin == null) baseModifier.clickable(onClick = click)
         else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() })
+    Surface(
+        shape = QuietTheme.shapes.card,
+        color = QuietTheme.pillars.cardSurface,
+        border = BorderStroke(1.dp, QuietTheme.pillars.cardBorder),
+        modifier = interactiveModifier
+    ) {
     Column(
-        modifier = interactiveModifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -437,10 +453,12 @@ internal fun ToolTile(tool: UtilityTool, language: AppLanguage, onClick: () -> U
             color = colors.onSurface,
             style = QuietTheme.typography.metadataStrong,
             textAlign = TextAlign.Center,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+    }
     }
 }
 
@@ -463,7 +481,7 @@ internal fun shortToolLabel(tool: UtilityTool, language: AppLanguage): String {
         "pdf_protect" -> "Protect" to "حماية PDF"
         "pdf_nup" -> "2/4 per Sheet" to "2/4 في صفحة"
         "pdf_privacy_redact" -> "Redact" to "طمس"
-        "pdf_stamp" -> "Watermark" to "علامة مائية"
+        "pdf_stamp" -> "PDF Watermark" to "علامة PDF"
         "pdf_signature" -> "Sign PDF" to "توقيع PDF"
         "pdf_crop" -> "Crop PDF" to "قص PDF"
         "scan_doc" -> "Smart Scan" to "مسح ذكي"
@@ -472,7 +490,7 @@ internal fun shortToolLabel(tool: UtilityTool, language: AppLanguage): String {
         "img_02" -> "Resize" to "تغيير الحجم"
         "img_04" -> "Edit & Compress" to "تعديل وضغط"
         "img_bg_remove" -> "Remove BG" to "إزالة الخلفية"
-        "img_watermark" -> "Watermark" to "علامة مائية"
+        "img_watermark" -> "Image Watermark" to "علامة صورة"
         "img_join" -> "Collage" to "كولاج"
         "dl_media" -> "Download" to "تنزيل"
         "file_07" -> "Create ZIP" to "إنشاء ZIP"

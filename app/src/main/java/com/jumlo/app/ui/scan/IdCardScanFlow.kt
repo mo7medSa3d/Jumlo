@@ -52,6 +52,7 @@ import com.jumlo.app.ui.icons.automirrored.rounded.RotateRight
 import com.jumlo.app.ui.icons.rounded.Crop
 import com.jumlo.app.ui.theme.QuietTheme
 import com.jumlo.app.ui.workspace.DisposeOwnedPreviewBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -391,8 +392,13 @@ internal fun IdCardScanFlow(
                     errorRes = null
                     scope.launch {
                         val out = File(context.cacheDir, "jumlo-scan-id-${System.currentTimeMillis()}.pdf")
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching { IdCardA4Composer.compose(f, b, filter, out) }
+                        val result = try {
+                            withContext(Dispatchers.IO) {
+                                runCatching { IdCardA4Composer.compose(f, b, filter, out) }
+                            }
+                        } catch (cancel: CancellationException) {
+                            out.delete()
+                            throw cancel
                         }
                         busy = false
                         result.onSuccess { onPdfReady(out) }.onFailure { err ->

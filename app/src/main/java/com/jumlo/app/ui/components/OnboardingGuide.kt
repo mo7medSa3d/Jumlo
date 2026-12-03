@@ -1,5 +1,6 @@
 package com.jumlo.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,9 +31,10 @@ fun OnboardingGuide(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 8.dp,
+            shape = QuietTheme.shapes.heroCard,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, QuietTheme.pillars.cardBorder),
+            shadowElevation = 12.dp,
             modifier = Modifier.fillMaxWidth().testTag("onboarding.guide")
         ) {
             Column(
@@ -108,7 +110,7 @@ private fun OnboardingAction(
             Text(
                 stringResource(description),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalContentColor.current.copy(alpha = 0.8f)
             )
         }
     }

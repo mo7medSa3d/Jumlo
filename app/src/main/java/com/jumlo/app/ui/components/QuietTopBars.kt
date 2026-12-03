@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ fun QuietRootTopBar(
     showSettings: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
+    val pillars = QuietTheme.pillars
     Surface(
         color = colors.surface,
         shadowElevation = 0.dp,
@@ -88,7 +90,7 @@ fun QuietRootTopBar(
                     containerColor = colors.surfaceContainer
                 )
             }
-
+            HorizontalDivider(thickness = 1.dp, color = pillars.cardBorder.copy(alpha = 0.65f))
         }
     }
 }

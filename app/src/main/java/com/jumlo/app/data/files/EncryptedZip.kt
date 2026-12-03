@@ -112,7 +112,7 @@ object EncryptedZip {
             FileOutputStream(stagedZip, true).use { it.fd.sync() }
             // zip4j must have produced the complete, encrypted central directory.
             require(stagedZip.isFile && stagedZip.length() > 0) { "ARCHIVE_VERIFICATION_FAILED" }
-            ZipFile(stagedZip, password).use { verified ->
+            ZipFile(stagedZip, password).apply { charset = Charsets.UTF_8 }.use { verified ->
                 val headers = verified.fileHeaders
                 require(headers.size == sources.size && headers.all {
                     !it.isDirectory && it.isEncrypted && it.encryptionMethod == EncryptionMethod.AES &&
@@ -163,7 +163,7 @@ object EncryptedZip {
         // Stage BEFORE inspecting names. On ANY failure only our temporary tree is removed.
         val stageDir = Files.createTempDirectory(parent.toPath(), ".ezip-extract-").toFile()
         try {
-            return ZipFile(sourceZip, password).use { zip ->
+            return ZipFile(sourceZip, password).apply { charset = Charsets.UTF_8 }.use { zip ->
                 val headers = try {
                     zip.fileHeaders
                 } catch (ze: net.lingala.zip4j.exception.ZipException) {
@@ -237,6 +237,7 @@ object EncryptedZip {
                                         if (count > 0) {
                                             output.write(buffer, 0, count)
                                             actualBytes += count
+                                            if (actualBytes > 10L * 1024 * 1024) require(actualBytes / sourceZip.length().coerceAtLeast(1L) <= 100L) { "ARCHIVE_SIZE_LIMIT" }
                                         }
                                     }
                                     output.fd.sync()

@@ -76,7 +76,6 @@ private val PDF_OVERLAY_TOOLS = setOf("pdf_signature","pdf_stamp")
 private val MULTI_SOURCE_MINIMUM_TOOLS = setOf("pdf_03","pdf_signature","img_join")
 private val ZIP_MIME_TYPES = setOf("application/zip","application/x-zip-compressed")
 private val PRESET_SUPPORTED_TOOLS = setOf("pdf_compress","pdf_02","pdf_07","pdf_stamp","img_01","img_02","img_04","img_bg_remove","img_watermark")
-private val CONVERSION_SCOPE_TOOLS = setOf("pdf_to_docx","pdf_to_pptx","pdf_ocr","office_to_pdf")
 private val DEDICATED_PREVIEW_TOOLS = setOf("img_01","img_03","img_02","img_04","img_join","img_watermark","pdf_crop","pdf_signature","pdf_stamp","pdf_02","pdf_ocr")
 private val SINGLE_PDF_EDITOR_TOOLS = setOf("pdf_04", "pdf_05", "pdf_06")
 private val GEOMETRY_EDITOR_TOOLS = setOf("img_03","img_04","pdf_crop","pdf_privacy_redact")
@@ -156,6 +155,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
             tool=="pdf_ocr" -> mime!="application/pdf" && !mime.startsWith("image/")
             tool=="pdf_02" || tool.startsWith("img_") -> !mime.startsWith("image/")
             tool.startsWith("pdf_") -> mime!="application/pdf"
+            tool=="office_to_pdf" -> mime !in ToolInputPolicy.OFFICE_MIMES
             tool=="file_08" -> mime !in ZIP_MIME_TYPES
             else -> false
         }
@@ -291,10 +291,6 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                         onApply=vm::applyProcessingPreset,
                         onDelete=vm::deleteProcessingPreset)
                 }
-                if(false && tool in CONVERSION_SCOPE_TOOLS) item(key="conversion-scope",contentType="notice") {
-                    Text(stringResource(when(tool) { "pdf_to_docx" -> R.string.rebuild_word_note; "pdf_to_pptx" -> R.string.rebuild_slides_note; "office_to_pdf" -> R.string.rebuild_office_note; else -> R.string.rebuild_ocr_note }),
-                        style=QuietTheme.typography.metadata,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 if(queue.size>1) item(key="visual-source-order",contentType="source-order") {
                     SourceOrderStrip(vm,queue,preview?.id,
                         if(tool=="img_watermark" && form.flag1) queue.getOrNull(1)?.id else null,
@@ -347,10 +343,20 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 if(tool=="pdf_ocr" && queue.size==1 && !inputMismatch) item(key="ocr-result-panel",contentType="ocr-panel") {
                     OcrWorkspacePanel(vm,queue.single().id,onExecute,ready,selectedScript=form.text1.ifBlank { "AUTO" },onSelectScript={ s -> vm.updateForm { it.copy(text1 = s) } })
                 }
+                if(tool=="office_to_pdf" && queue.isNotEmpty() && !inputMismatch) item(key="office-scope-note",contentType="notice") {
+                    Text(stringResource(R.string.rebuild_office_note), style=QuietTheme.typography.metadata, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if(tool in PRIMARY_FIELDS_TOOLS) item(key="primary-tool-settings",contentType="settings") {
                     WorkspaceFields(form,vm::updateForm)
                 }
-                if(queue.isNotEmpty()) item(key="input-count",contentType="metadata") {Text(stringResource(R.string.ui_input_count,queue.size),style=QuietTheme.typography.metadataStrong,modifier=Modifier.semantics { heading() })}
+                if(queue.isNotEmpty()) item(key="input-count",contentType="metadata") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.ui_input_count,queue.size),style=QuietTheme.typography.metadataStrong,modifier=Modifier.semantics { heading() })
+                        TextButton(onClick={ vm.clearQueue() }, enabled=!busy, modifier=Modifier.heightIn(min=48.dp)) {
+                            Text(stringResource(R.string.ui_clear_all), style=QuietTheme.typography.metadataStrong)
+                        }
+                    }
+                }
                 if(queue.isNotEmpty() && !countValid && !(tool=="pdf_signature" && queue.size==1 && queue.first().mimeType=="application/pdf")) item(key="source-count-help",contentType="notice") {
                     Text(stringResource(R.string.watermark_correct_source_count),
                         style=QuietTheme.typography.metadata,color=MaterialTheme.colorScheme.error,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -410,35 +416,47 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                     }
                 }
             }
-            if(!viewer) item(key="execute-action",contentType="execute-action") {
-                Column(Modifier.fillMaxWidth().padding(top=10.dp,bottom=16.dp).navigationBarsPadding()) {
-                    if(busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom=10.dp))
-                    QuietPrimaryButton(text=when(tool) {
-                        "pdf_to_docx"->stringResource(R.string.rebuild_word_action)
-                        "pdf_to_pptx"->stringResource(R.string.rebuild_slides_action)
-                        "pdf_ocr"->stringResource(R.string.rebuild_ocr_action)
-                        "pdf_02"->stringResource(R.string.ui_create_pdf)
-                        "pdf_03"->stringResource(R.string.ui_merge_files,queue.size)
-                        "pdf_04"->stringResource(R.string.workspace_action_save_order)
-                        "pdf_05"->stringResource(if(form.text4=="EXTRACT_SINGLE") R.string.workspace_action_extract_pages else R.string.workspace_action_split_pdf)
-                        "pdf_06"->stringResource(R.string.workspace_action_extract_pages)
-                        "pdf_07","pdf_long_image"->stringResource(R.string.workspace_action_export_images)
-                        "pdf_compress"->stringResource(R.string.workspace_action_compress_pdf)
-                        "pdf_signature"->stringResource(R.string.workspace_action_sign_pdf)
-                        "pdf_protect"->stringResource(if(form.flag1) R.string.workspace_action_unlock_pdf else R.string.workspace_action_protect_pdf)
-                        "pdf_crop"->stringResource(R.string.workspace_action_crop_pdf)
-                        "img_01"->stringResource(R.string.workspace_action_convert_images)
-                        "img_02"->stringResource(R.string.workspace_action_resize_images)
-                        "img_03"->stringResource(R.string.workspace_action_crop_images)
-                        "img_04"->stringResource(R.string.workspace_action_compress_images)
-                        "img_bg_remove"->stringResource(R.string.workspace_action_remove_bg)
-                        "file_07"->stringResource(R.string.workspace_action_create_zip)
-                        "file_08"->stringResource(R.string.workspace_action_extract_zip)
-                        else->stringResource(if(download) R.string.workspace_queue_download else R.string.workspace_process_files)
-                    },onClick=onExecute,modifier=Modifier.fillMaxWidth(),enabled=ready)
+        }
+        }
+        if(!viewer) {
+            Surface(color=MaterialTheme.colorScheme.surface, modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    HorizontalDivider(thickness=1.dp, color=QuietTheme.pillars.cardBorder.copy(alpha=0.7f))
+                    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).navigationBarsPadding()) {
+                        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom=10.dp))
+                        QuietPrimaryButton(text=when(tool) {
+                            "pdf_to_docx"->stringResource(R.string.rebuild_word_action)
+                            "pdf_to_pptx"->stringResource(R.string.rebuild_slides_action)
+                            "office_to_pdf"->stringResource(R.string.workspace_action_office_to_pdf)
+                            "pdf_ocr"->stringResource(R.string.rebuild_ocr_action)
+                            "pdf_02"->stringResource(R.string.ui_create_pdf)
+                            "pdf_03"->stringResource(R.string.ui_merge_files,queue.size)
+                            "pdf_04"->stringResource(R.string.workspace_action_save_order)
+                            "pdf_05"->stringResource(if(form.text4=="EXTRACT_SINGLE") R.string.workspace_action_extract_pages else R.string.workspace_action_split_pdf)
+                            "pdf_06"->stringResource(R.string.workspace_action_extract_pages)
+                            "pdf_07","pdf_long_image"->stringResource(R.string.workspace_action_export_images)
+                            "pdf_compress"->stringResource(R.string.workspace_action_compress_pdf)
+                            "pdf_signature"->stringResource(R.string.workspace_action_sign_pdf)
+                            "pdf_stamp","img_watermark"->stringResource(R.string.workspace_action_apply_watermark)
+                            "pdf_protect"->stringResource(if(form.flag1) R.string.workspace_action_unlock_pdf else R.string.workspace_action_protect_pdf)
+                            "pdf_crop"->stringResource(R.string.workspace_action_crop_pdf)
+                            "pdf_nup"->stringResource(R.string.workspace_action_create_nup)
+                            "pdf_privacy_redact"->stringResource(R.string.workspace_action_redact_pdf)
+                            "img_01"->stringResource(R.string.workspace_action_convert_images)
+                            "img_02"->stringResource(R.string.workspace_action_resize_images)
+                            "img_03"->stringResource(R.string.workspace_action_crop_images)
+                            "img_04"->stringResource(R.string.workspace_action_compress_images)
+                            "img_bg_remove"->stringResource(R.string.workspace_action_remove_bg)
+                            "img_join"->stringResource(R.string.workspace_action_create_collage)
+                            "file_07"->stringResource(R.string.workspace_action_create_zip)
+                            "file_08"->stringResource(R.string.workspace_action_extract_zip)
+                            "file_encrypted_zip"->stringResource(if(form.flag1) R.string.workspace_action_extract_zip else R.string.workspace_action_create_zip)
+                            "file_batch_rename"->stringResource(R.string.workspace_action_rename_files)
+                            else->stringResource(if(download) R.string.workspace_queue_download else R.string.workspace_process_files)
+                        },onClick=onExecute,modifier=Modifier.fillMaxWidth(),enabled=ready)
+                    }
                 }
             }
-        }
         }
     }
     previewId?.let {id->AlertDialog(onDismissRequest={previewId=null},title={Text(stringResource(R.string.dialog_preview_title),modifier=Modifier.semantics { heading() })},text={InputPreview(vm,id,reduceMotion,isFullViewer=true)},confirmButton={TextButton(onClick={previewId=null},modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.action_close))}})}

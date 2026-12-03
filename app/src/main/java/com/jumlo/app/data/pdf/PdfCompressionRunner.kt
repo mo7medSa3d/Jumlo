@@ -121,7 +121,7 @@ object PdfCompressionRunner {
                     if (PdfCompressionPolicy.meetsTarget(bestBytes, targetBytes)) break
                 }
                 // Vector/text-only PDFs contain zero embedded images to resample further.
-                if (lastReport?.replaced == 0 && lastReport?.skipped.isNullOrEmpty()) break
+                if (lastReport?.replaced == 0 && lastReport?.skipped?.none { it.endsWith(": NOT_SMALLER") } == true) break
             }
             check()
             val ready = if (best.isFile) best else File(directory, "unchanged.pdf").also { copy(source, it, ::check) }

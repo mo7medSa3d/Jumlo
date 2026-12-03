@@ -1,8 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#1A0B132B" android:pathData="M41,28H62L77,43V74C77,79.5 72.5,84 67,84H41C35.5,84 31,79.5 31,74V38C31,32.5 35.5,28 41,28Z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M41,25H62L77,40V72C77,77.5 72.5,82 67,82H41C35.5,82 31,77.5 31,72V35C31,29.5 35.5,25 41,25Z"/>
-    <path android:fillColor="#FF38E2C4" android:pathData="M62,25V35C62,37.8 64.2,40 67,40H77L62,25Z"/>
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#FF1D4ED8" android:strokeWidth="6.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M58,47V61.5C58,68.2 53.6,72 47.5,72C43.2,72 40,69.6 38.8,66.8"/>
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#FF1D4ED8" android:strokeWidth="5.8" android:strokeLineCap="round" android:pathData="M49,47H66"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle depth shadow under document -->
+    <path
+        android:fillColor="#26091024"
+        android:pathData="M39,28 H61 L76,43 V74 C76,79 72,83 67,83 H41 C36,83 32,79 32,74 V35 C32,30.5 35,28 39,28 Z" />
+    <!-- Crisp white document sheet inside 66dp safe zone -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M39,25 H61 L76,40 V71 C76,76 72,80 67,80 H41 C36,80 32,76 32,71 V32 C32,27.5 35,25 39,25 Z" />
+    <!-- Signature mint-teal folded corner -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M61,25 V35 C61,37.8 63.2,40 66,40 H76 L61,25 Z" />
+    <!-- Bold geometric J monogram in matching cobalt -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF1D4ED8"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M58,46 V60.5 C58,66.8 53.5,70.5 47.5,70.5 C43.5,70.5 40.5,68.4 39.2,65.8" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF1D4ED8"
+        android:strokeWidth="5.8"
+        android:strokeLineCap="round"
+        android:pathData="M48,46 H65" />
+    <!-- Signature precision accent dot -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M40.5,46 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
 </vector>

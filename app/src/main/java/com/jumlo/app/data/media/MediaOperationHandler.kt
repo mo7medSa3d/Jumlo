@@ -27,7 +27,7 @@ class MediaOperationHandler @Inject constructor(
 ) : OperationHandler {
     override suspend fun execute(request: JobRequest, context: ExecutionContext): List<ItemOutcome> = withContext(Dispatchers.IO) {
         val workerContext=currentCoroutineContext()
-        val settings = Json.decodeFromString<DownloadSettings>(request.settingsJson)
+        val settings = Json { ignoreUnknownKeys = true }.decodeFromString<DownloadSettings>(request.settingsJson)
         val selection = settings.media ?: throw OperationFailure("MEDIA_SELECTION_REQUIRED")
         require(request.sourceIds.isEmpty() && request.toolId == "dl_media") { "INVALID_MEDIA_JOB" }
         val key = "media:0"
@@ -151,8 +151,12 @@ class MediaOperationHandler @Inject constructor(
                 if (mime.startsWith("audio/")) audio = true
                 if (mime.startsWith("video/")) {
                     video = true
-                    if (format.containsKey(MediaFormat.KEY_WIDTH)) width = format.getInteger(MediaFormat.KEY_WIDTH)
-                    if (format.containsKey(MediaFormat.KEY_HEIGHT)) height = format.getInteger(MediaFormat.KEY_HEIGHT)
+                    var w = if (format.containsKey(MediaFormat.KEY_WIDTH)) format.getInteger(MediaFormat.KEY_WIDTH) else null
+                    var h = if (format.containsKey(MediaFormat.KEY_HEIGHT)) format.getInteger(MediaFormat.KEY_HEIGHT) else null
+                    val rot = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
+                    if (rot % 180 != 0) { val tmp = w; w = h; h = tmp }
+                    if (w != null) width = w
+                    if (h != null) height = h
                 }
             }
             if (choice.mode == MediaMode.AUDIO && reader.trackCount > 0 && !audio) {

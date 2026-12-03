@@ -21,7 +21,7 @@ data class ToolInputSpec(
 
 /** Single source of truth mapping every tool to its exact input MIME types, picker multiplicity, and gallery visibility. */
 object ToolInputPolicy {
-    private val OFFICE_MIMES = listOf(
+    internal val OFFICE_MIMES = listOf(
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",

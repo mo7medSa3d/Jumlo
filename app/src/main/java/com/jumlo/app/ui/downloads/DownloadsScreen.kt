@@ -66,7 +66,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
     val horizontalPad = if (wide) 24.dp else 20.dp
     LazyColumn(
         modifier=Modifier.fillMaxSize(),
-        contentPadding=PaddingValues(start=horizontalPad,end=horizontalPad,top=14.dp,bottom=24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        contentPadding=PaddingValues(start=horizontalPad,end=horizontalPad,top=14.dp,bottom=QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         verticalArrangement=Arrangement.spacedBy(14.dp)
     ) {
         item("download-summary") {
@@ -222,11 +222,11 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
                 }
             }
         }
-        item("activity-title") {QuietSectionTitle(stringResource(R.string.transfer_activity_title), Modifier.semantics { heading() })}
+        if(downloads.isNotEmpty()) item("activity-title") {QuietSectionTitle(stringResource(R.string.transfer_activity_title), Modifier.semantics { heading() })}
         if(activeDownloads.isNotEmpty()) {
             item("selection") {
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick={haptics.selectionToggle();selecting=!selecting;selected=emptySet()}) {
+                    TextButton(onClick={haptics.selectionToggle();selecting=!selecting;selected=emptySet()},modifier=Modifier.heightIn(min=48.dp)) {
                         Text(stringResource(if(selecting) R.string.action_cancel else R.string.ui_select_transfers))
                     }
                     if(selecting) TextButton(onClick={
@@ -306,7 +306,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
             start=horizontalPad,
             end=horizontalPad,
             top=14.dp,
-            bottom=28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            bottom=QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
         verticalArrangement=Arrangement.spacedBy(12.dp)
     ) {
@@ -375,7 +375,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
             }
         }
         item("new-run") {
-            TextButton(onClick=onNewRun) { Text(stringResource(R.string.activity_start_new_run),style=QuietTheme.typography.metadataStrong) }
+            TextButton(onClick=onNewRun,modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.activity_start_new_run),style=QuietTheme.typography.metadataStrong) }
         }
     }
     }
@@ -387,26 +387,27 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
 private val REENTER_URL_ERROR_CODES = setOf("SECRET_EXPIRED", "DOWNLOAD_RESTART_REQUIRED")
 
 @Composable private fun ActivityJobRow(vm:AppViewModel,job:JobSnapshot,language:AppLanguage,sourceName:String?) {
-    TransferRow(job,language,null,{vm.pause(job.request.id)},{vm.cancel(job.request.id)},{vm.retry(job)},
-        sourceName=sourceName)
-    if(job.progress.stage==JobStage.WAITING_FOR_INPUT && job.request.toolId.startsWith("dl_") &&
-        job.outcomes.lastOrNull {it.errorCode!=null}?.errorCode in REENTER_URL_ERROR_CODES) {
-        var replacement by remember(job.request.id) { mutableStateOf("") }
-        OutlinedTextField(
-            value = replacement,
-            onValueChange = { replacement = it },
-            label = { Text(stringResource(R.string.activity_reenter_url)) },
-            singleLine = true,
-            shape = QuietTheme.shapes.inputField,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(stringResource(R.string.activity_reenter_url_hint),style=QuietTheme.typography.metadata)
-        TextButton(onClick={vm.retry(job,replacement);replacement=""},enabled=replacement.isNotBlank(),modifier=Modifier.heightIn(min=48.dp)) {
-            Text(stringResource(R.string.activity_retry_urls))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TransferRow(job,language,null,{vm.pause(job.request.id)},{vm.cancel(job.request.id)},{vm.retry(job)},
+            sourceName=sourceName)
+        if(job.progress.stage==JobStage.WAITING_FOR_INPUT && job.request.toolId.startsWith("dl_") &&
+            job.outcomes.lastOrNull {it.errorCode!=null}?.errorCode in REENTER_URL_ERROR_CODES) {
+            var replacement by remember(job.request.id) { mutableStateOf("") }
+            OutlinedTextField(
+                value = replacement,
+                onValueChange = { replacement = it },
+                label = { Text(stringResource(R.string.activity_reenter_url)) },
+                singleLine = true,
+                shape = QuietTheme.shapes.inputField,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(stringResource(R.string.activity_reenter_url_hint),style=QuietTheme.typography.metadata)
+            TextButton(onClick={vm.retry(job,replacement);replacement=""},enabled=replacement.isNotBlank(),modifier=Modifier.heightIn(min=48.dp)) {
+                Text(stringResource(R.string.activity_retry_urls))
+            }
         }
     }
-    // Single error presentation is handled directly inside TransferRow to avoid duplicate error banners.
 }
 
 @Composable

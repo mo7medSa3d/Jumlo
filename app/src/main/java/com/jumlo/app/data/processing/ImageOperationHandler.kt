@@ -292,7 +292,8 @@ import kotlin.math.roundToInt
                                     val cut = segmentation.removeBackground(
                                         source = decoded.bitmap,
                                         backgroundMode = mode,
-                                        trimTransparent = settings.trimTransparent
+                                        trimTransparent = settings.trimTransparent,
+                                        precisionMode = settings.precisionMode
                                     )
                                     try {
                                         encodeWithOomRetry(cut, stage, outSettings, effectiveBudget, context.checkCancellation)
@@ -313,7 +314,7 @@ import kotlin.math.roundToInt
                 }
             }
             "img_watermark" -> {
-                val settings=Json.decodeFromString<ImageWatermarkSettings>(request.settingsJson)
+                val settings=lenientJson.decodeFromString<ImageWatermarkSettings>(request.settingsJson)
                 require(settings.output.stripMetadata) { "METADATA_PRESERVATION_UNQUALIFIED" }
                 require(settings.opacityPercent in 1..100) { "INVALID_OPACITY" }
                 require(if(settings.useLogo) request.sourceIds.size>=2 else settings.text.isNotBlank()) { "WATERMARK_CONTENT_REQUIRED" }
@@ -352,7 +353,7 @@ import kotlin.math.roundToInt
                 }
             }
             "img_join" -> {
-                val settings=Json.decodeFromString<ImageJoinSettings>(request.settingsJson)
+                val settings=lenientJson.decodeFromString<ImageJoinSettings>(request.settingsJson)
                 require(settings.output.stripMetadata) { "METADATA_PRESERVATION_UNQUALIFIED" }
                 val key="joined"
                 try {
@@ -368,7 +369,7 @@ import kotlin.math.roundToInt
                         } }
                         val plan = ImageJoinPolicy.plan(infos.map { it.normalizedWidth to it.normalizedHeight },settings.layout,settings.gapPx,settings.overlapPx)
                         val stripMaxEdge = ImageWorkPolicy.maxEdgeForFormat(settings.output.format, strip = true)
-                        var canvasBudget = maxOf(64L * 1024 * 1024, (effectiveBudget * 75L) / 100L)
+                        var canvasBudget = minOf(maxOf(64L * 1024 * 1024, (effectiveBudget * 75L) / 100L), effectiveBudget)
                         var attemptScale = 1.0
                         var lastOom: OutOfMemoryError? = null
                         var succeeded = false

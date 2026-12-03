@@ -1,5 +1,7 @@
 package com.jumlo.app.core
 
+import java.util.Locale
+
 /** Semantic document categories inferred cleanly from OCR or embedded PDF text (English + Arabic). */
 enum class DocumentCategory(
     val labelEn: String,
@@ -95,7 +97,7 @@ object DocumentContentAnalyzer {
     fun analyze(text: String, sourceDisplayName: String? = null, isRtl: Boolean = false): DocumentAnalysis? {
         val cleaned = text.trim()
         if (cleaned.length < 12) return null
-        val lower = cleaned.lowercase()
+        val lower = cleaned.lowercase(Locale.ROOT)
 
         var bestCategory: DocumentCategory? = null
         var bestScore = 0

@@ -4,13 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -325,6 +323,7 @@ internal object DocumentQuadProcessor {
     }
 
     private fun cropBoundingRect(src: Bitmap, quad: NormalizedQuad, maxEdge: Int): Bitmap {
+        if (src.width < 2 || src.height < 2) return Bitmap.createBitmap(src)
         val left = (min(quad.tl.x, quad.bl.x) * src.width).roundToInt().coerceIn(0, src.width - 2)
         val top = (min(quad.tl.y, quad.tr.y) * src.height).roundToInt().coerceIn(0, src.height - 2)
         val right = (max(quad.tr.x, quad.br.x) * src.width).roundToInt().coerceIn(left + 1, src.width)
