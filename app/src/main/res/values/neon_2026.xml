@@ -9,7 +9,7 @@
     <string name="neon_selection_count">%1$d selected</string>
     <string name="neon_scan_action">Scan document</string>
     <string name="tools_search_results_count">%1$d results</string>
-    <string name="settings_about_summary">Version, quick guide, diagnostics &amp; privacy</string>
+    <string name="settings_about_summary">Version, privacy &amp; rating</string>
     <string name="workspace_action_compress_pdf">Compress PDF</string>
     <string name="workspace_action_split_pdf">Split PDF</string>
     <string name="workspace_action_save_order">Save page order</string>

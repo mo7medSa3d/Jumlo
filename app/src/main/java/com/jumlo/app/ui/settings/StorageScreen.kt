@@ -86,11 +86,6 @@ fun StorageScreen(
                         style = QuietTheme.typography.display.copy(textDirection = TextDirection.Ltr),
                         color = colors.onSurface
                     )
-                    Text(
-                        stringResource(R.string.storage_scope),
-                        style = QuietTheme.typography.metadata,
-                        color = colors.onSurfaceVariant
-                    )
                 }
             }
         }

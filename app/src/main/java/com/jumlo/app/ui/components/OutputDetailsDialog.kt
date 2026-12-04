@@ -20,14 +20,18 @@ import com.jumlo.app.model.OutputRecord
 import com.jumlo.app.ui.theme.QuietTheme
 
 /**
- * Shared output file details dialog used by Files and Downloads screens so metadata
- * presentation, RTL BiDi handling, and shape tokens stay consistent in one place.
+ * Shared output file details dialog used by Files and Activity screens.
  */
 @Composable
 fun OutputDetailsDialog(
     output: OutputRecord,
     onDismiss: () -> Unit
 ) {
+    val category = StoragePaths.category(output.mimeType)
+    val ext = output.displayName.substringAfterLast('.', "").uppercase()
+        .takeIf { it.isNotEmpty() && it.length <= 6 }
+    val formatLabel = if (ext != null && !ext.equals(category, ignoreCase = true)) "$category · $ext" else (ext ?: category)
+
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = QuietTheme.shapes.heroCard,
@@ -41,8 +45,8 @@ fun OutputDetailsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = output.mimeType,
-                    style = QuietTheme.typography.metadata,
+                    text = formatLabel,
+                    style = QuietTheme.typography.metadataStrong,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
@@ -56,16 +60,11 @@ fun OutputDetailsDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(
-                    text = stringResource(R.string.output_sha256_label, output.sha256.take(16) + "…"),
-                    style = QuietTheme.typography.metadata.copy(textDirection = TextDirection.Ltr),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 val savedDescription = if (output.publicUri.isNullOrBlank()) {
                     stringResource(R.string.output_saved_privately)
                 } else {
                     val folder = buildString {
-                        append("Jumlo / ").append(StoragePaths.category(output.mimeType))
+                        append("Jumlo / ").append(category)
                         output.metadata.subfolder?.takeIf { it.isNotBlank() }?.let { append(" / ").append(it) }
                     }
                     stringResource(R.string.output_saved_location, folder)

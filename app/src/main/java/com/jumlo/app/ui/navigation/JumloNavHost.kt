@@ -28,6 +28,7 @@ import com.jumlo.app.ui.theme.QuietTheme
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -334,11 +335,14 @@ fun JumloNavHost(viewModel:AppViewModel) {
     var newFolder by rememberSaveable { mutableStateOf(false) }
     var folderName by rememberSaveable { mutableStateOf("") }
     var showGuide by rememberSaveable { mutableStateOf(false) }
+    var proSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val proEntitlement by viewModel.proEntitlement.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.connectBilling() }
     var firstRunGuideChecked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(settings.isLoaded, settings.hasCompletedOnboarding) {
         if (settings.isLoaded && !firstRunGuideChecked) {
             firstRunGuideChecked = true
-            if (!settings.hasCompletedOnboarding) showGuide = true
+            if (!settings.hasCompletedOnboarding) viewModel.finishOnboarding()
         }
     }
     val snackbar=remember { SnackbarHostState() }
@@ -539,7 +543,35 @@ fun JumloNavHost(viewModel:AppViewModel) {
                         title=if(shellRoute=="home") stringResource(R.string.app_name)
                             else if(settings.language.isRtl) shellTab.labelAr else shellTab.labelEn,
                         titleContent=if(shellRoute=="home") {{ JumloWordmark() }} else null,
-                        onSettingsClick={navigateTab(DockTab.SETTINGS)},showSettings=false
+                        onSettingsClick={navigateTab(DockTab.SETTINGS)},showSettings=false,
+                        trailingContent=if(shellRoute=="home") {{
+                            val gold = androidx.compose.ui.graphics.Color(0xFFF59E0B)
+                            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                            Surface(
+                                onClick = { appHaptics.actionClick(); proSheetOpen = true },
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = gold.copy(alpha = if (isDark) 0.16f else 0.13f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.45f)),
+                                modifier = Modifier.heightIn(min = 34.dp).testTag("home.pro")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    androidx.compose.foundation.Image(
+                                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
+                                        style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isDark) androidx.compose.ui.graphics.Color(0xFFFDE68A) else androidx.compose.ui.graphics.Color(0xFF92400E)
+                                    )
+                                }
+                            }
+                        }} else null
                     ) else if(shellRoute!="viewer" && shellRoute!="scan") QuietWorkspaceTopBar(
                         title=when(shellRoute) {
                             "workspace" -> headerTool?.let {title(it,settings.language)} ?: stringResource(R.string.workspace_title)
@@ -969,6 +1001,15 @@ fun JumloNavHost(viewModel:AppViewModel) {
                 progress.collect { backSwipe = it.progress.coerceIn(0f, 1f) }
                 goBack()
             } finally { backSwipe = 0f }
+        }
+        if (proSheetOpen) {
+            LaunchedEffect(Unit) { viewModel.connectBilling() }
+            com.jumlo.app.ui.pro.JumloProSheet(
+                entitlement = proEntitlement,
+                onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
+                onRestore = { viewModel.restoreProPurchases() },
+                onDismiss = { proSheetOpen = false }
+            )
         }
         if (showGuide) OnboardingGuide(
             onImport = {

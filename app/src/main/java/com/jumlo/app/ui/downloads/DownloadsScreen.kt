@@ -356,10 +356,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
         }
         if(availableOutputs.isNotEmpty()) {
             item("results-title") {
-                Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    QuietSectionTitle(stringResource(R.string.jumlo_activity_results), Modifier.semantics { heading() })
-                    Text(stringResource(R.string.activity_published_notice),style=QuietTheme.typography.metadata)
-                }
+                QuietSectionTitle(stringResource(R.string.jumlo_activity_results), Modifier.semantics { heading() })
             }
             items(availableOutputs,key={"output-${it.id}"},contentType={"result"}) { output ->
                 OutputRow(output,{onOpen(output)},{onShare(output)},{onExport(output)},{onReuse(output)},{vm.trashOutput(output)},

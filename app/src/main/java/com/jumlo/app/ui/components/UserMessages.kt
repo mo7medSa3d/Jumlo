@@ -10,6 +10,7 @@ import com.jumlo.app.R
     code=="MEDIA_SERVICE_CREDENTIALS_UNAVAILABLE" -> R.string.msg_media_service_credentials_unavailable
     code=="MEDIA_AGE_RESTRICTED" -> R.string.msg_media_age_restricted
     code=="DESTINATION_SAVE_FAILED" -> R.string.msg_destination_save_failed
+    code=="BILLING_UNAVAILABLE" -> R.string.msg_billing_unavailable
     code=="CLIPBOARD_EMPTY" -> R.string.studio_clipboard_empty
     code=="CLIPBOARD_UNAVAILABLE" -> R.string.rebuild_clipboard_unavailable
     code=="PDF_INVALID" || code=="SCAN_PDF_INVALID" -> R.string.msg_pdf_corrupt

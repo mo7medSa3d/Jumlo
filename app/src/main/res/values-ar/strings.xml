@@ -119,9 +119,9 @@
     <string name="field_quality">جودة الصورة (1–100)</string>
     <string name="field_pdf_quality">جودة صور PDF (1–100)</string>
     <string name="field_pdf_lossless">الجودة الأصلية / بدون فقدان</string>
-    <string name="field_pdf_lossless_note">يحافظ على جودة الصور الأصلية دون إعادة ضغط JPEG. تكون الملفات الناتجة أكبر حجماً وقد تستهلك الصور عالية الدقة ذاكرة أكبر.</string>
+    <string name="field_pdf_lossless_note">يحافظ على الجودة الأصلية (حجم ملف أكبر).</string>
     <string name="field_compress_slider">قوة الضغط: %1$d%%</string>
-    <string name="field_compress_note">تبقى النصوص والرسومات واضحة؛ تُقلَّص دقة الصور المضمّنة التي تتجاوز الحد المحدد.</string>
+    <string name="field_compress_note">يقلّل حجم الملف مع الحفاظ على وضوح النصوص.</string>
     <string name="field_crop_hint">حدود القص كنسب من الصفحة (من 0.0 إلى 1.0).</string>
     <string name="field_page_number">رقم الصفحة (يبدأ من 1)</string>
     <string name="field_watermark_text">نص العلامة المائية (اختياري)</string>
@@ -175,7 +175,7 @@
     <string name="files_merge_selected">دمج PDF (%1$d)</string>
     <string name="files_images_to_pdf_selected">صور إلى PDF (%1$d)</string>
     <string name="output_saved_location">محفوظ في %1$s</string>
-    <string name="output_saved_privately">محفوظ داخل جملو فقط. استخدم مشاركة أو تصدير لحفظ نسخة خارج التطبيق.</string>
+    <string name="output_saved_privately">محفوظ في جملو</string>
     <string name="files_folders_heading">المجلدات</string>
     <string name="files_folder_count_items">%1$d ملفات</string>
     <string name="files_folder_empty_short">فارغ</string>
@@ -246,7 +246,7 @@
     <string name="vault_lock_folder">قفل المجلد بالبصمة</string>
     <string name="vault_unlock_folder">إلغاء قفل المجلد</string>
     <string name="pro_active_badge">جملو Pro مفعّل</string>
-    <string name="pro_upgrade_subtitle" formatted="false">مسح ذكي بالذكاء الاصطناعي، OCR عربي، وتصدير بلا حدود</string>
+    <string name="pro_upgrade_subtitle" formatted="false">فتح جميع أدوات الذكاء الاصطناعي وPDF</string>
     <string name="msg_vault_unavailable">فعّل قفل الشاشة أو البصمة من إعدادات الجهاز لاستخدام الخزنة.</string>
     <string name="msg_vault_auth_failed">تعذّر التحقق من الهوية. أعد التحقق وحاول مجددًا.</string>
     <string name="msg_redact_required">حدّد منطقة واحدة على الأقل للطمس.</string>
@@ -290,7 +290,7 @@
     <string name="files_quick_add_title">إضافة إلى ملفاتي</string>
     <string name="files_adaptive_tools_subtitle">الأدوات المناسبة لهذا الملف</string>
     <string name="home_hero_title">استوديو المستندات</string>
-    <string name="home_hero_subtitle" formatted="false">امسح، حوّل، وقّع ونظّم ملفاتك — 100% على جهازك</string>
+    <string name="home_hero_subtitle" formatted="false">امسح، حرّر ونظّم ملفاتك بسهولة</string>
     <string name="home_explore_tools">استكشف الأدوات</string>
     <string name="tool_scan_id_card_title">مسح البطاقة</string>
     <string name="files_drop_here">أفلت هنا للنقل إلى %1$s</string>
@@ -298,16 +298,16 @@
     <string name="files_dragging_hint">اضغط على مجلد بإصبع آخر لفتحه</string>
     <string name="scan_capture_failed">تعذّر التقاط الصورة. ثبّت يدك وحاول مجدداً.</string>
     <string name="scan_compose_failed">تعذّر إنشاء ملف PDF بحجم A4. تحقّق من مساحة التخزين وحاول مجدداً.</string>
-    <string name="pro_hero_headline">ارتقِ إلى جملو Pro</string>
-    <string name="pro_hero_subheadline">ذكاء اصطناعي فائق الدقة للمسح الضوئي، تفريغ الخلفيات، ومعالجة PDF بلا حدود.</string>
+    <string name="pro_hero_headline">جملو Pro</string>
+    <string name="pro_hero_subheadline">افتح المسح الاحترافي، تفريغ الخلفيات، وأدوات PDF بلا حدود.</string>
     <string name="pro_best_value">أفضل قيمة</string>
-    <string name="pro_benefit_offline">فتح جميع أدوات PDF والمسح والصور الاحترافية</string>
-    <string name="pro_benefit_ocr">استخراج نص عربي ومتعدد اللغات بدقة عالية</string>
-    <string name="pro_benefit_vault">مجلدات خاصة محمية بالبصمة</string>
-    <string name="pro_benefit_privacy" formatted="false">معالجة محلية 100% — بلا إعلانات أو تتبّع</string>
+    <string name="pro_benefit_offline">فتح جميع أدوات المسح وPDF والصور</string>
+    <string name="pro_benefit_ocr">استخراج النصوص العربية والأجنبية</string>
+    <string name="pro_benefit_vault">خزنة مجلدات محمية بالبصمة</string>
+    <string name="pro_benefit_privacy" formatted="false">تفريغ الخلفيات وتحديد الشعر بدقة</string>
     <string name="pro_legal_privacy">سياسة الخصوصية</string>
     <string name="pro_legal_terms">شروط الاستخدام</string>
-    <string name="pro_terms_body">يفتح جملو برو جميع الميزات المحلية عبر فواتير Google Play. تتجدد الباقة السنوية تلقائياً ما لم تُلغَ قبل 24 ساعة على الأقل من التجديد في Google Play. باقة مدى الحياة تُدفع لمرة واحدة ويمكنك استعادة مشترياتك في أي وقت.</string>
+    <string name="pro_terms_body">يفتح جملو Pro جميع الميزات عبر متجر Google Play. يتجدد الاشتراك السنوي تلقائيًا ما لم يُلغَ قبل 24 ساعة من موعد التجديد. باقة مدى الحياة تُدفع مرة واحدة فقط.</string>
     <string name="pro_billing_note">تفعيل فوري عبر Google Play مع إدارة مرنة أو إلغاء في أي وقت.</string>
     <string name="pref_enabled">مفعّل</string>
     <string name="pref_disabled">معطّل</string>
@@ -353,11 +353,14 @@
     <string name="scan_crop_hint">اسحب أي زاوية لضبط حدود المستند بدقة.</string>
     <string name="scan_crop_action">قص واستعدال</string>
     <string name="pro_badge_short">PRO</string>
-    <string name="pro_lifetime_subtitle">وصول كامل للاستوديو مع جميع التحديثات القادمة</string>
-    <string name="pro_annual_subtitle">اشتراك سنوي مرن · جميع أدوات PDF والذكاء الاصطناعي</string>
+    <string name="pro_lifetime_subtitle">دفع لمرة واحدة · معك للأبد</string>
+    <string name="pro_annual_subtitle">اشتراك سنوي · إلغاء في أي وقت</string>
     <string name="pro_unlock_lifetime">فتح مدى الحياة</string>
     <string name="pro_unlock_annual">بدء الباقة السنوية</string>
-    <string name="about_version_label">الإصدار %1$s (%2$d)</string>
+    <string name="about_version_label">الإصدار %1$s</string>
+    <string name="pro_active_pill">مفعّل</string>
+    <string name="settings_section_general">عام</string>
+    <string name="msg_billing_unavailable">خدمة الدفع عبر Google Play غير متاحة حاليًا.</string>
     <string name="about_copy_info">نسخ بيانات الإصدار</string>
     <string name="about_info_copied">تم النسخ</string>
     <string name="about_promise_title" formatted="false">خصوصية محلية 100%</string>
@@ -378,7 +381,7 @@
     <string name="bg_mode_dark">داكن احترافي</string>
     <string name="bg_mode_blue">أزرق رسمي</string>
     <string name="field_bg_trim">قص الفراغ الزائد حول العنصر</string>
-    <string name="field_bg_transparent_note">تُحفظ الصور الشفافة بصيغة PNG عالية الدقة وبحواف ناعمة خالية من التسنن.</string>
+    <string name="field_bg_transparent_note">يُحفظ بصيغة PNG بخلفية شفافة.</string>
     <string name="workspace_action_remove_bg">إزالة الخلفية</string>
     <string name="ocr_detected_doc_badge">نوع المستند: %1$s · مقترح التسمية: %2$s</string>
 </resources>

@@ -9,7 +9,7 @@
     <string name="neon_selection_count">تم تحديد %1$d</string>
     <string name="neon_scan_action">مسح مستند</string>
     <string name="tools_search_results_count">%1$d نتائج</string>
-    <string name="settings_about_summary">الإصدار، الدليل السريع، التشخيص والخصوصية</string>
+    <string name="settings_about_summary">الإصدار، الخصوصية والتقييم</string>
     <string name="workspace_action_compress_pdf">ضغط PDF</string>
     <string name="workspace_action_split_pdf">تقسيم PDF</string>
     <string name="workspace_action_save_order">حفظ الترتيب</string>

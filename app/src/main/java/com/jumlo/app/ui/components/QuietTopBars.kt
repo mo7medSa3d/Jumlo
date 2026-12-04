@@ -50,7 +50,8 @@ fun QuietRootTopBar(
     onSettingsClick: () -> Unit,
     onAccountClick: (() -> Unit)? = null,
     onVaultClick: (() -> Unit)? = null,
-    showSettings: Boolean = true
+    showSettings: Boolean = true,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
@@ -83,6 +84,7 @@ fun QuietRootTopBar(
                     )
                 }
                 badgeText?.let { QuietBadge(it, colors.primaryContainer, colors.onPrimaryContainer) }
+                trailingContent?.invoke(this)
                 if (showSettings) QuietTonalIconButton(
                     icon = Icons.Rounded.Settings,
                     contentDescription = stringResource(R.string.settings_title),

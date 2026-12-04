@@ -40,7 +40,6 @@ import com.jumlo.app.ui.icons.rounded.Close
 import com.jumlo.app.ui.icons.rounded.DocumentScanner
 import com.jumlo.app.ui.icons.rounded.Lock
 import com.jumlo.app.ui.icons.rounded.RadioButtonUnchecked
-import com.jumlo.app.ui.icons.rounded.Security
 import com.jumlo.app.ui.icons.rounded.Star
 import com.jumlo.app.ui.settings.PrivacyDialog
 import com.jumlo.app.ui.theme.QuietTheme
@@ -51,7 +50,7 @@ private val GoldPrimary = Color(0xFFF59E0B)
 private val GoldDeep = Color(0xFFB45309)
 private val GoldOnButton = Color(0xFF181100)
 
-/** Modern 2026 Pro upgrade sheet with obsidian-gold emblem, clean feature stack, and dynamic Play Billing plans. */
+/** Streamlined Play-Store Pro paywall with adaptive Portrait & Landscape layout. */
 @Composable
 fun JumloProSheet(
     entitlement: ProEntitlement,
@@ -63,13 +62,12 @@ fun JumloProSheet(
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showTerms by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val pillars = QuietTheme.pillars
     val isDark = colors.background.luminance() < 0.5f
 
-    val sheetBg = if (isDark) Color(0xFF100E0A) else colors.surfaceContainerLowest
+    val sheetBg = if (isDark) Color(0xFF12100B) else colors.surfaceContainerLowest
     val topGlow = Brush.verticalGradient(
         listOf(
-            GoldPrimary.copy(alpha = if (isDark) 0.20f else 0.12f),
+            GoldPrimary.copy(alpha = if (isDark) 0.18f else 0.11f),
             Color.Transparent
         )
     )
@@ -79,225 +77,277 @@ fun JumloProSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = QuietTheme.shapes.heroCard,
-            color = sheetBg,
-            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.38f else 0.30f)),
-            shadowElevation = 24.dp,
+        BoxWithConstraints(
             modifier = Modifier
-                .padding(horizontal = 18.dp, vertical = 20.dp)
-                .widthIn(max = 430.dp)
                 .fillMaxWidth()
-                .testTag("pro.sheet")
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .background(topGlow)
-                )
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Box(Modifier.fillMaxWidth()) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_pro_crown),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(72.dp)
-                                .align(Alignment.Center)
-                        )
-                        Surface(
-                            onClick = onDismiss,
-                            shape = CircleShape,
-                            color = colors.onSurface.copy(alpha = 0.08f),
-                            modifier = Modifier.align(Alignment.TopEnd).size(40.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    stringResource(R.string.action_close),
-                                    tint = colors.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.pro_hero_headline),
-                            style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
-                            color = colors.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = stringResource(R.string.pro_hero_subheadline),
-                            style = QuietTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        )
-                    }
-
+            val isWide = maxWidth >= 560.dp
+            Surface(
+                shape = QuietTheme.shapes.heroCard,
+                color = sheetBg,
+                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.36f else 0.28f)),
+                shadowElevation = 24.dp,
+                modifier = Modifier
+                    .widthIn(max = if (isWide) 720.dp else 420.dp)
+                    .fillMaxWidth()
+                    .testTag("pro.sheet")
+            ) {
+                Box(Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .background(topGlow)
+                    )
                     Surface(
-                        shape = QuietTheme.shapes.card,
-                        color = if (isDark) Color(0xFF18150F) else colors.surfaceContainerLow,
-                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.22f else 0.16f)),
-                        modifier = Modifier.fillMaxWidth()
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        color = colors.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(14.dp)
+                            .size(36.dp)
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ProBenefitRow(Icons.Rounded.DocumentScanner, stringResource(R.string.pro_benefit_offline), isDark)
-                            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
-                            ProBenefitRow(Icons.Rounded.AutoAwesome, stringResource(R.string.pro_benefit_ocr), isDark)
-                            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
-                            ProBenefitRow(Icons.Rounded.Lock, stringResource(R.string.pro_benefit_vault), isDark)
-                            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
-                            ProBenefitRow(Icons.Rounded.Security, stringResource(R.string.pro_benefit_privacy), isDark)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                stringResource(R.string.action_close),
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
 
-                    if (entitlement.isPro) {
-                        Surface(
-                            shape = QuietTheme.shapes.card,
-                            color = GoldPrimary.copy(alpha = 0.16f),
-                            border = BorderStroke(1.5.dp, GoldPrimary),
-                            modifier = Modifier.fillMaxWidth()
+                    @Composable
+                    fun HeroAndBenefits(modifier: Modifier, centered: Boolean) {
+                        Column(
+                            modifier = modifier,
+                            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
-                                Modifier.padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Image(
                                     painter = painterResource(R.drawable.ic_pro_crown),
                                     contentDescription = null,
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(if (centered) 58.dp else 52.dp)
                                 )
-                                Text(
-                                    stringResource(R.string.pro_active_badge),
-                                    style = QuietTheme.typography.sectionTitle,
-                                    color = if (isDark) GoldLight else GoldDeep
-                                )
+                                if (!centered) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.pro_hero_headline),
+                                            style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.onSurface,
+                                            modifier = Modifier.semantics { heading() }
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.pro_hero_subheadline),
+                                            style = QuietTheme.typography.metadata,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
-                        }
-                    } else {
-                        Column(
-                            Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            PlanCard(
-                                title = stringResource(R.string.pro_lifetime),
-                                subtitle = stringResource(R.string.pro_lifetime_subtitle),
-                                price = entitlement.lifetimePrice ?: "$14.99",
-                                badge = stringResource(R.string.pro_best_value),
-                                selected = selectedId == JumloBillingManager.SKU_LIFETIME,
-                                isDark = isDark,
-                                onClick = { selectedId = JumloBillingManager.SKU_LIFETIME },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            PlanCard(
-                                title = stringResource(R.string.pro_annual),
-                                subtitle = stringResource(R.string.pro_annual_subtitle),
-                                price = entitlement.annualPrice ?: "$4.99 / yr",
-                                badge = null,
-                                selected = selectedId == JumloBillingManager.SKU_ANNUAL,
-                                isDark = isDark,
-                                onClick = { selectedId = JumloBillingManager.SKU_ANNUAL },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        Surface(
-                            onClick = { onPurchase(selectedId) },
-                            shape = QuietTheme.shapes.pill,
-                            shadowElevation = 6.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .clip(QuietTheme.shapes.pill)
-                                .pressFeedback()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(buttonGradient),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            if (centered) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Star, null, tint = GoldOnButton, modifier = Modifier.size(20.dp))
                                     Text(
-                                        text = stringResource(
-                                            if (selectedId == JumloBillingManager.SKU_LIFETIME) R.string.pro_unlock_lifetime
-                                            else R.string.pro_unlock_annual
-                                        ),
-                                        style = QuietTheme.typography.button.copy(fontWeight = FontWeight.Bold),
-                                        color = GoldOnButton
+                                        text = stringResource(R.string.pro_hero_headline),
+                                        style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.pro_hero_subheadline),
+                                        style = QuietTheme.typography.metadata,
+                                        color = colors.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
                                     )
                                 }
                             }
-                        }
-                        Text(
-                            text = stringResource(R.string.pro_billing_note),
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                        )
-                        TextButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text(
-                                stringResource(R.string.pro_restore),
-                                style = QuietTheme.typography.metadataStrong,
-                                color = if (isDark) GoldLight else GoldDeep
-                            )
+                            Surface(
+                                shape = QuietTheme.shapes.card,
+                                color = if (isDark) Color(0xFF1A1610) else colors.surfaceContainerLow,
+                                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.18f else 0.14f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    ProBenefitRow(Icons.Rounded.DocumentScanner, stringResource(R.string.pro_benefit_offline), isDark)
+                                    ProBenefitRow(Icons.Rounded.AutoAwesome, stringResource(R.string.pro_benefit_privacy), isDark)
+                                    ProBenefitRow(Icons.Rounded.CheckCircle, stringResource(R.string.pro_benefit_ocr), isDark)
+                                    ProBenefitRow(Icons.Rounded.Lock, stringResource(R.string.pro_benefit_vault), isDark)
+                                }
+                            }
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.pro_legal_privacy),
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant,
+                    @Composable
+                    fun PlansAndActions(modifier: Modifier) {
+                        Column(
+                            modifier = modifier,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (entitlement.isPro) {
+                                Surface(
+                                    shape = QuietTheme.shapes.card,
+                                    color = GoldPrimary.copy(alpha = 0.15f),
+                                    border = BorderStroke(1.5.dp, GoldPrimary),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(R.drawable.ic_pro_crown),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                        Text(
+                                            stringResource(R.string.pro_active_badge),
+                                            style = QuietTheme.typography.sectionTitle,
+                                            color = if (isDark) GoldLight else GoldDeep
+                                        )
+                                    }
+                                }
+                            } else {
+                                Column(
+                                    Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    PlanCard(
+                                        title = stringResource(R.string.pro_lifetime),
+                                        subtitle = stringResource(R.string.pro_lifetime_subtitle),
+                                        price = entitlement.lifetimePrice ?: "$14.99",
+                                        badge = stringResource(R.string.pro_best_value),
+                                        selected = selectedId == JumloBillingManager.SKU_LIFETIME,
+                                        isDark = isDark,
+                                        onClick = { selectedId = JumloBillingManager.SKU_LIFETIME },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    PlanCard(
+                                        title = stringResource(R.string.pro_annual),
+                                        subtitle = stringResource(R.string.pro_annual_subtitle),
+                                        price = entitlement.annualPrice ?: "$4.99 / yr",
+                                        badge = null,
+                                        selected = selectedId == JumloBillingManager.SKU_ANNUAL,
+                                        isDark = isDark,
+                                        onClick = { selectedId = JumloBillingManager.SKU_ANNUAL },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                                Surface(
+                                    onClick = { onPurchase(selectedId) },
+                                    shape = QuietTheme.shapes.pill,
+                                    shadowElevation = 4.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .clip(QuietTheme.shapes.pill)
+                                        .pressFeedback()
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(buttonGradient),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Star, null, tint = GoldOnButton, modifier = Modifier.size(19.dp))
+                                            Text(
+                                                text = stringResource(
+                                                    if (selectedId == JumloBillingManager.SKU_LIFETIME) R.string.pro_unlock_lifetime
+                                                    else R.string.pro_unlock_annual
+                                                ),
+                                                style = QuietTheme.typography.button.copy(fontWeight = FontWeight.Bold),
+                                                color = GoldOnButton
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.pro_restore),
+                                    style = QuietTheme.typography.metadataStrong,
+                                    color = if (isDark) GoldLight else GoldDeep,
+                                    modifier = Modifier
+                                        .clip(QuietTheme.shapes.pill)
+                                        .clickable(onClick = onRestore)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                                Text("·", style = QuietTheme.typography.metadata, color = colors.onSurfaceVariant.copy(alpha = 0.55f))
+                                Text(
+                                    text = stringResource(R.string.pro_legal_privacy),
+                                    style = QuietTheme.typography.metadata,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .clip(QuietTheme.shapes.pill)
+                                        .clickable { showPrivacy = true }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                                Text("·", style = QuietTheme.typography.metadata, color = colors.onSurfaceVariant.copy(alpha = 0.55f))
+                                Text(
+                                    text = stringResource(R.string.pro_legal_terms),
+                                    style = QuietTheme.typography.metadata,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .clip(QuietTheme.shapes.pill)
+                                        .clickable { showTerms = true }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (isWide) {
+                        Row(
                             modifier = Modifier
-                                .clip(QuietTheme.shapes.pill)
-                                .clickable { showPrivacy = true }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                        Text(
-                            text = "·",
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.pro_legal_terms),
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(QuietTheme.shapes.pill)
-                                .clickable { showTerms = true }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HeroAndBenefits(Modifier.weight(1f), centered = false)
+                            PlansAndActions(Modifier.weight(1.05f).padding(top = 24.dp))
+                        }
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            HeroAndBenefits(Modifier.fillMaxWidth(), centered = true)
+                            PlansAndActions(Modifier.fillMaxWidth())
+                        }
                     }
                 }
             }
@@ -337,20 +387,20 @@ private fun ProBenefitRow(icon: ImageVector, label: String, isDark: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(GoldPrimary.copy(alpha = if (isDark) 0.16f else 0.14f)),
+                .size(30.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(GoldPrimary.copy(alpha = if (isDark) 0.16f else 0.13f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (isDark) GoldLight else GoldDeep,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
@@ -376,7 +426,7 @@ private fun PlanCard(
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
     val selectedBg = GoldPrimary.copy(alpha = if (isDark) 0.16f else 0.10f)
-    val baseBg = if (isDark) Color(0xFF18150F) else pillars.cardSurface
+    val baseBg = if (isDark) Color(0xFF1A1610) else pillars.cardSurface
     Surface(
         onClick = onClick,
         shape = QuietTheme.shapes.card,
@@ -385,7 +435,7 @@ private fun PlanCard(
         modifier = modifier.pressFeedback()
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(15.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -393,9 +443,9 @@ private fun PlanCard(
                 imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                 contentDescription = null,
                 tint = if (selected) GoldPrimary else colors.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

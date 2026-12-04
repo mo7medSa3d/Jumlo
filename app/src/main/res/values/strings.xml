@@ -119,9 +119,9 @@
     <string name="field_quality">Image quality (1–100)</string>
     <string name="field_pdf_quality">PDF image quality (1–100)</string>
     <string name="field_pdf_lossless">Original / lossless quality</string>
-    <string name="field_pdf_lossless_note">Keeps original image quality without JPEG recompression. Output files are larger and very high-resolution photos may use more memory.</string>
+    <string name="field_pdf_lossless_note">Keeps original image quality (larger file size).</string>
     <string name="field_compress_slider">Compression strength: %1$d%%</string>
-    <string name="field_compress_note">Text and sharp graphics stay crisp; embedded images above the target resolution are resized.</string>
+    <string name="field_compress_note">Reduces file size while keeping text crisp.</string>
     <string name="field_crop_hint">Page crop edges as fractions from 0.0 to 1.0.</string>
     <string name="field_page_number">Page (1-based)</string>
     <string name="field_watermark_text">Watermark text (optional)</string>
@@ -174,7 +174,7 @@
     <string name="files_merge_selected">Merge PDFs (%1$d)</string>
     <string name="files_images_to_pdf_selected">Images to PDF (%1$d)</string>
     <string name="output_saved_location">Saved in %1$s</string>
-    <string name="output_saved_privately">Saved inside Jumlo only. Use Share or Export to save a copy outside the app.</string>
+    <string name="output_saved_privately">Saved in Jumlo</string>
     <string name="files_folders_heading">Folders</string>
     <string name="files_folder_count_items">%1$d files</string>
     <string name="files_folder_empty_short">Empty</string>
@@ -245,7 +245,7 @@
     <string name="vault_lock_folder">Lock with Biometrics</string>
     <string name="vault_unlock_folder">Remove Folder Lock</string>
     <string name="pro_active_badge">Jumlo Pro Active</string>
-    <string name="pro_upgrade_subtitle" formatted="false">Studio AI scans, Arabic OCR &amp; unlimited exports</string>
+    <string name="pro_upgrade_subtitle" formatted="false">All AI, OCR &amp; PDF tools unlocked</string>
     <string name="msg_vault_unavailable">Set up screen lock or biometrics in device settings to use Vault.</string>
     <string name="msg_vault_auth_failed">Authentication failed. Verify your identity and try again.</string>
     <string name="msg_redact_required">Select at least one region to redact.</string>
@@ -289,7 +289,7 @@
     <string name="files_quick_add_title">Add to Files</string>
     <string name="files_adaptive_tools_subtitle">Recommended tools for this file</string>
     <string name="home_hero_title">Your Document Studio</string>
-    <string name="home_hero_subtitle" formatted="false">Scan, convert, sign, and organize — 100% on your device</string>
+    <string name="home_hero_subtitle" formatted="false">Scan, edit &amp; organize files fast</string>
     <string name="home_explore_tools">Explore Tools</string>
     <string name="tool_scan_id_card_title">ID Card Scan</string>
     <string name="files_drop_here">Drop here to move into %1$s</string>
@@ -297,16 +297,16 @@
     <string name="files_dragging_hint">Tap a folder with another finger to open it</string>
     <string name="scan_capture_failed">Could not capture image. Hold steady and try again.</string>
     <string name="scan_compose_failed">Could not create the A4 PDF. Check free storage and try again.</string>
-    <string name="pro_hero_headline">Upgrade to Jumlo Pro</string>
-    <string name="pro_hero_subheadline">Priority on-device AI for crisp scans, studio cutouts, and searchable PDFs without limits.</string>
+    <string name="pro_hero_headline">Jumlo Pro</string>
+    <string name="pro_hero_subheadline">Unlock unlimited HD scans, smart cutouts &amp; full PDF tools.</string>
     <string name="pro_best_value">Best Value</string>
-    <string name="pro_benefit_offline">All Pro PDF, Scan &amp; Image tools unlocked</string>
-    <string name="pro_benefit_ocr">High-accuracy Arabic &amp; multi-language OCR</string>
-    <string name="pro_benefit_vault">Biometric-locked private folders</string>
-    <string name="pro_benefit_privacy" formatted="false">100% on-device processing — no ads or tracking</string>
+    <string name="pro_benefit_offline">All Scan, PDF &amp; Image tools unlocked</string>
+    <string name="pro_benefit_ocr">Arabic &amp; multi-language OCR</string>
+    <string name="pro_benefit_vault">Biometric Vault private folders</string>
+    <string name="pro_benefit_privacy" formatted="false">HD background removal &amp; hair cutout</string>
     <string name="pro_legal_privacy">Privacy Policy</string>
     <string name="pro_legal_terms">Terms of Service</string>
-    <string name="pro_terms_body">Jumlo Pro unlocks all on-device features via Google Play Billing. Annual plans renew automatically unless canceled at least 24 hours before renewal in Google Play. Lifetime is a one-time purchase. Restore purchases anytime.</string>
+    <string name="pro_terms_body">Jumlo Pro unlocks all features via Google Play Billing. Annual plans renew automatically unless canceled at least 24 hours before renewal in Google Play. Lifetime is a one-time purchase.</string>
     <string name="pro_billing_note">Instant sync with Google Play. Manage or cancel anytime.</string>
     <string name="pref_enabled">Enabled</string>
     <string name="pref_disabled">Disabled</string>
@@ -352,11 +352,14 @@
     <string name="scan_crop_hint">Drag any corner to align the document precisely.</string>
     <string name="scan_crop_action">Crop &amp; straighten</string>
     <string name="pro_badge_short">PRO</string>
-    <string name="pro_lifetime_subtitle">Full studio toolkit · Every pro release included</string>
-    <string name="pro_annual_subtitle">Flexible yearly access · Priority AI &amp; PDF suite</string>
+    <string name="pro_lifetime_subtitle">One-time purchase · Keep forever</string>
+    <string name="pro_annual_subtitle">Yearly subscription · Cancel anytime</string>
     <string name="pro_unlock_lifetime">Unlock Lifetime</string>
     <string name="pro_unlock_annual">Start Annual Plan</string>
-    <string name="about_version_label">Version %1$s (%2$d)</string>
+    <string name="about_version_label">Version %1$s</string>
+    <string name="pro_active_pill">ACTIVE</string>
+    <string name="settings_section_general">General</string>
+    <string name="msg_billing_unavailable">Google Play Billing isn\'t available right now.</string>
     <string name="about_copy_info">Copy version info</string>
     <string name="about_info_copied">Copied</string>
     <string name="about_promise_title" formatted="false">100% On-Device Privacy</string>
@@ -377,7 +380,7 @@
     <string name="bg_mode_dark">Studio Dark</string>
     <string name="bg_mode_blue">ID Blue</string>
     <string name="field_bg_trim">Auto-trim empty edges</string>
-    <string name="field_bg_transparent_note">Transparent cutouts save as PNG with crisp anti-aliased alpha edges.</string>
+    <string name="field_bg_transparent_note">Saves as a transparent PNG.</string>
     <string name="workspace_action_remove_bg">Remove Background</string>
     <string name="ocr_detected_doc_badge">Detected: %1$s · Suggested: %2$s</string>
 </resources>

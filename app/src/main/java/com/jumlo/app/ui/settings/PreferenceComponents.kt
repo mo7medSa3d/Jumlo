@@ -240,7 +240,6 @@ import com.jumlo.app.ui.components.QuietIconTile
                     }
                 }
             }
-            Text(stringResource(R.string.storage_scope), style = MaterialTheme.typography.bodySmall)
         }
     }, confirmButton = {
         Row {

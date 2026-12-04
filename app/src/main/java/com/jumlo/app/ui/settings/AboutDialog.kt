@@ -2,7 +2,6 @@ package com.jumlo.app.ui.settings
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -14,14 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -32,16 +28,12 @@ import com.jumlo.app.R
 import com.jumlo.app.ui.icons.Icons
 import com.jumlo.app.ui.icons.automirrored.rounded.ChevronRight
 import com.jumlo.app.ui.icons.rounded.AutoAwesome
-import com.jumlo.app.ui.icons.rounded.CheckCircle
 import com.jumlo.app.ui.icons.rounded.Close
-import com.jumlo.app.ui.icons.rounded.Description
 import com.jumlo.app.ui.icons.rounded.Lock
-import com.jumlo.app.ui.icons.rounded.Security
 import com.jumlo.app.ui.icons.rounded.Star
 import com.jumlo.app.ui.theme.QuietTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
+/** Clean Play-Store style About dialog with version, Play Store rating, privacy, and quick guide. */
 @Composable
 internal fun JumloAboutDialog(
     onReplayGuide: () -> Unit,
@@ -49,12 +41,8 @@ internal fun JumloAboutDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
-    var copied by remember { mutableStateOf(false) }
-    var openLicenseAsset by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var showLicensesList by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -67,15 +55,15 @@ internal fun JumloAboutDialog(
             shadowElevation = 20.dp,
             modifier = Modifier
                 .padding(horizontal = 20.dp, vertical = 24.dp)
-                .widthIn(max = 460.dp)
+                .widthIn(max = 420.dp)
                 .fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Box(Modifier.fillMaxWidth()) {
                     Row(
@@ -86,17 +74,17 @@ internal fun JumloAboutDialog(
                         Surface(
                             shape = QuietTheme.shapes.iconTile,
                             color = colors.primaryContainer,
-                            modifier = Modifier.size(56.dp)
+                            modifier = Modifier.size(54.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Image(
                                     painter = painterResource(R.drawable.ic_prism_brand_mark),
                                     contentDescription = stringResource(R.string.app_name),
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(36.dp)
                                 )
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
@@ -106,8 +94,7 @@ internal fun JumloAboutDialog(
                             Text(
                                 text = stringResource(
                                     R.string.about_version_label,
-                                    BuildConfig.VERSION_NAME,
-                                    BuildConfig.VERSION_CODE
+                                    BuildConfig.VERSION_NAME
                                 ),
                                 style = QuietTheme.typography.metadata.copy(textDirection = TextDirection.Ltr),
                                 color = colors.onSurfaceVariant
@@ -121,100 +108,16 @@ internal fun JumloAboutDialog(
                         modifier = Modifier.align(Alignment.TopEnd).size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.action_close), tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
-                // Version & Device copy chip
-                Surface(
-                    onClick = {
-                        val info = buildString {
-                            append("Jumlo v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n")
-                            append("Flavor: ${BuildConfig.FLAVOR} / ${BuildConfig.BUILD_TYPE}\n")
-                            append("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
-                        }
-                        clipboard.setText(AnnotatedString(info))
-                        copied = true
-                    },
-                    shape = QuietTheme.shapes.pill,
-                    color = colors.primaryContainer.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.25f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (copied) Icons.Rounded.CheckCircle else Icons.Rounded.Description,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(if (copied) R.string.about_info_copied else R.string.about_copy_info),
-                            style = QuietTheme.typography.metadataStrong,
-                            color = colors.primary
-                        )
-                    }
-                }
-
-                // Privacy & On-Device Promise Card
-                Surface(
-                    shape = QuietTheme.shapes.card,
-                    color = pillars.cardSurface,
-                    border = BorderStroke(1.dp, pillars.cardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.Security, null, tint = colors.primary, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = stringResource(R.string.about_promise_title),
-                                style = QuietTheme.typography.metadataStrong,
-                                color = colors.onSurface
+                            Icon(
+                                Icons.Rounded.Close,
+                                stringResource(R.string.action_close),
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.about_promise_body),
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant
-                        )
                     }
                 }
 
-                // Built-in Workspaces Card
-                Surface(
-                    shape = QuietTheme.shapes.card,
-                    color = pillars.cardSurface,
-                    border = BorderStroke(1.dp, pillars.cardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, null, tint = colors.primary, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = stringResource(R.string.about_capabilities_title),
-                                style = QuietTheme.typography.metadataStrong,
-                                color = colors.onSurface
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.about_capabilities_body),
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Action Links List
                 Surface(
                     shape = QuietTheme.shapes.card,
                     color = pillars.cardSurface,
@@ -222,13 +125,6 @@ internal fun JumloAboutDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.fillMaxWidth()) {
-                        AboutActionRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = stringResource(R.string.quick_start_replay),
-                            subtitle = null,
-                            onClick = { onDismiss(); onReplayGuide() }
-                        )
-                        HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
                         AboutActionRow(
                             icon = Icons.Rounded.Star,
                             title = stringResource(R.string.about_rate_play),
@@ -249,98 +145,15 @@ internal fun JumloAboutDialog(
                         )
                         HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
                         AboutActionRow(
-                            icon = Icons.Rounded.Description,
-                            title = stringResource(R.string.about_licenses_title),
-                            subtitle = stringResource(R.string.about_licenses_subtitle),
-                            onClick = { showLicensesList = true }
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = stringResource(R.string.quick_start_replay),
+                            subtitle = null,
+                            onClick = { onDismiss(); onReplayGuide() }
                         )
                     }
                 }
-
-                Text(
-                    text = stringResource(R.string.about_footer),
-                    style = QuietTheme.typography.metadata,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
             }
         }
-    }
-
-    if (showLicensesList) {
-        AlertDialog(
-            onDismissRequest = { showLicensesList = false },
-            title = { Text(stringResource(R.string.about_licenses_title), modifier = Modifier.semantics { heading() }) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val fontsTitle = stringResource(R.string.about_license_fonts)
-                    val iconsTitle = stringResource(R.string.about_license_icons)
-                    AboutActionRow(
-                        icon = Icons.Rounded.Description,
-                        title = fontsTitle,
-                        subtitle = "licenses/IBM-Plex-OFL.txt",
-                        onClick = { openLicenseAsset = fontsTitle to "licenses/IBM-Plex-OFL.txt" }
-                    )
-                    HorizontalDivider()
-                    AboutActionRow(
-                        icon = Icons.Rounded.Description,
-                        title = iconsTitle,
-                        subtitle = "licenses/material-symbols-Apache-2.0.txt",
-                        onClick = { openLicenseAsset = iconsTitle to "licenses/material-symbols-Apache-2.0.txt" }
-                    )
-                    HorizontalDivider()
-                    Text(
-                        text = stringResource(R.string.about_license_libraries),
-                        style = QuietTheme.typography.metadataStrong,
-                        color = colors.onSurface,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                    Text(
-                        text = "AndroidX, CameraX & Jetpack Compose (Apache 2.0)\n" +
-                            "Apache PDFBox / pdfbox-android (Apache 2.0)\n" +
-                            "zip4j AES Archive Engine (Apache 2.0)\n" +
-                            "OkHttp & Coil (Apache 2.0)\n" +
-                            "Tesseract OCR / tesseract4android (Apache 2.0)\n" +
-                            "LiteRT & MediaPipe Selfie Segmentation (Apache 2.0)\n" +
-                            "Google ML Kit Document Scanner, OCR, Face Detection & Subject Segmentation (Google APIs Terms)",
-                        style = QuietTheme.typography.metadata,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLicensesList = false }) { Text(stringResource(R.string.account_done)) }
-            }
-        )
-    }
-
-    openLicenseAsset?.let { (title, path) ->
-        val text by produceState<String>("...", path) {
-            value = withContext(Dispatchers.IO) {
-                runCatching { context.assets.open(path).bufferedReader().use { it.readText() } }
-                    .getOrDefault("")
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { openLicenseAsset = null },
-            title = { Text(title, modifier = Modifier.semantics { heading() }) },
-            text = {
-                Text(
-                    text = text,
-                    style = QuietTheme.typography.metadata.copy(
-                        fontFamily = FontFamily.Monospace,
-                        textDirection = TextDirection.Ltr
-                    ),
-                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { openLicenseAsset = null }) { Text(stringResource(R.string.action_close)) }
-            }
-        )
     }
 }
 

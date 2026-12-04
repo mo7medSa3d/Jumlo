@@ -7,7 +7,7 @@
     <string name="account_language_ar">العربية</string>
     <string name="account_done">Done</string>
     <string name="account_cancel">Cancel</string>
-    <string name="account_privacy_body">PDF and image tools process documents on this device. Direct downloads contact only the addresses you choose. Jumlo does not automatically upload your documents.\n\nOriginals outside Jumlo change only through actions you confirm in granted folders. Items in managed trash remain until you confirm permanent deletion. Local diagnostics contain timestamps and error codes, without document contents, passwords or links.</string>
+    <string name="account_privacy_body">Your documents, scans, and edits stay on your device.\n\nNetwork access is used only for downloads or cloud actions you start yourself. Jumlo never uploads your files automatically.</string>
     <string name="storage_results">Saved results</string>
     <string name="storage_transfers">Resumable downloads</string>
     <string name="storage_temporary">Temporary files</string>
@@ -24,6 +24,6 @@
     <string name="pref_save_location">Download location</string>
     <string name="pref_notifications">Notifications</string>
     <string name="pref_clear_temporary">Clear unused temporary files</string>
-    <string name="pref_clear_temporary_body">Remove preview and extraction cache older than 7 days? Saved results, imported copies, trash and resumable jobs are kept.</string>
+    <string name="pref_clear_temporary_body">Clear cached previews and temporary files? Saved documents stay safe.</string>
     <string name="pref_clear">Clear</string>
 </resources>

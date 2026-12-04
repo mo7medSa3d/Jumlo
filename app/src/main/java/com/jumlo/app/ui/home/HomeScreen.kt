@@ -41,6 +41,7 @@ import com.jumlo.app.ui.components.*
 import com.jumlo.app.ui.files.fileDateLabel
 import com.jumlo.app.ui.files.isOutputLockedByVault
 import com.jumlo.app.ui.icons.Icons
+import com.jumlo.app.ui.icons.rounded.Close
 import com.jumlo.app.ui.icons.rounded.DocumentScanner
 import com.jumlo.app.ui.theme.LocalReducedMotion
 import com.jumlo.app.ui.theme.QuietTheme
@@ -398,12 +399,25 @@ fun HomeScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    stringResource(R.string.modern_convert),
-                    style = QuietTheme.typography.sectionTitle,
-                    color = colors.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp).semantics { heading() }
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.modern_convert),
+                        style = QuietTheme.typography.sectionTitle,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                    IconButton(onClick = { showConvert = false }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_close),
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
                 val convertOptions = remember {
                     ConvertSheetOptions.mapNotNull { (id, label) ->
                         val canonical = ToolCatalogue.canonicalId(id)

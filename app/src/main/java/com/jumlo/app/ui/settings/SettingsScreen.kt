@@ -171,7 +171,7 @@ fun SettingsScreen(
                                     color = goldBorder
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.pro_badge_short),
+                                        text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
                                         style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
                                         color = Color(0xFF1A1200),
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -193,8 +193,8 @@ fun SettingsScreen(
                     }
                 }
             }
-            item("appearance-heading", contentType = "heading") { PreferenceHeading(stringResource(R.string.pref_appearance)) }
-            item("appearance-group", contentType = "group") {
+            item("general-heading", contentType = "heading") { PreferenceHeading(stringResource(R.string.settings_section_general)) }
+            item("general-group", contentType = "group") {
                 PreferenceGroup {
                     PreferenceRow(
                         stringResource(R.string.pref_theme),
@@ -215,11 +215,7 @@ fun SettingsScreen(
                         iconStyle = settingsIconStyleFor("language", dark),
                         grouped = true
                     )
-                }
-            }
-            item("alerts-heading", contentType = "heading") { PreferenceHeading(stringResource(R.string.pref_notifications)) }
-            item("alerts-group", contentType = "group") {
-                PreferenceGroup {
+                    PreferenceGroupDivider()
                     PreferenceRow(
                         stringResource(R.string.pref_notifications),
                         stringResource(if (notificationsOn) R.string.pref_enabled else R.string.pref_disabled),

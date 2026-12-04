@@ -95,14 +95,15 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
         return client.launchBillingFlow(activity, flowParams).responseCode == BillingClient.BillingResponseCode.OK
     }
 
-    fun restorePurchases() {
-        if (!client.isReady) { connect(); return }
+    fun restorePurchases(): Boolean {
+        if (!client.isReady) { connect(); return false }
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()) { res, list ->
             if (res.responseCode == BillingClient.BillingResponseCode.OK) processPurchases(list, BillingClient.ProductType.INAPP)
         }
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()) { res, list ->
             if (res.responseCode == BillingClient.BillingResponseCode.OK) processPurchases(list, BillingClient.ProductType.SUBS)
         }
+        return true
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
