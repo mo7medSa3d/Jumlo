@@ -16,6 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -219,10 +222,37 @@ fun NeonOutputPreview(
                     ImageRequest.Builder(context).data(output.uri).size(480)
                         .crossfade(false).build()
                 }
-                AsyncImage(
-                    model = request, contentDescription = null,
-                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val cell = 8.dp.toPx()
+                            val light = Color(0xFFFFFFFF)
+                            val alt = Color(0xFFE7EBF2)
+                            var y = 0f
+                            var row = 0
+                            while (y < size.height) {
+                                var x = 0f
+                                var col = row % 2
+                                while (x < size.width) {
+                                    drawRect(
+                                        color = if (col % 2 == 0) light else alt,
+                                        topLeft = Offset(x, y),
+                                        size = Size(cell, cell)
+                                    )
+                                    x += cell
+                                    col++
+                                }
+                                y += cell
+                                row++
+                            }
+                        }
+                ) {
+                    AsyncImage(
+                        model = request, contentDescription = null,
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                    )
+                }
             }
             isPdf && renderedPdf != null && !renderedPdf.isRecycled -> {
                 val imageBitmap = remember(renderedPdf) { renderedPdf.asImageBitmap() }

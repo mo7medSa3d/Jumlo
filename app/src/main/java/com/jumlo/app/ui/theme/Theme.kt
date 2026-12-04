@@ -104,6 +104,7 @@ fun JumloTheme(
     language: AppLanguage = AppLanguage.ENGLISH,
     colorSystem: String = "COBALT",
     fontScale: String = "NORMAL",
+    isProGold: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -115,51 +116,124 @@ fun JumloTheme(
     val isAmoled = themeMode == ThemeMode.AMOLED
 
     val system = remember(colorSystem) { ColorSystems.systemFor(colorSystem) }
-    // AMOLED keeps the system's hues but drops its backgrounds to pure black.
-    // True OLED #000000 in dark mode (battery-saving) and pure crisp white/neutral in light mode.
-    val colorScheme: ColorScheme = remember(system, darkTheme, isAmoled) {
+    val colorScheme: ColorScheme = remember(system, darkTheme, isAmoled, isProGold) {
         val scheme = system.scheme(darkTheme)
         val baseScheme = colorSchemeFor(scheme, darkTheme)
-        val oledDark = baseScheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceBright = Color(0xFF26272E),
-            surfaceContainerLowest = Color(0xFF000000),
-            surfaceContainerLow = Color(0xFF0F0F0F),
-            surfaceContainer = Color(0xFF181818),
-            surfaceContainerHigh = Color(0xFF1F2128),
-            surfaceContainerHighest = Color(0xFF26272E),
-            outlineVariant = Color(0xFF26272E)
-        )
-        if (isAmoled) oledDark
-        else if (darkTheme) oledDark
-        else baseScheme.copy(
-            background = Color(0xFFF2F4F8),
-            surface = Color(0xFFF2F4F8),
-            surfaceDim = Color(0xFFE6EAF2),
-            surfaceBright = Color(0xFFFFFFFF),
-            surfaceContainerLowest = Color(0xFFFFFFFF),
-            surfaceContainerLow = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFE8ECF4),
-            surfaceContainerHigh = Color(0xFFDFE4EE),
-            surfaceContainerHighest = Color(0xFFD5DCE8),
-            outlineVariant = Color(0xFFDFE3EC)
-        )
+        if (isProGold) {
+            if (darkTheme) {
+                baseScheme.copy(
+                    primary = Color(0xFFF5B731),
+                    onPrimary = Color(0xFF1A1200),
+                    primaryContainer = Color(0xFF382807),
+                    onPrimaryContainer = Color(0xFFFFE7A3),
+                    secondary = Color(0xFFFDE68A),
+                    onSecondary = Color(0xFF1F1502),
+                    secondaryContainer = Color(0xFF2B210B),
+                    onSecondaryContainer = Color(0xFFFDE68A),
+                    tertiary = Color(0xFFE5A93C),
+                    onTertiary = Color(0xFF1A1200),
+                    tertiaryContainer = Color(0xFF35260A),
+                    onTertiaryContainer = Color(0xFFFDE68A),
+                    background = if (isAmoled) Color.Black else Color(0xFF0C0A06),
+                    surface = if (isAmoled) Color.Black else Color(0xFF0C0A06),
+                    onBackground = Color(0xFFFFFAF0),
+                    onSurface = Color(0xFFFFFAF0),
+                    onSurfaceVariant = Color(0xFFCBBBA0),
+                    surfaceDim = Color.Black,
+                    surfaceBright = Color(0xFF2C2416),
+                    surfaceContainerLowest = Color(0xFF000000),
+                    surfaceContainerLow = Color(0xFF14110B),
+                    surfaceContainer = Color(0xFF1B170F),
+                    surfaceContainerHigh = Color(0xFF231E14),
+                    surfaceContainerHighest = Color(0xFF2C2416),
+                    outline = Color(0xFF6B5325),
+                    outlineVariant = Color(0xFF3D3014)
+                )
+            } else {
+                baseScheme.copy(
+                    primary = Color(0xFFA86B00),
+                    onPrimary = Color(0xFFFFFFFF),
+                    primaryContainer = Color(0xFFFEF1CE),
+                    onPrimaryContainer = Color(0xFF3B2300),
+                    secondary = Color(0xFF1F1608),
+                    onSecondary = Color(0xFFFDE68A),
+                    secondaryContainer = Color(0xFFF8EED5),
+                    onSecondaryContainer = Color(0xFF382404),
+                    tertiary = Color(0xFF8A5200),
+                    onTertiary = Color(0xFFFFFFFF),
+                    tertiaryContainer = Color(0xFFFAEAD0),
+                    onTertiaryContainer = Color(0xFF361F00),
+                    background = Color(0xFFFAF7F0),
+                    surface = Color(0xFFFAF7F0),
+                    onBackground = Color(0xFF1F1608),
+                    onSurface = Color(0xFF1F1608),
+                    onSurfaceVariant = Color(0xFF5C4B32),
+                    surfaceDim = Color(0xFFEFE8D8),
+                    surfaceBright = Color(0xFFFFFFFF),
+                    surfaceContainerLowest = Color(0xFFFFFFFF),
+                    surfaceContainerLow = Color(0xFFFFFFFF),
+                    surfaceContainer = Color(0xFFF3ECD9),
+                    surfaceContainerHigh = Color(0xFFEBE2CB),
+                    surfaceContainerHighest = Color(0xFFE2D7BC),
+                    outline = Color(0xFFA3864E),
+                    outlineVariant = Color(0xFFE7D8B1)
+                )
+            }
+        } else {
+            val oledDark = baseScheme.copy(
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceDim = Color.Black,
+                surfaceBright = Color(0xFF26272E),
+                surfaceContainerLowest = Color(0xFF000000),
+                surfaceContainerLow = Color(0xFF0F0F0F),
+                surfaceContainer = Color(0xFF181818),
+                surfaceContainerHigh = Color(0xFF1F2128),
+                surfaceContainerHighest = Color(0xFF26272E),
+                outlineVariant = Color(0xFF26272E)
+            )
+            if (isAmoled) oledDark
+            else if (darkTheme) oledDark
+            else baseScheme.copy(
+                background = Color(0xFFF2F4F8),
+                surface = Color(0xFFF2F4F8),
+                surfaceDim = Color(0xFFE6EAF2),
+                surfaceBright = Color(0xFFFFFFFF),
+                surfaceContainerLowest = Color(0xFFFFFFFF),
+                surfaceContainerLow = Color(0xFFFFFFFF),
+                surfaceContainer = Color(0xFFE8ECF4),
+                surfaceContainerHigh = Color(0xFFDFE4EE),
+                surfaceContainerHighest = Color(0xFFD5DCE8),
+                outlineVariant = Color(0xFFDFE3EC)
+            )
+        }
     }
 
-    val pillarColors: PillarColors = remember(system, darkTheme, colorScheme) {
+    val pillarColors: PillarColors = remember(system, darkTheme, colorScheme, isProGold) {
         val basePillars = pillarColors(system, darkTheme)
-        basePillars.copy(
-            cardSurface = if (darkTheme) Color(0xFF0F0F0F) else Color(0xFFFFFFFF),
-            cardBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFDFE3EC),
-            primaryActionBackground = colorScheme.primary,
-            primaryActionText = colorScheme.onPrimary,
-            dockSurface = if (darkTheme) Color(0xFF121216) else Color(0xFFFFFFFF),
-            dockBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFE7E4E4),
-            activePillContainer = colorScheme.primaryContainer,
-            activePillContent = colorScheme.onPrimaryContainer
-        )
+        if (isProGold) {
+            basePillars.copy(
+                cardSurface = if (darkTheme) Color(0xFF14110B) else Color(0xFFFFFFFF),
+                cardBorder = if (darkTheme) Color(0xFF3D3014) else Color(0xFFE7D8B1),
+                primaryActionBackground = colorScheme.primary,
+                primaryActionText = colorScheme.onPrimary,
+                dockSurface = if (darkTheme) Color(0xFF16120B) else Color(0xFFFFFDF7),
+                dockBorder = if (darkTheme) Color(0xFF8A651A) else Color(0xFFD9A434),
+                activePillContainer = colorScheme.primaryContainer,
+                activePillContent = if (darkTheme) Color(0xFFFFE7A3) else Color(0xFF7A4B00)
+            )
+        } else {
+            basePillars.copy(
+                cardSurface = if (darkTheme) Color(0xFF0F0F0F) else Color(0xFFFFFFFF),
+                cardBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFDFE3EC),
+                primaryActionBackground = colorScheme.primary,
+                primaryActionText = colorScheme.onPrimary,
+                dockSurface = if (darkTheme) Color(0xFF121216) else Color(0xFFFFFFFF),
+                dockBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFE2E6EF),
+                activePillContainer = colorScheme.primaryContainer,
+                activePillContent = colorScheme.onPrimaryContainer
+            )
+        }
     }
     val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 

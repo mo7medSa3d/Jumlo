@@ -26,11 +26,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jumlo.app.R
+import com.jumlo.app.data.billing.BillingUiStatus
 import com.jumlo.app.data.billing.JumloBillingManager
 import com.jumlo.app.data.billing.ProEntitlement
 import com.jumlo.app.ui.icons.Icons
@@ -47,15 +49,16 @@ import com.jumlo.app.ui.theme.pressFeedback
 
 private val GoldLight = Color(0xFFFDE68A)
 private val GoldPrimary = Color(0xFFF59E0B)
-private val GoldDeep = Color(0xFFB45309)
-private val GoldOnButton = Color(0xFF181100)
+private val GoldDeep = Color(0xFF92400E)
+private val GoldOnButton = Color(0xFF1A1100)
 
-/** Streamlined Play-Store Pro paywall with adaptive Portrait & Landscape layout. */
+/** Flagship Play-Store Pro paywall with Royal Gold theme showcase, live Play Billing feedback, and fixed RTL/landscape layout. */
 @Composable
 fun JumloProSheet(
     entitlement: ProEntitlement,
     onPurchase: (String) -> Unit,
     onRestore: () -> Unit,
+    onRetryConnect: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var selectedId by rememberSaveable { mutableStateOf(JumloBillingManager.SKU_LIFETIME) }
@@ -64,10 +67,10 @@ fun JumloProSheet(
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
 
-    val sheetBg = if (isDark) Color(0xFF12100B) else colors.surfaceContainerLowest
+    val sheetBg = if (isDark) Color(0xFF12100B) else Color(0xFFFFFDF8)
     val topGlow = Brush.verticalGradient(
         listOf(
-            GoldPrimary.copy(alpha = if (isDark) 0.18f else 0.11f),
+            GoldPrimary.copy(alpha = if (isDark) 0.22f else 0.14f),
             Color.Transparent
         )
     )
@@ -87,10 +90,10 @@ fun JumloProSheet(
             Surface(
                 shape = QuietTheme.shapes.heroCard,
                 color = sheetBg,
-                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.36f else 0.28f)),
+                border = BorderStroke(1.25.dp, GoldPrimary.copy(alpha = if (isDark) 0.42f else 0.35f)),
                 shadowElevation = 24.dp,
                 modifier = Modifier
-                    .widthIn(max = if (isWide) 720.dp else 420.dp)
+                    .widthIn(max = if (isWide) 760.dp else 430.dp)
                     .fillMaxWidth()
                     .testTag("pro.sheet")
             ) {
@@ -98,7 +101,7 @@ fun JumloProSheet(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(150.dp)
+                            .height(160.dp)
                             .background(topGlow)
                     )
                     Surface(
@@ -107,15 +110,16 @@ fun JumloProSheet(
                         color = colors.onSurface.copy(alpha = 0.08f),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(14.dp)
-                            .size(36.dp)
+                            .padding(12.dp)
+                            .size(40.dp)
+                            .testTag("pro.close")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Rounded.Close,
                                 stringResource(R.string.action_close),
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -134,10 +138,13 @@ fun JumloProSheet(
                                 Image(
                                     painter = painterResource(R.drawable.ic_pro_crown),
                                     contentDescription = null,
-                                    modifier = Modifier.size(if (centered) 58.dp else 52.dp)
+                                    modifier = Modifier.size(if (centered) 56.dp else 52.dp)
                                 )
                                 if (!centered) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(
+                                        Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(
                                             text = stringResource(R.string.pro_hero_headline),
                                             style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
@@ -173,10 +180,11 @@ fun JumloProSheet(
                                     )
                                 }
                             }
+
                             Surface(
                                 shape = QuietTheme.shapes.card,
-                                color = if (isDark) Color(0xFF1A1610) else colors.surfaceContainerLow,
-                                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.18f else 0.14f)),
+                                color = if (isDark) Color(0xFF1A1610) else Color(0xFFFDF8EA),
+                                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (isDark) 0.24f else 0.22f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -185,6 +193,29 @@ fun JumloProSheet(
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    Brush.linearGradient(listOf(GoldLight, GoldPrimary, Color(0xFF92400E)))
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Rounded.Star, null, tint = GoldOnButton, modifier = Modifier.size(16.dp))
+                                        }
+                                        Text(
+                                            text = stringResource(R.string.pro_benefit_gold_theme),
+                                            style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                     ProBenefitRow(Icons.Rounded.DocumentScanner, stringResource(R.string.pro_benefit_offline), isDark)
                                     ProBenefitRow(Icons.Rounded.AutoAwesome, stringResource(R.string.pro_benefit_privacy), isDark)
                                     ProBenefitRow(Icons.Rounded.CheckCircle, stringResource(R.string.pro_benefit_ocr), isDark)
@@ -199,12 +230,12 @@ fun JumloProSheet(
                         Column(
                             modifier = modifier,
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
                         ) {
                             if (entitlement.isPro) {
                                 Surface(
                                     shape = QuietTheme.shapes.card,
-                                    color = GoldPrimary.copy(alpha = 0.15f),
+                                    color = GoldPrimary.copy(alpha = 0.18f),
                                     border = BorderStroke(1.5.dp, GoldPrimary),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -218,11 +249,18 @@ fun JumloProSheet(
                                             contentDescription = null,
                                             modifier = Modifier.size(34.dp)
                                         )
-                                        Text(
-                                            stringResource(R.string.pro_active_badge),
-                                            style = QuietTheme.typography.sectionTitle,
-                                            color = if (isDark) GoldLight else GoldDeep
-                                        )
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                stringResource(R.string.pro_active_badge),
+                                                style = QuietTheme.typography.sectionTitle,
+                                                color = if (isDark) GoldLight else GoldDeep
+                                            )
+                                            Text(
+                                                stringResource(R.string.pro_tools_included_title),
+                                                style = QuietTheme.typography.metadata,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
                             } else {
@@ -238,7 +276,7 @@ fun JumloProSheet(
                                         selected = selectedId == JumloBillingManager.SKU_LIFETIME,
                                         isDark = isDark,
                                         onClick = { selectedId = JumloBillingManager.SKU_LIFETIME },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().testTag("pro.plan.lifetime")
                                     )
                                     PlanCard(
                                         title = stringResource(R.string.pro_annual),
@@ -248,7 +286,7 @@ fun JumloProSheet(
                                         selected = selectedId == JumloBillingManager.SKU_ANNUAL,
                                         isDark = isDark,
                                         onClick = { selectedId = JumloBillingManager.SKU_ANNUAL },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().testTag("pro.plan.annual")
                                     )
                                 }
 
@@ -261,6 +299,7 @@ fun JumloProSheet(
                                         .height(52.dp)
                                         .clip(QuietTheme.shapes.pill)
                                         .pressFeedback()
+                                        .testTag("pro.purchase")
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -286,40 +325,62 @@ fun JumloProSheet(
                                 }
                             }
 
-                            Row(
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
+                            BillingStatusBanner(
+                                status = entitlement.status,
+                                isDark = isDark,
+                                onRetry = onRetryConnect
+                            )
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(
-                                    text = stringResource(R.string.pro_restore),
-                                    style = QuietTheme.typography.metadataStrong,
-                                    color = if (isDark) GoldLight else GoldDeep,
+                                TextButton(
+                                    onClick = onRestore,
                                     modifier = Modifier
-                                        .clip(QuietTheme.shapes.pill)
-                                        .clickable(onClick = onRestore)
-                                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                                )
-                                Text("·", style = QuietTheme.typography.metadata, color = colors.onSurfaceVariant.copy(alpha = 0.55f))
-                                Text(
-                                    text = stringResource(R.string.pro_legal_privacy),
-                                    style = QuietTheme.typography.metadata,
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .clip(QuietTheme.shapes.pill)
-                                        .clickable { showPrivacy = true }
-                                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                                )
-                                Text("·", style = QuietTheme.typography.metadata, color = colors.onSurfaceVariant.copy(alpha = 0.55f))
-                                Text(
-                                    text = stringResource(R.string.pro_legal_terms),
-                                    style = QuietTheme.typography.metadata,
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .clip(QuietTheme.shapes.pill)
-                                        .clickable { showTerms = true }
-                                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                                )
+                                        .fillMaxWidth()
+                                        .heightIn(min = 44.dp)
+                                        .testTag("pro.restore")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.pro_restore),
+                                        style = QuietTheme.typography.metadataStrong,
+                                        color = if (isDark) GoldLight else GoldDeep,
+                                        maxLines = 1
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.pro_legal_privacy),
+                                        style = QuietTheme.typography.metadata,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(QuietTheme.shapes.pill)
+                                            .clickable { showPrivacy = true }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                    Text(
+                                        text = "·",
+                                        style = QuietTheme.typography.metadata,
+                                        color = colors.onSurfaceVariant.copy(alpha = 0.55f)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.pro_legal_terms),
+                                        style = QuietTheme.typography.metadata,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(QuietTheme.shapes.pill)
+                                            .clickable { showTerms = true }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -330,11 +391,11 @@ fun JumloProSheet(
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
                                 .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(22.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             HeroAndBenefits(Modifier.weight(1f), centered = false)
-                            PlansAndActions(Modifier.weight(1.05f).padding(top = 24.dp))
+                            PlansAndActions(Modifier.weight(1.05f).padding(top = 28.dp))
                         }
                     } else {
                         Column(
@@ -382,6 +443,76 @@ fun JumloProSheet(
 }
 
 @Composable
+private fun BillingStatusBanner(
+    status: BillingUiStatus,
+    isDark: Boolean,
+    onRetry: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val messageRes = when (status) {
+        BillingUiStatus.CONNECTING -> R.string.pro_billing_connecting
+        BillingUiStatus.PENDING -> R.string.pro_billing_pending
+        BillingUiStatus.CANCELED -> R.string.pro_billing_canceled
+        BillingUiStatus.UNAVAILABLE -> R.string.msg_billing_unavailable
+        BillingUiStatus.RESTORE_NONE -> R.string.pro_restore_none
+        BillingUiStatus.RESTORE_OK -> R.string.pro_restore_ok
+        else -> null
+    } ?: return
+
+    val isWarning = status == BillingUiStatus.UNAVAILABLE || status == BillingUiStatus.RESTORE_NONE
+    val bgColor = when {
+        status == BillingUiStatus.RESTORE_OK -> Color(0xFF10B981).copy(alpha = 0.14f)
+        isWarning -> GoldPrimary.copy(alpha = if (isDark) 0.14f else 0.12f)
+        else -> colors.surfaceContainerHigh.copy(alpha = 0.7f)
+    }
+    val fgColor = when {
+        status == BillingUiStatus.RESTORE_OK -> if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857)
+        isWarning -> if (isDark) GoldLight else GoldDeep
+        else -> colors.onSurfaceVariant
+    }
+
+    Surface(
+        shape = QuietTheme.shapes.inputField,
+        color = bgColor,
+        border = BorderStroke(1.dp, fgColor.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth().testTag("pro.status.banner")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (status == BillingUiStatus.CONNECTING) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = fgColor
+                )
+            }
+            Text(
+                text = stringResource(messageRes),
+                style = QuietTheme.typography.metadata,
+                color = fgColor,
+                modifier = Modifier.weight(1f)
+            )
+            if (status == BillingUiStatus.UNAVAILABLE) {
+                TextButton(
+                    onClick = onRetry,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.heightIn(min = 32.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.pro_billing_retry),
+                        style = QuietTheme.typography.metadataStrong,
+                        color = fgColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProBenefitRow(icon: ImageVector, label: String, isDark: Boolean) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -393,7 +524,7 @@ private fun ProBenefitRow(icon: ImageVector, label: String, isDark: Boolean) {
             modifier = Modifier
                 .size(30.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(GoldPrimary.copy(alpha = if (isDark) 0.16f else 0.13f)),
+                .background(GoldPrimary.copy(alpha = if (isDark) 0.18f else 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -425,7 +556,7 @@ private fun PlanCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
-    val selectedBg = GoldPrimary.copy(alpha = if (isDark) 0.16f else 0.10f)
+    val selectedBg = GoldPrimary.copy(alpha = if (isDark) 0.18f else 0.11f)
     val baseBg = if (isDark) Color(0xFF1A1610) else pillars.cardSurface
     Surface(
         onClick = onClick,
@@ -472,7 +603,7 @@ private fun PlanCard(
                     text = subtitle,
                     style = QuietTheme.typography.metadata,
                     color = colors.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -480,7 +611,8 @@ private fun PlanCard(
                 text = price,
                 style = QuietTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
+                    fontFeatureSettings = "tnum",
+                    textDirection = TextDirection.Ltr
                 ),
                 color = if (selected) (if (isDark) GoldLight else GoldDeep) else colors.onSurface,
                 maxLines = 1

@@ -353,8 +353,8 @@
     <string name="scan_crop_hint">اسحب أي زاوية لضبط حدود المستند بدقة.</string>
     <string name="scan_crop_action">قص واستعدال</string>
     <string name="pro_badge_short">PRO</string>
-    <string name="pro_lifetime_subtitle">دفع لمرة واحدة · معك للأبد</string>
-    <string name="pro_annual_subtitle">اشتراك سنوي · إلغاء في أي وقت</string>
+    <string name="pro_lifetime_subtitle">دفعة واحدة · للأبد</string>
+    <string name="pro_annual_subtitle">اشتراك سنوي متجدد</string>
     <string name="pro_unlock_lifetime">فتح مدى الحياة</string>
     <string name="pro_unlock_annual">بدء الباقة السنوية</string>
     <string name="about_version_label">الإصدار %1$s</string>
@@ -384,4 +384,20 @@
     <string name="field_bg_transparent_note">يُحفظ بصيغة PNG بخلفية شفافة.</string>
     <string name="workspace_action_remove_bg">إزالة الخلفية</string>
     <string name="ocr_detected_doc_badge">نوع المستند: %1$s · مقترح التسمية: %2$s</string>
+    <string name="pro_benefit_gold_theme">ثيم ذهبي ملكي للتطبيق بالكامل</string>
+    <string name="pref_pro_gold_theme">الثيم الذهبي لـ Pro</string>
+    <string name="pro_billing_connecting">جارٍ الاتصال بـ Google Play…</string>
+    <string name="pro_billing_pending">عملية الشراء قيد التأكيد في Google Play.</string>
+    <string name="pro_billing_canceled">تم إلغاء الشراء.</string>
+    <string name="pro_billing_retry">إعادة المحاولة</string>
+    <string name="pro_restore_none">لم يتم العثور على مشتريات Pro لهذا الحساب.</string>
+    <string name="pro_restore_ok">تمت استعادة جملو Pro بنجاح.</string>
+    <string name="pro_trial_remaining">أداة Pro · متبقي %1$d تجارب</string>
+    <string name="pro_trial_exhausted">اشترك في Pro للاستخدام بلا حدود والثيم الذهبي</string>
+    <string name="pro_upgrade_cta_short">ترقية</string>
+    <string name="pro_save_percent_badge">الأفضل قيمة</string>
+    <string name="pro_tools_included_title">يفتح الثيم الذهبي + أدوات Pro</string>
+    <string name="home_featured_scan_sub">التقاط وتعديل الحواف تلقائيًا</string>
+    <string name="home_featured_bg_sub">تفريغ ذكي ودقة للشعر</string>
+    <string name="home_quick_actions_title">إجراءات سريعة</string>
 </resources>

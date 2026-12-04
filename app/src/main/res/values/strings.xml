@@ -352,8 +352,8 @@
     <string name="scan_crop_hint">Drag any corner to align the document precisely.</string>
     <string name="scan_crop_action">Crop &amp; straighten</string>
     <string name="pro_badge_short">PRO</string>
-    <string name="pro_lifetime_subtitle">One-time purchase · Keep forever</string>
-    <string name="pro_annual_subtitle">Yearly subscription · Cancel anytime</string>
+    <string name="pro_lifetime_subtitle">One-time · Yours forever</string>
+    <string name="pro_annual_subtitle">Yearly · Cancel anytime</string>
     <string name="pro_unlock_lifetime">Unlock Lifetime</string>
     <string name="pro_unlock_annual">Start Annual Plan</string>
     <string name="about_version_label">Version %1$s</string>
@@ -383,4 +383,20 @@
     <string name="field_bg_transparent_note">Saves as a transparent PNG.</string>
     <string name="workspace_action_remove_bg">Remove Background</string>
     <string name="ocr_detected_doc_badge">Detected: %1$s · Suggested: %2$s</string>
+    <string name="pro_benefit_gold_theme">Exclusive Royal Gold app look</string>
+    <string name="pref_pro_gold_theme">Royal Gold Pro theme</string>
+    <string name="pro_billing_connecting">Connecting to Google Play…</string>
+    <string name="pro_billing_pending">Purchase is pending confirmation in Google Play.</string>
+    <string name="pro_billing_canceled">Purchase canceled.</string>
+    <string name="pro_billing_retry">Retry</string>
+    <string name="pro_restore_none">No previous Pro purchase found for this Google account.</string>
+    <string name="pro_restore_ok">Jumlo Pro restored.</string>
+    <string name="pro_trial_remaining">Pro Tool · %1$d free runs left</string>
+    <string name="pro_trial_exhausted">Unlock Jumlo Pro for unlimited AI runs &amp; Royal Gold</string>
+    <string name="pro_upgrade_cta_short">Upgrade</string>
+    <string name="pro_save_percent_badge">BEST VALUE</string>
+    <string name="pro_tools_included_title">Unlocks Royal Gold theme + Pro tools</string>
+    <string name="home_featured_scan_sub">Capture &amp; auto-crop PDF</string>
+    <string name="home_featured_bg_sub">AI precision &amp; hair cutout</string>
+    <string name="home_quick_actions_title">Quick Actions</string>
 </resources>

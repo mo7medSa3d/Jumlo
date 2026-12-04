@@ -39,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jumlo.app.R
 import com.jumlo.app.core.ToolCatalogue
+import com.jumlo.app.data.billing.ProFeaturePolicy
 import com.jumlo.app.data.jobs.CapabilityRegistry
 import com.jumlo.app.model.AppLanguage
 import com.jumlo.app.model.UtilityTool
@@ -62,6 +63,7 @@ fun ToolsScreen(
     resetToRootEpoch: Int = 0
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val proEntitlement by vm.proEntitlement.collectAsStateWithLifecycle()
     var search by rememberSaveable { mutableStateOf("") }
     val eligible = remember { CapabilityRegistry.tools.filter {
         CapabilityRegistry.visible(it.id) && CapabilityRegistry.enabled(it.id) && ToolCatalogue.isListed(it.id)
@@ -77,7 +79,8 @@ fun ToolsScreen(
         onTool = onTool,
         onPin = { tool -> vm.setQuickActionIds(HomeActionPolicy.togglePin(settings.quickActionIds, tool.id)) },
         gridState = gridState,
-        resetToRootEpoch = resetToRootEpoch
+        resetToRootEpoch = resetToRootEpoch,
+        isProActive = proEntitlement.isPro
     )
 }
 
@@ -140,7 +143,8 @@ internal fun ToolsCatalogue(
     onTool: (UtilityTool) -> Unit,
     onPin: (UtilityTool) -> Unit = {},
     gridState: LazyGridState = rememberLazyGridState(),
-    resetToRootEpoch: Int = 0
+    resetToRootEpoch: Int = 0,
+    isProActive: Boolean = false
 ) {
     val byId = remember(tools) { tools.associateBy { it.id } }
     val canonicalRanked = remember(rankedToolIds) { rankedToolIds.map(ToolCatalogue::canonicalId).distinct() }
@@ -291,7 +295,7 @@ internal fun ToolsCatalogue(
                         icon = Icons.Rounded.Search)
                 }
                 items(filtered, key = { it.id }, contentType = { "tool" }) { tool ->
-                    ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                    ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                 }
             } else {
                 val activeSection = effectiveSectionKey
@@ -299,16 +303,24 @@ internal fun ToolsCatalogue(
                     item("pinned", span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
                         SectionHeader(stringResource(R.string.tools_section_pinned), pinned.size)
                     }
-                    items(pinned, key = { "pinned:" + it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = true)
+                    item("pinned-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowItems(pinned, key = { "pinned:" + it.id }, contentType = { "tool" }) { tool ->
+                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(106.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = true, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                            }
+                        }
                     }
                 }
                 if (activeSection == null && recent.isNotEmpty()) {
                     item("recent", span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
                         SectionHeader(stringResource(R.string.tools_section_recent), recent.size)
                     }
-                    items(recent, key = { "recent:" + it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                    item("recent-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowItems(recent, key = { "recent:" + it.id }, contentType = { "tool" }) { tool ->
+                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(106.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                            }
+                        }
                     }
                 }
                 for ((section, sectionTools) in sectionedTools) {
@@ -316,7 +328,7 @@ internal fun ToolsCatalogue(
                         SectionHeader(sectionTitle(section, language), sectionTools.size)
                     }
                     items(sectionTools, key = { it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
                 if (ungroupedTools.isNotEmpty()) {
@@ -324,7 +336,7 @@ internal fun ToolsCatalogue(
                         SectionHeader(stringResource(R.string.tools_section_all), ungroupedTools.size)
                     }
                     items(ungroupedTools, key = { it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
 
@@ -391,8 +403,16 @@ internal fun ToolsCatalogue(
  * ToolIconColors), never the theme accent — in a warm system every tile
  * used to read as the same orange. Text stays neutral in every theme. */
 @Composable
-internal fun ToolTile(tool: UtilityTool, language: AppLanguage, onClick: () -> Unit, modifier: Modifier = Modifier,
-    appHaptics: AppHaptics? = null, onPin: (() -> Unit)? = null, isPinned: Boolean = false) {
+internal fun ToolTile(
+    tool: UtilityTool,
+    language: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    appHaptics: AppHaptics? = null,
+    onPin: (() -> Unit)? = null,
+    isPinned: Boolean = false,
+    showProBadge: Boolean = false
+) {
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
     val accent = remember(tool.id) { ToolIconColors.iconColorFor(tool.id) }
@@ -412,52 +432,62 @@ internal fun ToolTile(tool: UtilityTool, language: AppLanguage, onClick: () -> U
         border = BorderStroke(1.dp, QuietTheme.pillars.cardBorder),
         modifier = interactiveModifier
     ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(modifier = Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth()) {
+        if (isPinned) {
+            Icon(
+                Icons.Rounded.Star,
+                contentDescription = null,
+                tint = colors.primary.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(7.dp)
+                    .size(13.dp)
+            )
+        }
+        if (showProBadge) {
+            Surface(
+                shape = QuietTheme.shapes.pill,
+                color = androidx.compose.ui.graphics.Color(if (isDark) 0xFFF5B731 else 0xFFF59E0B),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.pro_badge_short),
+                    style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
+                    color = androidx.compose.ui.graphics.Color(0xFF1A1100),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Surface(
                 shape = QuietTheme.shapes.iconTile,
                 color = accent,
-                modifier = Modifier.size(54.dp)
+                modifier = Modifier.size(50.dp)
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     ToolIcon(
                         tool.id, iconForeground,
-                        Modifier.size(26.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
+                        Modifier.size(24.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
                     )
                 }
             }
-            if (isPinned) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (isDark) colors.surfaceContainerHigh else colors.surface,
-                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.align(Alignment.TopEnd).size(19.dp)
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
-                }
-            }
+            Text(
+                shortToolLabel(tool, language),
+                color = colors.onSurface,
+                style = QuietTheme.typography.metadataStrong,
+                textAlign = TextAlign.Center,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-        Text(
-            shortToolLabel(tool, language),
-            color = colors.onSurface,
-            style = QuietTheme.typography.metadataStrong,
-            textAlign = TextAlign.Center,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
     }
 }

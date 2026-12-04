@@ -25,6 +25,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.jumlo.app.ui.theme.JumloMotion
 import com.jumlo.app.ui.theme.QuietTheme
+import com.jumlo.app.ui.theme.pressFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,6 +97,9 @@ private fun subtitle(tool:UtilityTool,language:AppLanguage)=if(language.isRtl) t
 @Composable
 fun JumloNavHost(viewModel:AppViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val proEntitlement by viewModel.proEntitlement.collectAsStateWithLifecycle()
+    var proSheetOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { viewModel.connectBilling() }
     val formToolId by remember(viewModel) {
         viewModel.form.map { it.toolId }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = "pdf_02")
@@ -247,6 +251,10 @@ fun JumloNavHost(viewModel:AppViewModel) {
         }
     }
     fun openScan(mode: String? = null, originOverride: String? = null) {
+        if (mode == "id_card" && !com.jumlo.app.data.billing.ProFeaturePolicy.canRunTool("scan_id_card", proEntitlement.isPro, settings.proTrialsUsed)) {
+            proSheetOpen = true
+            return
+        }
         val origin = originOverride ?: currentToolOrigin() ?: tab.route
         viewModel.recordToolOpen(if (mode == "id_card") "scan_id_card" else "scan_doc")
         if (originOverride == null && tab != DockTab.TOOLS) switchTab(DockTab.TOOLS)
@@ -335,9 +343,6 @@ fun JumloNavHost(viewModel:AppViewModel) {
     var newFolder by rememberSaveable { mutableStateOf(false) }
     var folderName by rememberSaveable { mutableStateOf("") }
     var showGuide by rememberSaveable { mutableStateOf(false) }
-    var proSheetOpen by rememberSaveable { mutableStateOf(false) }
-    val proEntitlement by viewModel.proEntitlement.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.connectBilling() }
     var firstRunGuideChecked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(settings.isLoaded, settings.hasCompletedOnboarding) {
         if (settings.isLoaded && !firstRunGuideChecked) {
@@ -547,28 +552,39 @@ fun JumloNavHost(viewModel:AppViewModel) {
                         trailingContent=if(shellRoute=="home") {{
                             val gold = androidx.compose.ui.graphics.Color(0xFFF59E0B)
                             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                            Surface(
-                                onClick = { appHaptics.actionClick(); proSheetOpen = true },
-                                shape = androidx.compose.foundation.shape.CircleShape,
-                                color = gold.copy(alpha = if (isDark) 0.16f else 0.13f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.45f)),
-                                modifier = Modifier.heightIn(min = 34.dp).testTag("home.pro")
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .padding(end = 2.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                Surface(
+                                    onClick = { appHaptics.actionClick(); viewModel.connectBilling(); proSheetOpen = true },
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = if (proEntitlement.isPro) gold else if (isDark) androidx.compose.ui.graphics.Color(0xFF231B0B) else androidx.compose.ui.graphics.Color(0xFF1F1608),
+                                    border = androidx.compose.foundation.BorderStroke(1.25.dp, gold),
+                                    shadowElevation = 2.dp,
+                                    modifier = Modifier
+                                        .heightIn(min = 38.dp)
+                                        .pressFeedback()
+                                        .testTag("home.pro")
                                 ) {
-                                    androidx.compose.foundation.Image(
-                                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
-                                        style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isDark) androidx.compose.ui.graphics.Color(0xFFFDE68A) else androidx.compose.ui.graphics.Color(0xFF92400E)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        androidx.compose.foundation.Image(
+                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown),
+                                            contentDescription = stringResource(R.string.pro_title),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
+                                            style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
+                                            color = if (proEntitlement.isPro) androidx.compose.ui.graphics.Color(0xFF1A1100) else androidx.compose.ui.graphics.Color(0xFFFDE68A)
+                                        )
+                                    }
                                 }
                             }
                         }} else null
@@ -616,7 +632,8 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                  {navigateTab(DockTab.DOWNLOADS)},
                                  onScanIdCard = { openScan(mode = "id_card", originOverride = "home") },
                                  listState = homeListState,
-                                 resetToRootEpoch = homeResetEpoch)
+                                 resetToRootEpoch = homeResetEpoch,
+                                 onOpenPro = { viewModel.connectBilling(); proSheetOpen = true })
                             "tools" -> com.jumlo.app.ui.tools.ToolsScreen(viewModel,::openTool, gridState = toolsGridState, resetToRootEpoch = toolsResetEpoch)
                             "downloads" -> com.jumlo.app.ui.downloads.DownloadsScreen(viewModel,::openTool,{selectedJob=it;navigateTo("activity")})
                             "files" -> com.jumlo.app.ui.files.FilesScreen(viewModel,
@@ -636,7 +653,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                 {chosen,toolId->viewModel.prepareOutputWorkflow(toolId,chosen) {navigateTo("workspace")} },
                                 {chosen,toolId->viewModel.prepareSourceBatchWorkflow(toolId,chosen) {navigateTo("workspace")} },
                                 onPrint=viewModel::printOutput,onPrintSource={viewModel.printSource(it)},
-                                onChangeSaveFolder=::pickDownloadDestination,onStorage={navigateTo("storage")},onImportToFolder={importLibraryFiles(it)}, onScan = { openScan(originOverride = "files") }, initialFilter = filesInitialFilter, resetToRootEpoch = filesResetEpoch, listState = filesListState, onBackInterceptChange = onBackIntercept)
+                                onChangeSaveFolder=::pickDownloadDestination,onStorage={navigateTo("storage")},onImportToFolder={importLibraryFiles(it)}, onScan = { openScan(originOverride = "files") }, initialFilter = filesInitialFilter, resetToRootEpoch = filesResetEpoch, listState = filesListState, onBackInterceptChange = onBackIntercept, onOpenPro = { viewModel.connectBilling(); proSheetOpen = true })
                             "print" -> com.jumlo.app.printing.PrintScreen(
                                 source=printSource,onBack=::goBack,onPickDocument=::importPrintDocument,
                                 modifier=Modifier.padding(bottom=QuietTheme.spacing.listBottomBuffer))
@@ -844,6 +861,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                                     outputs.isNotEmpty()
                                                 ) {
                                                     latestHaptics.downloadComplete()
+                                                    if (scanInitialMode == "id_card" && !proEntitlement.isPro) viewModel.recordProTrialUse()
                                                     scannedOutputIds = outputs.map { it.id }
                                                 }
                                             }
@@ -855,6 +873,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                                     navController.currentDestination?.hasRoute<ScanRoute>() == true
                                                 ) {
                                                     latestHaptics.downloadComplete()
+                                                    if (scanInitialMode == "id_card" && !proEntitlement.isPro) viewModel.recordProTrialUse()
                                                     scannedOutputIds = listOf(output.id)
                                                 }
                                             }
@@ -876,7 +895,17 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                     actionLabel=stringResource(R.string.ui_choose_tool),
                                     onAction={goBack()},modifier=Modifier.padding(20.dp)
                                 ) else if(form.toolId in MEDIA_WORKSPACE_TOOLS) com.jumlo.app.ui.downloads.MediaWorkspace(urls,sessionEpoch,{openCompletedJob(it)},{viewModel.chooseTool("dl_02");viewModel.setUrls(it);navigateTo("workspace")},defaultVideoQuality=settings.defaultVideoQuality,defaultAudioQuality=settings.defaultAudioQuality,onEditedUrl=viewModel::setUrls)
-                                else com.jumlo.app.ui.workspace.WorkspaceScreen(viewModel,form,imported,busy,urls,reduceMotion,::importFiles,{photos.safeLaunch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},onPrintPages={sourceId,pages->viewModel.printSource(sourceId,pages)},onBack=::goBack) {viewModel.submit {openCompletedJob(it)}}
+                                else com.jumlo.app.ui.workspace.WorkspaceScreen(viewModel,form,imported,busy,urls,reduceMotion,::importFiles,{photos.safeLaunch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},onPrintPages={sourceId,pages->viewModel.printSource(sourceId,pages)},onBack=::goBack,onOpenPro={ viewModel.connectBilling(); proSheetOpen = true }) {
+                                    if (!com.jumlo.app.data.billing.ProFeaturePolicy.canRunTool(form.toolId, proEntitlement.isPro, settings.proTrialsUsed)) {
+                                        viewModel.connectBilling()
+                                        proSheetOpen = true
+                                    } else {
+                                        if (!proEntitlement.isPro && com.jumlo.app.data.billing.ProFeaturePolicy.isProTool(form.toolId)) {
+                                            viewModel.recordProTrialUse()
+                                        }
+                                        viewModel.submit {openCompletedJob(it)}
+                                    }
+                                }
                             }
                             "activity" -> com.jumlo.app.ui.downloads.ActivityScreen(viewModel,jobId,{openOutput(it)},{launchExternal(it.uri,it.mimeType,true)},::exportOutput,{record->viewModel.prepareOutputWorkflow(OutputWorkflowPolicy.reuseTool(record.mimeType),listOf(record)) {navigateTo("workspace")} },{
                                 val targetToolId = jobId?.let { id -> viewModel.jobs.value.firstOrNull { it.request.id == id }?.request?.toolId } ?: viewModel.lastToolId.value
@@ -1008,7 +1037,8 @@ fun JumloNavHost(viewModel:AppViewModel) {
                 entitlement = proEntitlement,
                 onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
                 onRestore = { viewModel.restoreProPurchases() },
-                onDismiss = { proSheetOpen = false }
+                onRetryConnect = { viewModel.connectBilling() },
+                onDismiss = { viewModel.clearBillingStatus(); proSheetOpen = false }
             )
         }
         if (showGuide) OnboardingGuide(

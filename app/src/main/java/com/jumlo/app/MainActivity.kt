@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) receiveIntent(intent)
         setContent {
             val settings by appViewModel.settings.collectAsStateWithLifecycle()
+            val proEntitlement by appViewModel.proEntitlement.collectAsStateWithLifecycle()
             val isDark = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -98,7 +99,13 @@ class MainActivity : AppCompatActivity() {
             val systemReduced = rememberSystemReducedMotion()
             val sound = remember { UiSoundPlayer(applicationContext) }
             DisposableEffect(sound) { onDispose { sound.release() } }
-            JumloTheme(settings.themeMode, settings.language, settings.colorSystem, settings.fontScale) {
+            JumloTheme(
+                themeMode = settings.themeMode,
+                language = settings.language,
+                colorSystem = settings.colorSystem,
+                fontScale = settings.fontScale,
+                isProGold = proEntitlement.isPro && settings.proGoldThemeEnabled
+            ) {
                 CompositionLocalProvider(
                     LocalAppHapticsEnabled provides settings.hapticFeedbackOnCommit,
                     LocalHapticIntensity provides settings.hapticIntensity,

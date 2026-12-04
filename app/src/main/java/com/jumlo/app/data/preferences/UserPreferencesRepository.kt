@@ -70,6 +70,8 @@ class UserPreferencesRepository @Inject constructor(
         val FILE_FOLDERS = stringPreferencesKey("file_folders_v1")
         val OUTPUT_FOLDER_IDS = stringPreferencesKey("output_folder_ids_v1")
         val LOCKED_FOLDER_IDS = stringSetPreferencesKey("locked_folder_ids_v1")
+        val PRO_TRIALS_USED = intPreferencesKey("pro_trials_used")
+        val PRO_GOLD_THEME_ENABLED = booleanPreferencesKey("pro_gold_theme_enabled")
     }
 
     private companion object {
@@ -200,6 +202,8 @@ class UserPreferencesRepository @Inject constructor(
             fileFolders = decodedFolders,
             lockedFolderIds = prefs[Keys.LOCKED_FOLDER_IDS].orEmpty(),
             outputFolderIds = decodedFolderMap,
+            proTrialsUsed = (prefs[Keys.PRO_TRIALS_USED] ?: 0).coerceAtLeast(0),
+            proGoldThemeEnabled = prefs[Keys.PRO_GOLD_THEME_ENABLED] ?: true,
             isLoaded = true
         )
     }
@@ -288,6 +292,16 @@ class UserPreferencesRepository @Inject constructor(
             prefs[Keys.OUTPUT_FOLDER_IDS] = Json.encodeToString(oldMap.filterValues { it != folderId })
             prefs[Keys.LOCKED_FOLDER_IDS]?.let { prefs[Keys.LOCKED_FOLDER_IDS] = it - folderId }
         }
+    }
+
+    suspend fun incrementProTrialsUsed() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PRO_TRIALS_USED] = ((prefs[Keys.PRO_TRIALS_USED] ?: 0) + 1).coerceAtLeast(1)
+        }
+    }
+
+    suspend fun setProGoldThemeEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[Keys.PRO_GOLD_THEME_ENABLED] = enabled }
     }
 
     suspend fun toggleFolderLock(folderId: String) {

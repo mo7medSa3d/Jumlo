@@ -76,17 +76,17 @@ fun JumloNavigationBar(
     val activeLabelStyle = remember(navTypography) { navTypography.copy(fontWeight = FontWeight.Bold) }
     val inactiveLabelStyle = remember(navTypography) { navTypography.copy(fontWeight = FontWeight.Medium) }
 
-    // Translucent frosted capsule without any full-width backdrop so touches outside pass straight through.
-    val capsuleColor = pillars.dockSurface.copy(alpha = if (isDark) 0.80f else 0.84f)
+    // Crisp elevated floating capsule so scrolling tiles never smudge behind the navigation bar.
+    val capsuleColor = pillars.dockSurface.copy(alpha = 0.98f)
     val capsuleBorder = if (isDark) {
-        colors.onSurface.copy(alpha = 0.12f)
-    } else {
         pillars.dockBorder.copy(alpha = 0.85f)
+    } else {
+        pillars.dockBorder.copy(alpha = 0.95f)
     }
     val activePillBg = if (isDark) {
         colors.primary.copy(alpha = 0.22f)
     } else {
-        colors.primary.copy(alpha = 0.12f)
+        colors.primaryContainer.copy(alpha = 0.85f)
     }
 
     Surface(
@@ -98,7 +98,7 @@ fun JumloNavigationBar(
         shape = CircleShape,
         color = capsuleColor,
         border = remember(capsuleBorder) { BorderStroke(1.dp, capsuleBorder) },
-        shadowElevation = 0.dp
+        shadowElevation = 10.dp
     ) {
         Row(
             modifier = Modifier

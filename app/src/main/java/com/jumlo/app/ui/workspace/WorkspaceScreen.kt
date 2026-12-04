@@ -95,10 +95,15 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
 @Composable fun WorkspaceScreen(
     vm:AppViewModel,form:WorkspaceDraft,imported:List<SourceRef>,busy:Boolean,urls:String,reduceMotion:Boolean,
     onImport:()->Unit,onPhotos:()->Unit,
-    onPrintPages:((String,List<Pair<Int,Int>>)->Unit)?,onBack:()->Unit = {},onExecute:()->Unit
+    onPrintPages:((String,List<Pair<Int,Int>>)->Unit)?,onBack:()->Unit = {},onOpenPro:(()->Unit)? = null,onExecute:()->Unit
 ) {
     val tool=form.toolId
     val processingPresets by vm.processingPresets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val proEntitlement by vm.proEntitlement.collectAsStateWithLifecycle()
+    val isProTool = com.jumlo.app.data.billing.ProFeaturePolicy.isProTool(tool)
+    val proQuotaLeft = com.jumlo.app.data.billing.ProFeaturePolicy.remainingFreeTrials(settings.proTrialsUsed)
+    val proAllowed = com.jumlo.app.data.billing.ProFeaturePolicy.canRunTool(tool, proEntitlement.isPro, settings.proTrialsUsed)
     val download=tool.startsWith("dl_")
     val viewer=tool=="pdf_01"
     var previewId by rememberSaveable(tool, form.sourceIds) {mutableStateOf<String?>(null)}
@@ -422,8 +427,38 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
             Surface(color=MaterialTheme.colorScheme.surface, modifier=Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth()) {
                     HorizontalDivider(thickness=1.dp, color=QuietTheme.pillars.cardBorder.copy(alpha=0.7f))
-                    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).navigationBarsPadding()) {
-                        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom=10.dp))
+                    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isProTool && !proEntitlement.isPro && onOpenPro != null) {
+                            val gold = androidx.compose.ui.graphics.Color(0xFFF59E0B)
+                            Surface(
+                                onClick = onOpenPro,
+                                shape = QuietTheme.shapes.inputField,
+                                color = gold.copy(alpha = 0.13f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth().testTag("workspace.pro.banner")
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Star, null, tint = gold, modifier = Modifier.size(17.dp))
+                                    Text(
+                                        text = if (proQuotaLeft > 0) stringResource(R.string.pro_trial_remaining, proQuotaLeft)
+                                        else stringResource(R.string.pro_trial_exhausted),
+                                        style = QuietTheme.typography.metadataStrong,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.pro_upgrade_cta_short),
+                                        style = QuietTheme.typography.metadataStrong.copy(fontWeight = FontWeight.Bold),
+                                        color = androidx.compose.ui.graphics.Color(0xFFB45309)
+                                    )
+                                }
+                            }
+                        }
+                        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom=2.dp))
                         QuietPrimaryButton(text=when(tool) {
                             "pdf_to_docx"->stringResource(R.string.rebuild_word_action)
                             "pdf_to_pptx"->stringResource(R.string.rebuild_slides_action)
@@ -453,7 +488,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                             "file_encrypted_zip"->stringResource(if(form.flag1) R.string.workspace_action_extract_zip else R.string.workspace_action_create_zip)
                             "file_batch_rename"->stringResource(R.string.workspace_action_rename_files)
                             else->stringResource(if(download) R.string.workspace_queue_download else R.string.workspace_process_files)
-                        },onClick=onExecute,modifier=Modifier.fillMaxWidth(),enabled=ready)
+                        },onClick={ if (proAllowed) onExecute() else onOpenPro?.invoke() ?: onExecute() },modifier=Modifier.fillMaxWidth(),enabled=ready)
                     }
                 }
             }

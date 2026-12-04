@@ -160,5 +160,7 @@ data class AppSettingsState(
     val fileFolders: List<FileFolder> = emptyList(),
     val lockedFolderIds: Set<String> = emptySet(),
     /** Maps outputId -> folderId for outputs organized into virtual folders. */
-    val outputFolderIds: Map<String, String> = emptyMap()
+    val outputFolderIds: Map<String, String> = emptyMap(),
+    val proTrialsUsed: Int = 0,
+    val proGoldThemeEnabled: Boolean = true
 )

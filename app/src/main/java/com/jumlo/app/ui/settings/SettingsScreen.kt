@@ -123,22 +123,21 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item("pro-banner", contentType = "pro") {
-                val colors = MaterialTheme.colorScheme
                 val goldBorder = Color(0xFFF59E0B)
-                val goldDeep = Color(0xFFB45309)
+                val goldDeep = Color(0xFF78350F)
                 val goldLight = Color(0xFFFDE68A)
                 val proBg = if (dark) {
-                    Brush.horizontalGradient(listOf(Color(0xFF17130B), Color(0xFF221B0D)))
+                    Brush.horizontalGradient(listOf(Color(0xFF1A140A), Color(0xFF2B200C)))
                 } else {
-                    Brush.horizontalGradient(listOf(Color(0xFFFFFCF3), Color(0xFFFFF4D6)))
+                    Brush.horizontalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFFEECC2)))
                 }
                 Surface(
                     onClick = { proSheetOpen = true },
                     shape = QuietTheme.shapes.heroCard,
                     color = Color.Transparent,
-                    border = BorderStroke(1.dp, goldBorder.copy(alpha = if (dark) 0.42f else 0.35f)),
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth().clip(QuietTheme.shapes.heroCard)
+                    border = BorderStroke(1.25.dp, goldBorder.copy(alpha = if (dark) 0.55f else 0.48f)),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth().clip(QuietTheme.shapes.heroCard).testTag("settings.pro")
                 ) {
                     Row(
                         Modifier
@@ -161,7 +160,7 @@ fun SettingsScreen(
                                 Text(
                                     stringResource(if (proEntitlement.isPro) R.string.pro_active_badge else R.string.pro_title),
                                     style = QuietTheme.typography.sectionTitle.copy(fontWeight = FontWeight.Bold),
-                                    color = if (dark) Color(0xFFFFF8E1) else Color(0xFF2A1E00),
+                                    color = if (dark) Color(0xFFFFF8E1) else Color(0xFF291A00),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -179,9 +178,9 @@ fun SettingsScreen(
                                 }
                             }
                             Text(
-                                stringResource(R.string.pro_upgrade_subtitle),
+                                stringResource(if (proEntitlement.isPro) R.string.pro_tools_included_title else R.string.pro_upgrade_subtitle),
                                 style = QuietTheme.typography.metadata,
-                                color = if (dark) goldLight.copy(alpha = 0.85f) else goldDeep
+                                color = if (dark) goldLight.copy(alpha = 0.92f) else goldDeep
                             )
                         }
                         Icon(
@@ -196,6 +195,18 @@ fun SettingsScreen(
             item("general-heading", contentType = "heading") { PreferenceHeading(stringResource(R.string.settings_section_general)) }
             item("general-group", contentType = "group") {
                 PreferenceGroup {
+                    if (proEntitlement.isPro) {
+                        PreferenceToggleRow(
+                            title = stringResource(R.string.pref_pro_gold_theme),
+                            checked = settings.proGoldThemeEnabled,
+                            onCheckedChange = viewModel::setProGoldThemeEnabled,
+                            modifier = Modifier.testTag("settings.proGold"),
+                            icon = Icons.Rounded.AutoAwesome,
+                            iconStyle = settingsIconStyleFor("text-size", dark),
+                            grouped = true
+                        )
+                        PreferenceGroupDivider()
+                    }
                     PreferenceRow(
                         stringResource(R.string.pref_theme),
                         themeLabel(if (settings.themeMode == ThemeMode.AMOLED) ThemeMode.DARK else settings.themeMode),
@@ -307,7 +318,8 @@ fun SettingsScreen(
             entitlement = proEntitlement,
             onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
             onRestore = { viewModel.restoreProPurchases() },
-            onDismiss = { proSheetOpen = false }
+            onRetryConnect = { viewModel.connectBilling() },
+            onDismiss = { viewModel.clearBillingStatus(); proSheetOpen = false }
         )
     }
 }

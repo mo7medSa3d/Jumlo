@@ -14,6 +14,7 @@ import com.jumlo.app.diagnostics.AppDiagnostics
 import com.jumlo.app.worker.ActiveTaskTracker
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -58,39 +59,41 @@ class JumloApplication : Application(), Configuration.Provider, ImageLoaderFacto
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
         AppDiagnostics.install(this)
-        // Proactively warm up Google ML Kit Document Scanner (SCANNER_MODE_FULL) so Smart Scan & ID Card open fast.
-        runCatching {
-            val scanner = com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(
-                com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder()
-                    .setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                    .build()
-            )
-            val segmenter = com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(
-                com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder()
-                    .enableForegroundBitmap()
-                    .enableForegroundConfidenceMask()
-                    .build()
-            )
-            val faceDetector = com.google.mlkit.vision.face.FaceDetection.getClient(
-                com.google.mlkit.vision.face.FaceDetectorOptions.Builder()
-                    .setPerformanceMode(com.google.mlkit.vision.face.FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-                    .build()
-            )
-            val installer = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(this)
-            installer.areModulesAvailable(scanner, segmenter, faceDetector).addOnSuccessListener { avail ->
-                if (!avail.areModulesAvailable()) {
-                    installer.installModules(
-                        com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
-                            .addApi(scanner)
-                            .addApi(segmenter)
-                            .addApi(faceDetector)
-                            .build()
-                    )
+        // Warm PDFBox font metrics & ML Kit modules off the main thread for fast cold start.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { PDFBoxResourceLoader.init(applicationContext) }
+                .onFailure { AppDiagnostics.report("startup", it) }
+            runCatching {
+                val scanner = com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(
+                    com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder()
+                        .setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                        .build()
+                )
+                val segmenter = com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(
+                    com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder()
+                        .enableForegroundBitmap()
+                        .enableForegroundConfidenceMask()
+                        .build()
+                )
+                val faceDetector = com.google.mlkit.vision.face.FaceDetection.getClient(
+                    com.google.mlkit.vision.face.FaceDetectorOptions.Builder()
+                        .setPerformanceMode(com.google.mlkit.vision.face.FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                        .build()
+                )
+                val installer = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(applicationContext)
+                installer.areModulesAvailable(scanner, segmenter, faceDetector).addOnSuccessListener { avail ->
+                    if (!avail.areModulesAvailable()) {
+                        installer.installModules(
+                            com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
+                                .addApi(scanner)
+                                .addApi(segmenter)
+                                .addApi(faceDetector)
+                                .build()
+                        )
+                    }
                 }
             }
         }
-        runCatching { PDFBoxResourceLoader.init(applicationContext) }
-            .onFailure { AppDiagnostics.report("startup", it) }
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
             StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder()

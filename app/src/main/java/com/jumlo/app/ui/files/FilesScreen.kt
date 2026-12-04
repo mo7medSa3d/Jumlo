@@ -67,12 +67,13 @@ import com.jumlo.app.model.*
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun FilesScreen(vm:AppViewModel,onImport:()->Unit,onFolder:()->Unit,onSavedFolder:()->Unit,onOpen:(OutputRecord)->Unit,onShare:(OutputRecord)->Unit,onExport:(OutputRecord)->Unit,onReuse:(OutputRecord)->Unit,onSource:(String)->Unit,onBrowse:(DocumentEntry)->Unit,onProviderOpen:(DocumentEntry)->Unit,onProviderImport:(DocumentEntry)->Unit,onCopy:(DocumentEntry)->Unit,onRename:(DocumentEntry)->Unit,onDelete:(DocumentEntry)->Unit,onNewFolder:()->Unit,
-    onOutputWorkflow:(List<OutputRecord>,String)->Unit,onSourceWorkflow:(List<SourceRef>,String)->Unit,onPrint:((OutputRecord)->Unit)?=null,onPrintSource:((String)->Unit)?=null,onChangeSaveFolder:()->Unit=onFolder,onStorage:()->Unit={},onImportToFolder:(String?)->Unit={ onImport() },onScan:(()->Unit)?=null,initialFilter:String?=null,resetToRootEpoch:Int=0,listState:androidx.compose.foundation.lazy.LazyListState=androidx.compose.foundation.lazy.rememberLazyListState(),onBackInterceptChange:((Boolean)->Unit)?=null) {
+    onOutputWorkflow:(List<OutputRecord>,String)->Unit,onSourceWorkflow:(List<SourceRef>,String)->Unit,onPrint:((OutputRecord)->Unit)?=null,onPrintSource:((String)->Unit)?=null,onChangeSaveFolder:()->Unit=onFolder,onStorage:()->Unit={},onImportToFolder:(String?)->Unit={ onImport() },onScan:(()->Unit)?=null,initialFilter:String?=null,resetToRootEpoch:Int=0,listState:androidx.compose.foundation.lazy.LazyListState=androidx.compose.foundation.lazy.rememberLazyListState(),onBackInterceptChange:((Boolean)->Unit)?=null,onOpenPro:(()->Unit)?=null) {
     val haptics=rememberAppHaptics()
     val context=LocalContext.current
     val outputs by vm.outputs.collectAsStateWithLifecycle()
     val trashed by vm.trashed.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val proEntitlement by vm.proEntitlement.collectAsStateWithLifecycle()
     val outputLoad by vm.outputLoad.collectAsStateWithLifecycle()
     val trashLoad by vm.trashLoad.collectAsStateWithLifecycle()
     var renameOutput by remember { mutableStateOf<OutputRecord?>(null) }
@@ -1332,7 +1333,9 @@ import com.jumlo.app.model.*
             onToggleLock = {
                 haptics.actionClick()
                 val currentlyLocked = folder.id in settings.lockedFolderIds
-                if (!currentlyLocked && !com.jumlo.app.data.files.BiometricVaultGuard.canAuthenticate(context)) {
+                if (!currentlyLocked && !com.jumlo.app.data.billing.ProFeaturePolicy.canLockMoreVaultFolders(settings.lockedFolderIds.size, proEntitlement.isPro) && onOpenPro != null) {
+                    onOpenPro()
+                } else if (!currentlyLocked && !com.jumlo.app.data.files.BiometricVaultGuard.canAuthenticate(context)) {
                     vm.notifyMessage("VAULT_UNAVAILABLE")
                 } else {
                     vm.toggleFolderLock(folder.id)

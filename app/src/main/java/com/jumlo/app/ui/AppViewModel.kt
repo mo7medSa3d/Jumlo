@@ -886,12 +886,11 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     fun toggleFolderLock(folderId:String) = savePreference { preferences.toggleFolderLock(folderId) }
     val proEntitlement = billing.entitlement
     fun connectBilling() = billing.connect()
-    fun launchProPurchase(activity:android.app.Activity,sku:String) {
-        if (!billing.launchPurchase(activity, sku)) notifyMessage("BILLING_UNAVAILABLE")
-    }
-    fun restoreProPurchases() {
-        if (!billing.restorePurchases()) notifyMessage("BILLING_UNAVAILABLE")
-    }
+    fun clearBillingStatus() = billing.clearStatusMessage()
+    fun launchProPurchase(activity:android.app.Activity,sku:String): Boolean = billing.launchPurchase(activity, sku)
+    fun restoreProPurchases() { billing.restorePurchases(userInitiated = true) }
+    fun recordProTrialUse() = savePreference { preferences.incrementProTrialsUsed() }
+    fun setProGoldThemeEnabled(enabled: Boolean) = savePreference { preferences.setProGoldThemeEnabled(enabled) }
 
     /** Reuse an immutable imported source in an operation that actually accepts its MIME type. */
     fun prepareSourceWorkflow(sourceId:String,onReady:()->Unit) { operationScope.launch {
