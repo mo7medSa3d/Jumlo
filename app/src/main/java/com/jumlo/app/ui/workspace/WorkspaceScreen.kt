@@ -429,12 +429,12 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                     HorizontalDivider(thickness=1.dp, color=QuietTheme.pillars.cardBorder.copy(alpha=0.7f))
                     Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (isProTool && !proEntitlement.isPro && onOpenPro != null) {
-                            val gold = androidx.compose.ui.graphics.Color(0xFFF59E0B)
+                            val pillars = QuietTheme.pillars
                             Surface(
                                 onClick = onOpenPro,
                                 shape = QuietTheme.shapes.inputField,
-                                color = gold.copy(alpha = 0.13f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, gold.copy(alpha = 0.4f)),
+                                color = pillars.proContainer,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.45f)),
                                 modifier = Modifier.fillMaxWidth().testTag("workspace.pro.banner")
                             ) {
                                 Row(
@@ -442,18 +442,18 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Star, null, tint = gold, modifier = Modifier.size(17.dp))
+                                    Icon(Icons.Rounded.Star, null, tint = pillars.proPrimary, modifier = Modifier.size(17.dp))
                                     Text(
                                         text = if (proQuotaLeft > 0) stringResource(R.string.pro_trial_remaining, proQuotaLeft)
                                         else stringResource(R.string.pro_trial_exhausted),
                                         style = QuietTheme.typography.metadataStrong,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = pillars.proOnContainer,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
                                         text = stringResource(R.string.pro_upgrade_cta_short),
                                         style = QuietTheme.typography.metadataStrong.copy(fontWeight = FontWeight.Bold),
-                                        color = androidx.compose.ui.graphics.Color(0xFFB45309)
+                                        color = pillars.proPrimary
                                     )
                                 }
                             }

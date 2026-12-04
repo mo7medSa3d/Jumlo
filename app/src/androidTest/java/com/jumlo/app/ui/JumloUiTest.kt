@@ -184,8 +184,8 @@ class JumloUiTest {
         compose.onNodeWithTag("tool.img_02").performClick()
         compose.onNodeWithTag("route.workspace").assertIsDisplayed()
         val resizeAction = compose.activity.getString(R.string.workspace_action_resize_images)
-        workspaceList().performScrollToNode(hasText(resizeAction))
-        compose.onNodeWithText(resizeAction).assertIsNotEnabled()
+        // The execute action now lives in a fixed footer outside the scrollable workspace list.
+        compose.onNodeWithText(resizeAction).assertIsDisplayed().assertIsNotEnabled()
         val importPrompt = compose.activity.getString(R.string.ui_choose_images)
         // The lazy empty state follows presets and import actions on compact screens.
         workspaceList().performScrollToNode(hasText(importPrompt))

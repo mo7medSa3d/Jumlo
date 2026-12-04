@@ -42,7 +42,12 @@ data class PillarColors(
     val dockSurface: Color,
     val dockBorder: Color,
     val activePillContainer: Color,
-    val activePillContent: Color
+    val activePillContent: Color,
+    val proPrimary: Color = Color(0xFFB45309),
+    val proOnPrimary: Color = Color(0xFFFFFFFF),
+    val proContainer: Color = Color(0xFFFEF3C7),
+    val proOnContainer: Color = Color(0xFF78350F),
+    val proBorder: Color = Color(0xFFD97706)
 )
 
 val LocalPillarColors = staticCompositionLocalOf { pillarColors(ColorSystems.DEFAULT, false) }

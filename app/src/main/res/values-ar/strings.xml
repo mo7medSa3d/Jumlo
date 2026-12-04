@@ -400,4 +400,5 @@
     <string name="home_featured_scan_sub">التقاط وتعديل الحواف تلقائيًا</string>
     <string name="home_featured_bg_sub">تفريغ ذكي ودقة للشعر</string>
     <string name="home_quick_actions_title">إجراءات سريعة</string>
+    <string name="pro_filter_chip">أدوات Pro</string>
 </resources>

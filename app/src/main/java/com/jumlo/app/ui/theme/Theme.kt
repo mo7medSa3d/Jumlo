@@ -211,6 +211,11 @@ fun JumloTheme(
 
     val pillarColors: PillarColors = remember(system, darkTheme, colorScheme, isProGold) {
         val basePillars = pillarColors(system, darkTheme)
+        val proPrimary = if (darkTheme) Color(0xFFF5B731) else Color(0xFFB45309)
+        val proOnPrimary = if (darkTheme) Color(0xFF1A1100) else Color(0xFFFFFFFF)
+        val proContainer = if (darkTheme) Color(0xFF2B200B) else Color(0xFFFEF3C7)
+        val proOnContainer = if (darkTheme) Color(0xFFFDE68A) else Color(0xFF78350F)
+        val proBorder = if (darkTheme) Color(0xFFF59E0B) else Color(0xFFD97706)
         if (isProGold) {
             basePillars.copy(
                 cardSurface = if (darkTheme) Color(0xFF14110B) else Color(0xFFFFFFFF),
@@ -220,7 +225,12 @@ fun JumloTheme(
                 dockSurface = if (darkTheme) Color(0xFF16120B) else Color(0xFFFFFDF7),
                 dockBorder = if (darkTheme) Color(0xFF8A651A) else Color(0xFFD9A434),
                 activePillContainer = colorScheme.primaryContainer,
-                activePillContent = if (darkTheme) Color(0xFFFFE7A3) else Color(0xFF7A4B00)
+                activePillContent = if (darkTheme) Color(0xFFFFE7A3) else Color(0xFF7A4B00),
+                proPrimary = proPrimary,
+                proOnPrimary = proOnPrimary,
+                proContainer = proContainer,
+                proOnContainer = proOnContainer,
+                proBorder = proBorder
             )
         } else {
             basePillars.copy(
@@ -231,7 +241,12 @@ fun JumloTheme(
                 dockSurface = if (darkTheme) Color(0xFF121216) else Color(0xFFFFFFFF),
                 dockBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFE2E6EF),
                 activePillContainer = colorScheme.primaryContainer,
-                activePillContent = colorScheme.onPrimaryContainer
+                activePillContent = colorScheme.onPrimaryContainer,
+                proPrimary = proPrimary,
+                proOnPrimary = proOnPrimary,
+                proContainer = proContainer,
+                proOnContainer = proOnContainer,
+                proBorder = proBorder
             )
         }
     }

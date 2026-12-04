@@ -225,6 +225,8 @@ fun QuietStateCard(
             QuietTonalButton(
                 text = actionLabel,
                 onClick = onAction,
+                containerColor = if (isError) colors.error else colors.primary,
+                contentColor = if (isError) colors.onError else colors.onPrimary,
                 modifier = Modifier.align(Alignment.End)
             )
         }

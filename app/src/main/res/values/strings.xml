@@ -399,4 +399,5 @@
     <string name="home_featured_scan_sub">Capture &amp; auto-crop PDF</string>
     <string name="home_featured_bg_sub">AI precision &amp; hair cutout</string>
     <string name="home_quick_actions_title">Quick Actions</string>
+    <string name="pro_filter_chip">Pro Tools</string>
 </resources>

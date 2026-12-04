@@ -123,20 +123,19 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item("pro-banner", contentType = "pro") {
-                val goldBorder = Color(0xFFF59E0B)
-                val goldDeep = Color(0xFF78350F)
-                val goldLight = Color(0xFFFDE68A)
-                val proBg = if (dark) {
-                    Brush.horizontalGradient(listOf(Color(0xFF1A140A), Color(0xFF2B200C)))
-                } else {
-                    Brush.horizontalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFFEECC2)))
-                }
+                val pillars = QuietTheme.pillars
+                val proBg = Brush.horizontalGradient(
+                    listOf(
+                        pillars.proContainer.copy(alpha = 0.85f),
+                        pillars.proContainer
+                    )
+                )
                 Surface(
                     onClick = { proSheetOpen = true },
                     shape = QuietTheme.shapes.heroCard,
                     color = Color.Transparent,
-                    border = BorderStroke(1.25.dp, goldBorder.copy(alpha = if (dark) 0.55f else 0.48f)),
-                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.50f)),
+                    shadowElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth().clip(QuietTheme.shapes.heroCard).testTag("settings.pro")
                 ) {
                     Row(
@@ -147,11 +146,20 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_pro_crown),
-                            contentDescription = null,
-                            modifier = Modifier.size(46.dp)
-                        )
+                        Surface(
+                            shape = QuietTheme.shapes.iconTile,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.45f else 0.72f),
+                            border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -160,19 +168,19 @@ fun SettingsScreen(
                                 Text(
                                     stringResource(if (proEntitlement.isPro) R.string.pro_active_badge else R.string.pro_title),
                                     style = QuietTheme.typography.sectionTitle.copy(fontWeight = FontWeight.Bold),
-                                    color = if (dark) Color(0xFFFFF8E1) else Color(0xFF291A00),
+                                    color = pillars.proOnContainer,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Surface(
                                     shape = QuietTheme.shapes.pill,
-                                    color = goldBorder
+                                    color = pillars.proPrimary
                                 ) {
                                     Text(
                                         text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
                                         style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF1A1200),
+                                        color = pillars.proOnPrimary,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
@@ -180,13 +188,13 @@ fun SettingsScreen(
                             Text(
                                 stringResource(if (proEntitlement.isPro) R.string.pro_tools_included_title else R.string.pro_upgrade_subtitle),
                                 style = QuietTheme.typography.metadata,
-                                color = if (dark) goldLight.copy(alpha = 0.92f) else goldDeep
+                                color = pillars.proOnContainer.copy(alpha = 0.85f)
                             )
                         }
                         Icon(
                             Icons.AutoMirrored.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = if (dark) goldLight else goldDeep,
+                            tint = pillars.proOnContainer,
                             modifier = Modifier.size(20.dp)
                         )
                     }

@@ -207,14 +207,14 @@ fun HomeScreen(
                                         stringResource(R.string.modern_scan),
                                         style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                         color = colors.onPrimaryContainer,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         stringResource(R.string.home_featured_scan_sub),
                                         style = QuietTheme.typography.metadata,
-                                        color = colors.onPrimaryContainer.copy(alpha = 0.8f),
-                                        maxLines = 1,
+                                        color = colors.onPrimaryContainer.copy(alpha = 0.85f),
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -241,23 +241,27 @@ fun HomeScreen(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
                                             stringResource(R.string.workspace_action_remove_bg),
                                             style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                             color = colors.onSurface,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (!proEntitlement.isPro) {
-                                            Surface(shape = QuietTheme.shapes.pill, color = Color(0xFFF59E0B)) {
+                                            Surface(
+                                                shape = QuietTheme.shapes.pill,
+                                                color = pillars.proContainer,
+                                                border = BorderStroke(0.75.dp, pillars.proBorder.copy(alpha = 0.45f))
+                                            ) {
                                                 Text(
                                                     stringResource(R.string.pro_badge_short),
                                                     style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                                                    color = Color(0xFF1A1100),
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    color = pillars.proOnContainer,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                                 )
                                             }
                                         }
@@ -266,7 +270,7 @@ fun HomeScreen(
                                         stringResource(R.string.home_featured_bg_sub),
                                         style = QuietTheme.typography.metadata,
                                         color = colors.onSurfaceVariant,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -274,19 +278,17 @@ fun HomeScreen(
                         }
                     }
                 }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (isWide) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                HeroGreetingColumn(Modifier.fillMaxWidth())
-                                HeroSearchBar(Modifier.fillMaxWidth())
-                            }
-                            FeaturedStudioCards(Modifier.weight(1f))
+                            HeroGreetingColumn(Modifier.weight(1f))
+                            HeroSearchBar(Modifier.weight(1f))
                         }
+                        FeaturedStudioCards(Modifier.fillMaxWidth())
                     } else {
                         HeroGreetingColumn(Modifier.fillMaxWidth())
                         HeroSearchBar(Modifier.fillMaxWidth())
@@ -364,7 +366,6 @@ fun HomeScreen(
                                             label = stringResource(spec.labelRes),
                                             accentToolId = spec.accentId,
                                             onClick = spec.onClick,
-                                            isProBadge = !proEntitlement.isPro && ProFeaturePolicy.isProTool(spec.accentId),
                                             modifier = Modifier.weight(1f).testTag("home.action.${spec.tag}")
                                         )
                                     }
@@ -596,8 +597,7 @@ private fun HomeQuickAction(
     label: String,
     accentToolId: String,
     onClick: () -> Unit,
-    modifier: Modifier,
-    isProBadge: Boolean = false
+    modifier: Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val accent = remember(accentToolId) { ToolIconColors.iconColorFor(accentToolId) }
@@ -611,30 +611,13 @@ private fun HomeQuickAction(
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(contentAlignment = Alignment.TopEnd) {
-            Surface(
-                shape = QuietTheme.shapes.iconTile,
-                color = accent,
-                modifier = Modifier.size(52.dp)
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    ToolIcon(accentToolId, iconForeground, Modifier.size(25.dp))
-                }
-            }
-            if (isProBadge) {
-                Surface(
-                    shape = QuietTheme.shapes.pill,
-                    color = Color(0xFFF59E0B),
-                    border = BorderStroke(1.dp, colors.surface),
-                    modifier = Modifier.offset(x = 4.dp, y = (-3).dp)
-                ) {
-                    Text(
-                        stringResource(R.string.pro_badge_short),
-                        style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                        color = Color(0xFF1A1100),
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
+        Surface(
+            shape = QuietTheme.shapes.iconTile,
+            color = accent,
+            modifier = Modifier.size(52.dp)
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                ToolIcon(accentToolId, iconForeground, Modifier.size(25.dp))
             }
         }
         Text(

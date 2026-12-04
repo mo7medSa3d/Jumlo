@@ -60,21 +60,22 @@ class ToolCatalogueInteractionTest {
                     emptyList(), emptyList(), query.value, { query.value = it }, onTool = { selected = it.id })
             }
         }
-        compose.onNodeWithTag("tool.img_04").assertExists()
-        compose.onNodeWithTag("tool.file_07").assertExists()
-        compose.onNodeWithTag("tool.pdf_05").assertExists()
-        compose.onNodeWithTag("tool.pdf_long_image").assertExists()
+        // Section headers and the search bar push later tiles below the fold; scroll before asserting.
+        for (toolId in listOf("img_04", "file_07", "pdf_05", "pdf_06", "pdf_long_image", "pdf_07")) {
+            compose.onNodeWithTag("tools.grid").performScrollToNode(hasTestTag("tool.$toolId"))
+            compose.onNodeWithTag("tool.$toolId").assertExists()
+        }
         compose.onNodeWithTag("tool.file_encrypted_zip").assertDoesNotExist()
-        compose.onNodeWithTag("tool.pdf_06").assertExists()
-        compose.onNodeWithTag("tool.pdf_07").assertExists()
 
         compose.runOnIdle { query.value = "Encrypted" }
+        compose.onNodeWithTag("tools.grid").performScrollToNode(hasTestTag("tool.file_07"))
         compose.onNodeWithTag("tool.file_07").assertHasClickAction().performClick()
         compose.onNodeWithTag("tool.file_encrypted_zip").assertDoesNotExist()
         compose.onNodeWithTag("tool.img_04").assertDoesNotExist()
         compose.runOnIdle { assertEquals("file_07", selected) }
 
         compose.runOnIdle { query.value = "extract pages" }
+        compose.onNodeWithTag("tools.grid").performScrollToNode(hasTestTag("tool.pdf_05"))
         compose.onNodeWithTag("tool.pdf_05").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals("pdf_05", selected) }
     }

@@ -550,8 +550,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                         titleContent=if(shellRoute=="home") {{ JumloWordmark() }} else null,
                         onSettingsClick={navigateTab(DockTab.SETTINGS)},showSettings=false,
                         trailingContent=if(shellRoute=="home") {{
-                            val gold = androidx.compose.ui.graphics.Color(0xFFF59E0B)
-                            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                            val pillars = QuietTheme.pillars
                             Box(
                                 modifier = Modifier
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -561,28 +560,28 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                 Surface(
                                     onClick = { appHaptics.actionClick(); viewModel.connectBilling(); proSheetOpen = true },
                                     shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = if (proEntitlement.isPro) gold else if (isDark) androidx.compose.ui.graphics.Color(0xFF231B0B) else androidx.compose.ui.graphics.Color(0xFF1F1608),
-                                    border = androidx.compose.foundation.BorderStroke(1.25.dp, gold),
-                                    shadowElevation = 2.dp,
+                                    color = if (proEntitlement.isPro) pillars.proPrimary else pillars.proContainer,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.65f)),
+                                    shadowElevation = 1.dp,
                                     modifier = Modifier
                                         .heightIn(min = 38.dp)
                                         .pressFeedback()
                                         .testTag("home.pro")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         androidx.compose.foundation.Image(
-                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown),
+                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown_glyph),
                                             contentDescription = stringResource(R.string.pro_title),
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                         Text(
                                             text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
                                             style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                                            color = if (proEntitlement.isPro) androidx.compose.ui.graphics.Color(0xFF1A1100) else androidx.compose.ui.graphics.Color(0xFFFDE68A)
+                                            color = if (proEntitlement.isPro) pillars.proOnPrimary else pillars.proOnContainer
                                         )
                                     }
                                 }
