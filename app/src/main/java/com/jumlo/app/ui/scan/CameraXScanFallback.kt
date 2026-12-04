@@ -25,10 +25,13 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import com.jumlo.app.core.ImageWorkPolicy
 import com.jumlo.app.data.scan.DocumentFilterEngine
 import com.jumlo.app.data.scan.ScanFilter
+import com.jumlo.app.ui.icons.automirrored.rounded.RotateRight
 import com.jumlo.app.ui.icons.rounded.AutoAwesome
 import com.jumlo.app.ui.icons.rounded.Crop
+import com.jumlo.app.ui.icons.rounded.GridView
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import androidx.compose.foundation.BorderStroke
@@ -37,6 +40,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -152,15 +158,30 @@ internal fun CameraXScanFallback(
     var pageFilters by rememberSaveable(sessionId) { mutableStateOf(mapOf<String, ScanFilter>()) }
     var liveQuad by remember { mutableStateOf<NormalizedQuad?>(null) }
     var liveAspect by remember { mutableFloatStateOf(3f / 4f) }
+    var showGrid by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var focusTap by remember { mutableStateOf<Pair<Offset, Long>?>(null) }
+    val scanDecodeBudget = remember {
+        minOf(ImageWorkPolicy.dynamicBudget() / 2L, 64L * 1024 * 1024).coerceAtLeast(24L * 1024 * 1024)
+    }
     val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
+
+    LaunchedEffect(focusTap) {
+        if (focusTap != null) {
+            kotlinx.coroutines.delay(950L)
+            focusTap = null
+        }
+    }
 
     LaunchedEffect(boundCamera, previewView) {
         val cam = boundCamera
         if (cam != null) {
             previewView.setOnTouchListener { v, event ->
                 if (event.action == MotionEvent.ACTION_UP) {
+                    focusTap = Offset(event.x, event.y) to android.os.SystemClock.elapsedRealtime()
                     val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
-                    val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE).build()
+                    val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+                        .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
                     runCatching { cam.cameraControl.startFocusAndMetering(action) }
                     v.performClick()
                 }
@@ -211,6 +232,8 @@ internal fun CameraXScanFallback(
         var boundAnalysis: ImageAnalysis? = null
         val analysisExecutor = Executors.newSingleThreadExecutor()
         var lastAnalysisMs = 0L
+        var smoothedQuad: NormalizedQuad? = null
+        var missedFrames = 0
         var disposed = false
         cameraReady = false
         liveQuad = null
@@ -237,12 +260,25 @@ internal fun CameraXScanFallback(
                                 analyzer.setAnalyzer(analysisExecutor) { proxy ->
                                     try {
                                         val now = android.os.SystemClock.elapsedRealtime()
-                                        if (!disposed && now - lastAnalysisMs >= 180L) {
+                                        if (!disposed && now - lastAnalysisMs >= 160L) {
                                             lastAnalysisMs = now
                                             val result = detectLiveQuadFromYPlane(proxy)
+                                            val raw = result.first
+                                            val stabilized = if (raw != null) {
+                                                missedFrames = 0
+                                                val next = smoothQuad(smoothedQuad, raw)
+                                                smoothedQuad = next
+                                                next
+                                            } else {
+                                                missedFrames++
+                                                if (missedFrames <= 2) smoothedQuad else {
+                                                    smoothedQuad = null
+                                                    null
+                                                }
+                                            }
                                             mainExecutor.execute {
                                                 if (!disposed) {
-                                                    liveQuad = result.first
+                                                    liveQuad = stabilized
                                                     liveAspect = result.second
                                                 }
                                             }
@@ -427,7 +463,7 @@ internal fun CameraXScanFallback(
             val path = pagePaths[currentReview]
             val bitmap by produceState<Bitmap?>(null, path, reviewEditEpoch) {
                 value = withContext(Dispatchers.IO) {
-                    try { BitmapTransforms.decodeSampled(File(path), 12L * 1024 * 1024, maxEdge = 2400).bitmap }
+                    try { BitmapTransforms.decodeSampled(File(path), scanDecodeBudget, maxEdge = 2400).bitmap }
                     catch (cancel: CancellationException) { throw cancel }
                     catch (_: Exception) { null }
                     catch (_: OutOfMemoryError) { null }
@@ -518,6 +554,7 @@ internal fun CameraXScanFallback(
                         onClick = {
                             haptics.actionClick()
                             pagePaths = pagePaths.filterNot { it == path }
+                            pageFilters = pageFilters - path
                             scope.launch(Dispatchers.IO) {
                                 File(path).delete()
                                 File("$path.orig").delete()
@@ -530,7 +567,7 @@ internal fun CameraXScanFallback(
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
-                            Text(stringResource(R.string.studio_capture_page), style = QuietTheme.typography.metadataStrong, color = Color.White)
+                            Text(stringResource(R.string.scan_retake_page), style = QuietTheme.typography.metadataStrong, color = Color.White)
                         }
                     }
                 }
@@ -555,10 +592,76 @@ internal fun CameraXScanFallback(
                     }
                 }
 
+                fun applyReviewFilter(nextFilter: ScanFilter) {
+                    if (busy || externalBusy || currentFilter == nextFilter) return
+                    haptics.selectionToggle()
+                    pageFilters = pageFilters + (path to nextFilter)
+                    busy = true
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val pageFile = File(path)
+                                val origFile = File("$path.orig")
+                                if (!origFile.isFile) pageFile.copyTo(origFile, overwrite = true)
+                                if (nextFilter == ScanFilter.ORIGINAL) {
+                                    origFile.copyTo(pageFile, overwrite = true)
+                                } else {
+                                    BitmapTransforms.decodeSampled(origFile, scanDecodeBudget, maxEdge = 2800).use { rawDecoded ->
+                                        val enhanced = DocumentFilterEngine.apply(rawDecoded.bitmap, nextFilter)
+                                        try {
+                                            FileOutputStream(pageFile).use { out ->
+                                                check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                out.fd.sync()
+                                            }
+                                        } finally {
+                                            if (enhanced !== rawDecoded.bitmap && !enhanced.isRecycled) enhanced.recycle()
+                                        }
+                                    }
+                                }
+                            }.isSuccess
+                        }
+                        busy = false
+                        if (!ok) error = true
+                        reviewEditEpoch++
+                    }
+                }
+
+                val filterChips = remember {
+                    listOf(
+                        ScanFilter.ORIGINAL to R.string.scan_filter_original,
+                        ScanFilter.CLEAN_DOCUMENT to R.string.scan_filter_clean,
+                        ScanFilter.CRISP_BW to R.string.scan_filter_bw,
+                        ScanFilter.MAGIC_COLOR to R.string.scan_filter_magic
+                    )
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                ) {
+                    items(filterChips, key = { it.first.name }) { (f, labelRes) ->
+                        val active = currentFilter == f
+                        Surface(
+                            onClick = { applyReviewFilter(f) },
+                            enabled = bitmap?.isRecycled == false && !busy && !externalBusy,
+                            shape = QuietTheme.shapes.pill,
+                            color = if (active) MaterialTheme.colorScheme.primary else Color(0xFF1C1E22),
+                            border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else Color(0xFF2E3138))
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = QuietTheme.typography.metadataStrong,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -567,8 +670,8 @@ internal fun CameraXScanFallback(
                         border = BorderStroke(1.dp, Color(0xFF2A2D34))
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
@@ -599,50 +702,38 @@ internal fun CameraXScanFallback(
                                     haptics.actionClick()
                                     busy = true
                                     scope.launch {
-                                        val highRes = withContext(Dispatchers.IO) {
-                                            val sourceFile = File("$path.orig").takeIf { it.isFile } ?: File(path)
-                                            runCatching { BitmapTransforms.decodeSampled(sourceFile, 16L * 1024 * 1024, maxEdge = 3200).bitmap }
-                                                .getOrNull()
-                                        }
-                                        busy = false
-                                        if (highRes != null) cropTargetBitmap = path to highRes else error = true
-                                    }
-                                },
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(Icons.Rounded.Crop, stringResource(R.string.scan_crop_action), tint = Color.White)
-                            }
-                            IconButton(
-                                enabled = bitmap?.isRecycled == false && !busy && !externalBusy,
-                                onClick = {
-                                    haptics.selectionToggle()
-                                    val nextFilter = when (currentFilter) {
-                                        ScanFilter.ORIGINAL -> ScanFilter.CLEAN_DOCUMENT
-                                        ScanFilter.CLEAN_DOCUMENT -> ScanFilter.CRISP_BW
-                                        ScanFilter.CRISP_BW -> ScanFilter.MAGIC_COLOR
-                                        ScanFilter.MAGIC_COLOR -> ScanFilter.ORIGINAL
-                                    }
-                                    pageFilters = pageFilters + (path to nextFilter)
-                                    busy = true
-                                    scope.launch {
                                         val ok = withContext(Dispatchers.IO) {
                                             runCatching {
                                                 val pageFile = File(path)
                                                 val origFile = File("$path.orig")
-                                                if (!origFile.isFile) pageFile.copyTo(origFile, overwrite = true)
-                                                if (nextFilter == ScanFilter.ORIGINAL) {
-                                                    origFile.copyTo(pageFile, overwrite = true)
-                                                } else {
-                                                    BitmapTransforms.decodeSampled(origFile, 12L * 1024 * 1024, maxEdge = 2400).use { rawDecoded ->
-                                                        val enhanced = DocumentFilterEngine.apply(rawDecoded.bitmap, nextFilter)
-                                                        try {
+                                                val srcToRotate = origFile.takeIf { it.isFile } ?: pageFile
+                                                BitmapTransforms.decodeSampled(srcToRotate, scanDecodeBudget, maxEdge = 3200).use { d ->
+                                                    val m = android.graphics.Matrix().apply { postRotate(90f) }
+                                                    val rotated = Bitmap.createBitmap(d.bitmap, 0, 0, d.bitmap.width, d.bitmap.height, m, true)
+                                                    try {
+                                                        if (currentFilter == ScanFilter.ORIGINAL) {
+                                                            origFile.delete()
                                                             FileOutputStream(pageFile).use { out ->
-                                                                check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                                check(rotated.compress(Bitmap.CompressFormat.JPEG, 96, out))
                                                                 out.fd.sync()
                                                             }
-                                                        } finally {
-                                                            if (enhanced !== rawDecoded.bitmap && !enhanced.isRecycled) enhanced.recycle()
+                                                        } else {
+                                                            FileOutputStream(origFile).use { out ->
+                                                                check(rotated.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                                out.fd.sync()
+                                                            }
+                                                            val enhanced = DocumentFilterEngine.apply(rotated, currentFilter)
+                                                            try {
+                                                                FileOutputStream(pageFile).use { out ->
+                                                                    check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                                    out.fd.sync()
+                                                                }
+                                                            } finally {
+                                                                if (enhanced !== rotated && !enhanced.isRecycled) enhanced.recycle()
+                                                            }
                                                         }
+                                                    } finally {
+                                                        if (!rotated.isRecycled) rotated.recycle()
                                                     }
                                                 }
                                             }.isSuccess
@@ -654,11 +745,26 @@ internal fun CameraXScanFallback(
                                 },
                                 modifier = Modifier.size(44.dp)
                             ) {
-                                Icon(
-                                    Icons.Rounded.AutoAwesome,
-                                    stringResource(R.string.scan_filter_clean),
-                                    tint = if (currentFilter == ScanFilter.ORIGINAL) Color.White else MaterialTheme.colorScheme.primary
-                                )
+                                Icon(Icons.AutoMirrored.Rounded.RotateRight, stringResource(R.string.visual_rotate), tint = Color.White)
+                            }
+                            IconButton(
+                                enabled = bitmap?.isRecycled == false && !busy && !externalBusy,
+                                onClick = {
+                                    haptics.actionClick()
+                                    busy = true
+                                    scope.launch {
+                                        val highRes = withContext(Dispatchers.IO) {
+                                            val sourceFile = File("$path.orig").takeIf { it.isFile } ?: File(path)
+                                            runCatching { BitmapTransforms.decodeSampled(sourceFile, scanDecodeBudget, maxEdge = 3200).bitmap }
+                                                .getOrNull()
+                                        }
+                                        busy = false
+                                        if (highRes != null) cropTargetBitmap = path to highRes else error = true
+                                    }
+                                },
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(Icons.Rounded.Crop, stringResource(R.string.scan_crop_action), tint = Color.White)
                             }
                             IconButton(
                                 enabled = !busy && !externalBusy,
@@ -679,10 +785,11 @@ internal fun CameraXScanFallback(
                                 onClick = {
                                     haptics.secondaryAction()
                                     pagePaths = pagePaths.filterNot { it == path }
+                                    pageFilters = pageFilters - path
                                     scope.launch(Dispatchers.IO) {
-                                File(path).delete()
-                                File("$path.orig").delete()
-                            }
+                                        File(path).delete()
+                                        File("$path.orig").delete()
+                                    }
                                 },
                                 modifier = Modifier.size(44.dp)
                             ) {
@@ -702,9 +809,18 @@ internal fun CameraXScanFallback(
             }
             val guideColor = Color.White.copy(alpha = 0.35f)
             val detectedLive = liveQuad
+            val tapFocusPos = focusTap?.first
             Canvas(Modifier.matchParentSize()) {
                 val frameInset = 16.dp.toPx()
                 inset(left = frameInset, right = frameInset, top = 64.dp.toPx(), bottom = 96.dp.toPx()) {
+                    if (showGrid) {
+                        val thirdsColor = Color.White.copy(alpha = 0.24f)
+                        val strokeW = 1.dp.toPx()
+                        drawLine(thirdsColor, Offset(size.width / 3f, 0f), Offset(size.width / 3f, size.height), strokeW)
+                        drawLine(thirdsColor, Offset(size.width * 2f / 3f, 0f), Offset(size.width * 2f / 3f, size.height), strokeW)
+                        drawLine(thirdsColor, Offset(0f, size.height / 3f), Offset(size.width, size.height / 3f), strokeW)
+                        drawLine(thirdsColor, Offset(0f, size.height * 2f / 3f), Offset(size.width, size.height * 2f / 3f), strokeW)
+                    }
                     drawRoundRect(
                         color = guideColor,
                         cornerRadius = CornerRadius(16.dp.toPx()),
@@ -726,21 +842,57 @@ internal fun CameraXScanFallback(
                     }
                     val offsetX = (size.width - renderW) * 0.5f
                     val offsetY = (size.height - renderH) * 0.5f
+                    val pts = listOf(detectedLive.tl, detectedLive.tr, detectedLive.br, detectedLive.bl)
+                        .map { Offset(offsetX + it.x * renderW, offsetY + it.y * renderH) }
                     val path = Path().apply {
-                        moveTo(offsetX + detectedLive.tl.x * renderW, offsetY + detectedLive.tl.y * renderH)
-                        lineTo(offsetX + detectedLive.tr.x * renderW, offsetY + detectedLive.tr.y * renderH)
-                        lineTo(offsetX + detectedLive.br.x * renderW, offsetY + detectedLive.br.y * renderH)
-                        lineTo(offsetX + detectedLive.bl.x * renderW, offsetY + detectedLive.bl.y * renderH)
+                        moveTo(pts[0].x, pts[0].y)
+                        lineTo(pts[1].x, pts[1].y)
+                        lineTo(pts[2].x, pts[2].y)
+                        lineTo(pts[3].x, pts[3].y)
                         close()
                     }
+                    val lockGreen = Color(0xFF22C55E)
+                    drawPath(path = path, color = lockGreen.copy(alpha = 0.14f))
                     drawPath(
                         path = path,
-                        color = Color(0xFF22C55E).copy(alpha = 0.14f)
-                    )
-                    drawPath(
-                        path = path,
-                        color = Color(0xFF22C55E),
+                        color = lockGreen,
                         style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                    pts.forEach { pt ->
+                        drawCircle(Color.White, radius = 6.dp.toPx(), center = pt)
+                        drawCircle(lockGreen, radius = 4.dp.toPx(), center = pt)
+                    }
+                }
+                if (tapFocusPos != null) {
+                    drawCircle(
+                        color = Color(0xFFFACC15),
+                        radius = 28.dp.toPx(),
+                        center = tapFocusPos,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color(0xFFFACC15).copy(alpha = 0.16f),
+                        radius = 28.dp.toPx(),
+                        center = tapFocusPos
+                    )
+                }
+            }
+
+            if (detectedLive != null) {
+                Surface(
+                    shape = QuietTheme.shapes.pill,
+                    color = Color(0xFF14532D).copy(alpha = 0.84f),
+                    border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 18.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.scan_doc_locked),
+                        style = QuietTheme.typography.badge,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -834,16 +986,46 @@ internal fun CameraXScanFallback(
                                         else -> ImageCapture.FLASH_MODE_AUTO
                                     }
                                 },
-                                shape = CircleShape,
+                                shape = QuietTheme.shapes.pill,
                                 color = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.White else Color(0xFF23252A),
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.heightIn(min = 44.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Icon(
                                         Icons.Rounded.Bolt,
                                         contentDescription = stringResource(R.string.studio_camera_fallback),
                                         tint = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.Black else Color.White,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            when (flashMode) {
+                                                ImageCapture.FLASH_MODE_ON -> R.string.scan_flash_on
+                                                ImageCapture.FLASH_MODE_OFF -> R.string.scan_flash_off
+                                                else -> R.string.scan_flash_auto
+                                            }
+                                        ),
+                                        style = QuietTheme.typography.badge,
+                                        color = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.Black else Color.White
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { haptics.selectionToggle(); showGrid = !showGrid },
+                                shape = CircleShape,
+                                color = if (showGrid) MaterialTheme.colorScheme.primary else Color(0xFF23252A),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Rounded.GridView,
+                                        contentDescription = stringResource(R.string.scan_grid_toggle),
+                                        tint = if (showGrid) MaterialTheme.colorScheme.onPrimary else Color.White,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -852,14 +1034,14 @@ internal fun CameraXScanFallback(
                                 enabled = initialized && !busy && !externalBusy && pagePaths.size < 100,
                                 shape = CircleShape,
                                 color = Color(0xFF23252A),
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(44.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Rounded.Image,
                                         contentDescription = stringResource(R.string.import_photo_gallery),
                                         tint = Color.White,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -961,7 +1143,7 @@ private fun detectLiveQuadFromYPlane(proxy: ImageProxy): Pair<NormalizedQuad?, F
     val rotW = if (rotated) srcH else srcW
     val rotH = if (rotated) srcW else srcH
     val aspect = rotW.toFloat() / rotH.coerceAtLeast(1)
-    val targetLong = 96
+    val targetLong = 160
     val scale = targetLong.toFloat() / maxOf(rotW, rotH)
     val outW = (rotW * scale).toInt().coerceAtLeast(48)
     val outH = (rotH * scale).toInt().coerceAtLeast(48)
@@ -989,4 +1171,12 @@ private fun detectLiveQuadFromYPlane(proxy: ImageProxy): Pair<NormalizedQuad?, F
     }
     val quad = DocumentQuadGeometry.detectQuadFromLuma(luma, outW, outH)
     return (if (!quad.isFullFrame() && DocumentQuadGeometry.isValid(quad)) quad else null) to aspect
+}
+
+private fun smoothQuad(prev: NormalizedQuad?, raw: NormalizedQuad): NormalizedQuad {
+    if (prev == null) return raw
+    val alpha = 0.38f
+    fun lerp(a: QuadPoint, b: QuadPoint) = QuadPoint(a.x + (b.x - a.x) * alpha, a.y + (b.y - a.y) * alpha)
+    val blended = NormalizedQuad(lerp(prev.tl, raw.tl), lerp(prev.tr, raw.tr), lerp(prev.br, raw.br), lerp(prev.bl, raw.bl))
+    return if (DocumentQuadGeometry.isValid(blended)) blended else raw
 }

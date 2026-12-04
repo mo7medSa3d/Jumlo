@@ -8,4 +8,10 @@
     <string name="ocr_script_japanese">Japanese</string>
     <string name="ocr_script_korean">Korean</string>
     <string name="ocr_script_devanagari">Devanagari</string>
+    <string name="scan_doc_locked">Document detected</string>
+    <string name="scan_grid_toggle">Grid</string>
+    <string name="scan_flash_auto">Auto</string>
+    <string name="scan_flash_on">On</string>
+    <string name="scan_flash_off">Off</string>
+    <string name="scan_retake_page">Retake</string>
 </resources>

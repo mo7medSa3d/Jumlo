@@ -114,11 +114,12 @@ fun SettingsScreen(
         }
     }
     LaunchedEffect(Unit) { viewModel.refreshStorage() }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 680.dp
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().widthIn(max = 680.dp).align(Alignment.TopCenter).testTag("settings.screen"),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            modifier = Modifier.fillMaxSize().testTag("settings.screen"),
+            contentPadding = PaddingValues(start = if (wide) 24.dp else 20.dp, end = if (wide) 24.dp else 20.dp, top = 8.dp, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item("pro-banner", contentType = "pro") {

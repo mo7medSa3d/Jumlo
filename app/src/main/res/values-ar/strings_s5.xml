@@ -8,4 +8,10 @@
     <string name="ocr_script_japanese">اليابانية</string>
     <string name="ocr_script_korean">الكورية</string>
     <string name="ocr_script_devanagari">ديفاناغاري</string>
+    <string name="scan_doc_locked">تم رصد المستند</string>
+    <string name="scan_grid_toggle">الشبكة</string>
+    <string name="scan_flash_auto">تلقائي</string>
+    <string name="scan_flash_on">تشغيل</string>
+    <string name="scan_flash_off">إيقاف</string>
+    <string name="scan_retake_page">إعادة الالتقاط</string>
 </resources>

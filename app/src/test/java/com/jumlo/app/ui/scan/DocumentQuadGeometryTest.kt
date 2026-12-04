@@ -78,4 +78,23 @@ class DocumentQuadGeometryTest {
         assertTrue("Top edge should slant down cleanly (tl.y < tr.y)", quad.tl.y < quad.tr.y)
         assertTrue("Top corners shouldn't stay strictly rectangular", quad.tr.y - quad.tl.y > 0.015f)
     }
+
+    @Test fun detectQuadFromLumaRansacResistsLocalDeskOutliers() {
+        val w = 140
+        val h = 140
+        val lum = IntArray(w * h) { idx ->
+            val x = idx % w
+            val y = idx / w
+            // Clean white page in [20..119, 20..119] on dark desk (25), plus a noisy bright strip on left margin (2..5)
+            when {
+                x in 20..119 && y in 20..119 -> 238
+                x in 3..5 && y in 18..42 -> 200 // distracting desk highlight near TL corner
+                else -> 24
+            }
+        }
+        val quad = DocumentQuadGeometry.detectQuadFromLuma(lum, w, h)
+        assertFalse(quad.isFullFrame())
+        assertTrue(DocumentQuadGeometry.isValid(quad))
+        assertTrue("Left edge should stay locked near x~0.14 despite desk highlight, got ${quad.tl.x}", quad.tl.x in 0.10f..0.20f)
+    }
 }

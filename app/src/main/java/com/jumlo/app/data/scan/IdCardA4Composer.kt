@@ -30,7 +30,7 @@ object IdCardA4Composer {
     private fun encodeCard(doc: PDDocument, source: Bitmap, filter: ScanFilter): PDImageXObject {
         require(!source.isRecycled) { "BITMAP_RECYCLED" }
         val land = ensureLandscape(source)
-        val maxEdge = 1400
+        val maxEdge = 1800
         val scaled = if (maxOf(land.width, land.height) > maxEdge) {
             val ratio = maxEdge.toFloat() / maxOf(land.width, land.height)
             Bitmap.createScaledBitmap(land, (land.width * ratio).toInt().coerceAtLeast(1), (land.height * ratio).toInt().coerceAtLeast(1), true)
@@ -38,7 +38,7 @@ object IdCardA4Composer {
         var clean: Bitmap? = null
         try {
             clean = DocumentFilterEngine.apply(scaled, filter)
-            return JPEGFactory.createFromImage(doc, clean, 0.90f)
+            return JPEGFactory.createFromImage(doc, clean, 0.94f)
         } finally {
             if (clean != null && clean !== scaled) clean.recycle()
             if (scaled !== land) scaled.recycle()

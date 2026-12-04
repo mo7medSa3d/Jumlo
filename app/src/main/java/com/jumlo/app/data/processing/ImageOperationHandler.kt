@@ -288,13 +288,15 @@ import kotlin.math.roundToInt
                         val name = resolveOutputFileName(outSettings, source.displayName, index, totalCount)
                         outcomes += publishBytes(key, name, BitmapTransforms.mime(outSettings.format), source.sizeBytes) { stage ->
                             context.sources.withSeekable(id, request.id) { f ->
-                                decodeForWork(f, effectiveBudget, maxEdge = 2400).use { decoded ->
+                                val decodeBudget = (effectiveBudget / 2L).coerceAtLeast(8L * 1024 * 1024)
+                                decodeForWork(f, decodeBudget, maxEdge = 3200).use { decoded ->
                                     val cut = segmentation.removeBackground(
                                         source = decoded.bitmap,
                                         backgroundMode = mode,
                                         trimTransparent = settings.trimTransparent,
                                         precisionMode = settings.precisionMode
                                     )
+                                    decoded.close()
                                     try {
                                         encodeWithOomRetry(cut, stage, outSettings, effectiveBudget, context.checkCancellation)
                                     } finally {

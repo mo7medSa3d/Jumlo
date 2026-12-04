@@ -8,8 +8,8 @@ import kotlin.math.roundToInt
 enum class ScanFilter { ORIGINAL, CLEAN_DOCUMENT, CRISP_BW, MAGIC_COLOR }
 
 /**
- * On-device CamScanner-grade document enhancement filters using fast local illumination
- * normalization (shadow removal + white-paper recovery) followed by mode-specific tone curves.
+ * On-device document enhancement filters using per-channel local paper illumination estimation
+ * (white-balance normalization + shadow removal) followed by crisp text/ink tone curves.
  */
 object DocumentFilterEngine {
     fun apply(source: Bitmap, filter: ScanFilter): Bitmap {
@@ -22,12 +22,15 @@ object DocumentFilterEngine {
             val pixels = IntArray(w * h)
             source.getPixels(pixels, 0, w, 0, 0, w, h)
 
-            // Estimate local paper illumination on a downscaled grid (~96px max side) via block averaging,
-            // 2-pass morphological dilation, and 3x3 smoothing to prevent grid blocks & specular blowouts.
+            // Estimate per-channel paper color (R/G/B) on a downscaled grid (~96px max side)
+            // so warm indoor lighting or colored shadows normalize cleanly to neutral white paper.
             val bgScale = max(1, max(w, h) / 96)
             val bw = max(1, (w + bgScale - 1) / bgScale)
             val bh = max(1, (h + bgScale - 1) / bgScale)
-            val smallLum = IntArray(bw * bh)
+            val bTotal = bw * bh
+            val smallR = IntArray(bTotal)
+            val smallG = IntArray(bTotal)
+            val smallB = IntArray(bTotal)
             val subStep = max(1, bgScale / 3)
             for (by in 0 until bh) {
                 val yStart = by * bgScale
@@ -35,7 +38,9 @@ object DocumentFilterEngine {
                 for (bx in 0 until bw) {
                     val xStart = bx * bgScale
                     val xEnd = min(w, xStart + bgScale)
-                    var sum = 0L
+                    var sumR = 0L
+                    var sumG = 0L
+                    var sumB = 0L
                     var cnt = 0
                     var y = yStart
                     while (y < yEnd) {
@@ -43,66 +48,37 @@ object DocumentFilterEngine {
                         val row = y * w
                         while (x < xEnd) {
                             val c = pixels[row + x]
-                            val r = (c ushr 16) and 0xFF
-                            val g = (c ushr 8) and 0xFF
-                            val b = c and 0xFF
-                            sum += max(r, max(g, b))
+                            sumR += (c ushr 16) and 0xFF
+                            sumG += (c ushr 8) and 0xFF
+                            sumB += c and 0xFF
                             cnt++
                             x += subStep
                         }
                         y += subStep
                     }
-                    smallLum[by * bw + bx] = if (cnt > 0) (sum / cnt).toInt() else 128
+                    val idx = by * bw + bx
+                    if (cnt > 0) {
+                        smallR[idx] = (sumR / cnt).toInt()
+                        smallG[idx] = (sumG / cnt).toInt()
+                        smallB[idx] = (sumB / cnt).toInt()
+                    } else {
+                        smallR[idx] = 128; smallG[idx] = 128; smallB[idx] = 128
+                    }
                 }
             }
+
             val radius = max(4, min(bw, bh) / 8)
-            val horizMax = IntArray(bw * bh)
-            for (by in 0 until bh) {
-                val row = by * bw
-                for (bx in 0 until bw) {
-                    var peak = 64
-                    val x0 = max(0, bx - radius)
-                    val x1 = min(bw - 1, bx + radius)
-                    for (xx in x0..x1) {
-                        val v = smallLum[row + xx]
-                        if (v > peak) peak = v
-                    }
-                    horizMax[row + bx] = peak
+            val bgR = smoothDilatedChannel(smallR, bw, bh, radius)
+            val bgG = smoothDilatedChannel(smallG, bw, bh, radius)
+            val bgB = smoothDilatedChannel(smallB, bw, bh, radius)
+
+            // For CRISP_BW on real pages (> 8px), compute 3x3 high-pass text clarity residual.
+            val origLum = if (filter == ScanFilter.CRISP_BW && w >= 8 && h >= 8) {
+                IntArray(w * h) { i ->
+                    val c = pixels[i]
+                    (((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
                 }
-            }
-            val dilated = IntArray(bw * bh)
-            for (by in 0 until bh) {
-                val y0 = max(0, by - radius)
-                val y1 = min(bh - 1, by + radius)
-                for (bx in 0 until bw) {
-                    var peak = 64
-                    for (yy in y0..y1) {
-                        val v = horizMax[yy * bw + bx]
-                        if (v > peak) peak = v
-                    }
-                    dilated[by * bw + bx] = peak
-                }
-            }
-            // Smooth dilated background field to damp bright specular highlights/holograms.
-            val bgLum = IntArray(bw * bh)
-            for (by in 0 until bh) {
-                val y0 = max(0, by - 1)
-                val y1 = min(bh - 1, by + 1)
-                for (bx in 0 until bw) {
-                    val x0 = max(0, bx - 1)
-                    val x1 = min(bw - 1, bx + 1)
-                    var acc = 0
-                    var cnt = 0
-                    for (yy in y0..y1) {
-                        val row = yy * bw
-                        for (xx in x0..x1) {
-                            acc += dilated[row + xx]
-                            cnt++
-                        }
-                    }
-                    bgLum[by * bw + bx] = (acc / cnt).coerceAtLeast(80)
-                }
-            }
+            } else null
 
             val invBgScale = 1f / bgScale.toFloat()
             for (y in 0 until h) {
@@ -118,20 +94,21 @@ object DocumentFilterEngine {
                     val bx0 = fxPos.toInt()
                     val bx1 = min(bw - 1, bx0 + 1)
                     val wx = fxPos - bx0
-                    val topLum = bgLum[row0 + bx0] + (bgLum[row0 + bx1] - bgLum[row0 + bx0]) * wx
-                    val botLum = bgLum[row1 + bx0] + (bgLum[row1 + bx1] - bgLum[row1 + bx0]) * wx
-                    val localPaper = (topLum + (botLum - topLum) * wy).roundToInt().coerceAtLeast(80)
 
-                    val c = pixels[rowOff + x]
+                    val localPaperR = bilerpChannel(bgR, row0, row1, bx0, bx1, wx, wy)
+                    val localPaperG = bilerpChannel(bgG, row0, row1, bx0, bx1, wx, wy)
+                    val localPaperB = bilerpChannel(bgB, row0, row1, bx0, bx1, wx, wy)
+
+                    val idx = rowOff + x
+                    val c = pixels[idx]
                     val a0 = c ushr 24
                     val r0 = (c ushr 16) and 0xFF
                     val g0 = (c ushr 8) and 0xFF
                     val b0 = c and 0xFF
 
-                    // Normalize against smooth local paper brightness to strip uneven shadows.
-                    val nr = (r0 * 255 / localPaper).coerceIn(0, 255)
-                    val ng = (g0 * 255 / localPaper).coerceIn(0, 255)
-                    val nb = (b0 * 255 / localPaper).coerceIn(0, 255)
+                    val nr = (r0 * 255 / localPaperR).coerceIn(0, 255)
+                    val ng = (g0 * 255 / localPaperG).coerceIn(0, 255)
+                    val nb = (b0 * 255 / localPaperB).coerceIn(0, 255)
 
                     val fr: Int
                     val fg: Int
@@ -139,17 +116,22 @@ object DocumentFilterEngine {
                     when (filter) {
                         ScanFilter.ORIGINAL -> { fr = r0; fg = g0; fb = b0 }
                         ScanFilter.CLEAN_DOCUMENT -> {
-                            fr = (((nr - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
-                            fg = (((ng - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
-                            fb = (((nb - 128) * 1.28f) + 136f).roundToInt().coerceIn(0, 255)
+                            fr = cleanPaperCurve(nr)
+                            fg = cleanPaperCurve(ng)
+                            fb = cleanPaperCurve(nb)
                         }
                         ScanFilter.CRISP_BW -> {
-                            val lum = (nr * 77 + ng * 150 + nb * 29) shr 8
+                            var lum = (nr * 77 + ng * 150 + nb * 29) shr 8
+                            if (origLum != null && x in 1 until w - 1 && y in 1 until h - 1) {
+                                val avg4 = (origLum[idx - 1] + origLum[idx + 1] + origLum[idx - w] + origLum[idx + w]) shr 2
+                                val detail = origLum[idx] - avg4
+                                lum = (lum + (detail * 0.55f).roundToInt()).coerceIn(0, 255)
+                            }
                             val crisp = when {
-                                lum >= 220 -> 255
-                                lum <= 85 -> 0
+                                lum >= 216 -> 255
+                                lum <= 90 -> 0
                                 else -> {
-                                    val t = (lum - 85) / 135f
+                                    val t = (lum - 90) / 126f
                                     val s = t * t * (3f - 2f * t)
                                     (s * 255f).roundToInt().coerceIn(0, 255)
                                 }
@@ -158,16 +140,16 @@ object DocumentFilterEngine {
                         }
                         ScanFilter.MAGIC_COLOR -> {
                             val lum = (nr * 77 + ng * 150 + nb * 29) shr 8
-                            val sat = 1.32f
+                            val sat = 1.38f
                             val sr = (lum + (nr - lum) * sat).roundToInt().coerceIn(0, 255)
                             val sg = (lum + (ng - lum) * sat).roundToInt().coerceIn(0, 255)
                             val sb = (lum + (nb - lum) * sat).roundToInt().coerceIn(0, 255)
-                            fr = (((sr - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
-                            fg = (((sg - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
-                            fb = (((sb - 128) * 1.22f) + 134f).roundToInt().coerceIn(0, 255)
+                            fr = if (sr >= 232) 255 else (((sr - 126) * 1.26f) + 136f).roundToInt().coerceIn(0, 255)
+                            fg = if (sg >= 232) 255 else (((sg - 126) * 1.26f) + 136f).roundToInt().coerceIn(0, 255)
+                            fb = if (sb >= 232) 255 else (((sb - 126) * 1.26f) + 136f).roundToInt().coerceIn(0, 255)
                         }
                     }
-                    pixels[rowOff + x] = (a0 shl 24) or (fr shl 16) or (fg shl 8) or fb
+                    pixels[idx] = (a0 shl 24) or (fr shl 16) or (fg shl 8) or fb
                 }
             }
 
@@ -177,5 +159,76 @@ object DocumentFilterEngine {
             out.recycle()
             throw t
         }
+    }
+
+    private fun cleanPaperCurve(v: Int): Int = when {
+        v >= 224 -> 255
+        v <= 24 -> 0
+        else -> (((v - 126) * 1.32f) + 138f).roundToInt().coerceIn(0, 255)
+    }
+
+    private fun bilerpChannel(
+        ch: IntArray,
+        row0: Int,
+        row1: Int,
+        bx0: Int,
+        bx1: Int,
+        wx: Float,
+        wy: Float
+    ): Int {
+        val top = ch[row0 + bx0] + (ch[row0 + bx1] - ch[row0 + bx0]) * wx
+        val bot = ch[row1 + bx0] + (ch[row1 + bx1] - ch[row1 + bx0]) * wx
+        return (top + (bot - top) * wy).roundToInt().coerceAtLeast(72)
+    }
+
+    private fun smoothDilatedChannel(src: IntArray, bw: Int, bh: Int, radius: Int): IntArray {
+        val total = bw * bh
+        val horizMax = IntArray(total)
+        for (by in 0 until bh) {
+            val row = by * bw
+            for (bx in 0 until bw) {
+                var peak = 64
+                val x0 = max(0, bx - radius)
+                val x1 = min(bw - 1, bx + radius)
+                for (xx in x0..x1) {
+                    val v = src[row + xx]
+                    if (v > peak) peak = v
+                }
+                horizMax[row + bx] = peak
+            }
+        }
+        val dilated = IntArray(total)
+        for (by in 0 until bh) {
+            val y0 = max(0, by - radius)
+            val y1 = min(bh - 1, by + radius)
+            for (bx in 0 until bw) {
+                var peak = 64
+                for (yy in y0..y1) {
+                    val v = horizMax[yy * bw + bx]
+                    if (v > peak) peak = v
+                }
+                dilated[by * bw + bx] = peak
+            }
+        }
+        val smoothed = IntArray(total)
+        for (by in 0 until bh) {
+            val y0 = max(0, by - 1)
+            val y1 = min(bh - 1, by + 1)
+            for (bx in 0 until bw) {
+                val x0 = max(0, bx - 1)
+                val x1 = min(bw - 1, bx + 1)
+                var acc = 0
+                var cnt = 0
+                for (yy in y0..y1) {
+                    val row = yy * bw
+                    for (xx in x0..x1) {
+                        acc += dilated[row + xx]
+                        cnt++
+                    }
+                }
+                smoothed[by * bw + bx] = (acc / cnt).coerceAtLeast(72)
+            }
+        }
+        return smoothed
     }
 }

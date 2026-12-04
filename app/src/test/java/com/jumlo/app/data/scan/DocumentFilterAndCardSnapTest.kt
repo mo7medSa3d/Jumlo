@@ -45,6 +45,19 @@ class DocumentFilterAndCardSnapTest {
         assertTrue(Color.red(inkPixel) < 80)
         bw.recycle()
         page.recycle()
+
+        // Warm tungsten paper cast (R=220, G=190, B=145) must white-balance to clean neutral paper.
+        val warmPage = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(220, 190, 145))
+            for (y in 40 until 48) for (x in 24 until 72) setPixel(x, y, Color.rgb(35, 30, 25))
+        }
+        val cleaned = DocumentFilterEngine.apply(warmPage, ScanFilter.CLEAN_DOCUMENT)
+        val wbPaper = cleaned.getPixel(10, 10)
+        val minChan = minOf(Color.red(wbPaper), Color.green(wbPaper), Color.blue(wbPaper))
+        val maxChan = maxOf(Color.red(wbPaper), Color.green(wbPaper), Color.blue(wbPaper))
+        assertTrue("Clean filter must neutralize warm color cast to bright white paper ($minChan..$maxChan)", minChan > 225 && (maxChan - minChan) < 20)
+        cleaned.recycle()
+        warmPage.recycle()
     }
 
     @Test

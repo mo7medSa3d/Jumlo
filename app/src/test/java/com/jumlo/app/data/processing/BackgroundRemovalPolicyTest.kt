@@ -141,4 +141,51 @@ class BackgroundRemovalPolicyTest {
         )
         assertTrue("SOFT_HAIR mode should keep 0.30 confidence hair edge", ((hairPixels[2 * w + 0] ushr 24) and 0xFF) > 0)
     }
+
+    @Test fun precisionModesDivergeClearlyAndHysteresisStripsBridgeAttachedClutter() {
+        val w = 32
+        val h = 32
+        val bgWhite = Color.argb(255, 250, 250, 252)
+        val fgHair = Color.argb(255, 45, 30, 24)
+        val pixels = IntArray(w * h) { bgWhite }
+        val conf = FloatArray(w * h) { 0.01f }
+
+        // Main subject block (12x12 = 144 px)
+        for (y in 8..19) {
+            for (x in 8..19) {
+                pixels[y * w + x] = fgHair
+                conf[y * w + x] = 0.96f
+            }
+        }
+        // Soft foreground hair wisp row (alpha ~ 0.30..0.42, matching foreground color) just outside core
+        for (x in 10..17) {
+            pixels[7 * w + x] = Color.argb(255, 95, 75, 68)
+            conf[7 * w + x] = 0.34f
+        }
+        // Fringe halo pixel with background color bleed on bottom boundary
+        conf[20 * w + 12] = 0.42f // RGB stays bgWhite
+
+        // Stray corner clutter island bridged weakly at very low confidence
+        for (y in 0..1) for (x in 0..1) {
+            pixels[y * w + x] = Color.DKGRAY
+            conf[y * w + x] = 0.44f
+        }
+
+        val strictPx = pixels.copyOf()
+        val balPx = pixels.copyOf()
+        val hairPx = pixels.copyOf()
+
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(strictPx, conf, w, h, SubjectSegmentationEngine.PRECISION_STRICT)
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(balPx, conf, w, h, SubjectSegmentationEngine.PRECISION_BALANCED)
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(hairPx, conf, w, h, SubjectSegmentationEngine.PRECISION_SOFT_HAIR)
+
+        fun visibleCount(arr: IntArray): Int = arr.count { ((it ushr 24) and 0xFF) > 0 }
+        val strictVisible = visibleCount(strictPx)
+        val balVisible = visibleCount(balPx)
+        val hairVisible = visibleCount(hairPx)
+
+        assertTrue("STRICT ($strictVisible) must cut tighter than BALANCED ($balVisible)", strictVisible < balVisible)
+        assertTrue("SOFT_HAIR ($hairVisible) must retain finer edge wisps than STRICT ($strictVisible)", hairVisible > strictVisible)
+        assertEquals("Detached clutter corner must be pruned in STRICT", 0, (strictPx[0] ushr 24) and 0xFF)
+    }
 }

@@ -101,6 +101,7 @@ internal fun IdCardScanFlow(
     var autoLaunchedOnce by rememberSaveable { mutableStateOf(false) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var capturingFront by rememberSaveable { mutableStateOf(true) }
+    var cameraFallbackOpen by rememberSaveable { mutableStateOf(false) }
     var cropPendingSide by remember { mutableStateOf<Pair<Boolean, Bitmap>?>(null) }
 
     suspend fun decodeCardFile(file: File, snapEdges: Boolean): Bitmap? = runCatching {
@@ -214,7 +215,7 @@ internal fun IdCardScanFlow(
     fun launchMlIdScanner(maxPages: Int) {
         if (busy || externalBusy || scannerLaunched) return
         if (!playServicesAvailable || activity == null) {
-            galleryPicker.launch("image/*")
+            cameraFallbackOpen = true
             return
         }
         busy = true
@@ -235,18 +236,18 @@ internal fun IdCardScanFlow(
                         scannerLaunched = false
                         busy = false
                         AppDiagnostics.report("id_card_ml_launch", e)
-                        errorRes = R.string.scan_capture_failed
+                        cameraFallbackOpen = true
                     }
                 }
                 .addOnFailureListener { e ->
                     busy = false
                     AppDiagnostics.report("id_card_ml_intent", e)
-                    errorRes = R.string.scan_capture_failed
+                    cameraFallbackOpen = true
                 }
         } catch (e: Exception) {
             busy = false
             AppDiagnostics.report("id_card_ml_client", e)
-            errorRes = R.string.scan_capture_failed
+            cameraFallbackOpen = true
         }
     }
 
@@ -411,6 +412,49 @@ internal fun IdCardScanFlow(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    if (cameraFallbackOpen) {
+        CameraXScanFallback(
+            onScannedPdf = { it.delete(); cameraFallbackOpen = false },
+            onScannedJpegs = { files ->
+                cameraFallbackOpen = false
+                if (files.isEmpty()) return@CameraXScanFallback
+                busy = true
+                errorRes = null
+                scope.launch {
+                    val decoded = withContext(Dispatchers.IO) {
+                        try {
+                            files.take(2).mapNotNull { f -> decodeCardFile(f, snapEdges = true) }
+                        } finally {
+                            files.forEach { it.delete() }
+                        }
+                    }
+                    busy = false
+                    when {
+                        decoded.size >= 2 -> {
+                            haptics.captureSuccess()
+                            frontBmp = decoded[0]
+                            backBmp = decoded[1]
+                        }
+                        decoded.size == 1 -> {
+                            haptics.captureSuccess()
+                            if (capturingFront) {
+                                frontBmp = decoded[0]
+                                if (backBmp == null) capturingFront = false
+                            } else {
+                                backBmp = decoded[0]
+                            }
+                        }
+                        else -> { haptics.error(); errorRes = R.string.scan_capture_failed }
+                    }
+                }
+            },
+            jpegOutput = true,
+            onBack = { cameraFallbackOpen = false },
+            externalBusy = externalBusy
+        )
+        return
     }
 
     cropPendingSide?.let { (isFrontSide, sourceBitmap) ->

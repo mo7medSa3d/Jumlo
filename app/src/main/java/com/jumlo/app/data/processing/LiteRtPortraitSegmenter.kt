@@ -151,7 +151,7 @@ class LiteRtPortraitSegmenter @Inject constructor(
     companion object {
         private const val MODEL_ASSET_PATH = "ml/selfie_segmenter.tflite"
         const val INPUT_SIZE = 256
-        private const val RETRY_COOLDOWN_MS = 60_000L
+        private const val RETRY_COOLDOWN_MS = 15_000L
 
         /** Bilinearly upsamples a `[srcW x srcH]` probability mask to `[dstW x dstH]`. */
         internal fun upsampleMaskBilinear(
