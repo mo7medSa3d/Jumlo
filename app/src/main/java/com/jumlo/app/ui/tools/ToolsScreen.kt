@@ -215,11 +215,16 @@ internal fun ToolsCatalogue(
         if (selectedSectionKey == "pro") "pro"
         else selectedSectionKey?.takeIf { key -> availableSections.any { it.key == key } }
     }
-    val (sectionedTools, ungroupedTools) = remember(filtered, featuredIds, effectiveSectionKey) {
+    val (sectionedTools, ungroupedTools) = remember(filtered, featuredIds, effectiveSectionKey, canonicalRanked) {
+        // Persisted usage ranking wins inside a section; catalogue order only
+        // breaks ties between equally ranked tools.
+        val ranks = canonicalRanked.withIndex().associate { it.value to it.index }
+        fun byRankThenSectionOrder(section: ToolSection): Comparator<UtilityTool> =
+            compareBy<UtilityTool> { ranks[it.id] ?: Int.MAX_VALUE }.thenBy { section.orderOf(it.id) }
         if (effectiveSectionKey == "pro") {
             val proTools = filtered.filter { ProFeaturePolicy.isProTool(it.id) }
             val sections = toolSections.mapNotNull { section ->
-                val matching = proTools.filter { it.id in section }.sortedBy { section.orderOf(it.id) }
+                val matching = proTools.filter { it.id in section }.sortedWith(byRankThenSectionOrder(section))
                 if (matching.isEmpty()) null else section to matching
             }
             val ungrouped = proTools.filter { tool -> toolSections.none { section -> tool.id in section } }
@@ -228,7 +233,7 @@ internal fun ToolsCatalogue(
             val remaining = if (effectiveSectionKey == null) filtered.filter { it.id !in featuredIds } else filtered
             val sections = toolSections.mapNotNull { section ->
                 if (effectiveSectionKey != null && section.key != effectiveSectionKey) return@mapNotNull null
-                val matching = remaining.filter { it.id in section }.sortedBy { section.orderOf(it.id) }
+                val matching = remaining.filter { it.id in section }.sortedWith(byRankThenSectionOrder(section))
                 if (matching.isEmpty()) null else section to matching
             }
             val ungrouped = if (effectiveSectionKey == null) {
