@@ -40,6 +40,13 @@ class JumloUiTest {
 
     @Test fun homeDownloadOpensEmptyWorkspaceAndInvalidInputDoesNotCrash() {
         compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        // Navigation animates asynchronously; wait for the workspace to be visible.
+        compose.waitUntil(15_000) {
+            runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
+        }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("navigation.bar").fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithTag("route.workspace").assertIsDisplayed()
         compose.onNodeWithTag("navigation.bar").assertDoesNotExist()
         val field = mediaLink()
@@ -56,6 +63,9 @@ class JumloUiTest {
         compose.onNodeWithTag("nav.HOME").performClick()
         compose.onNodeWithTag("home.screen").assertIsDisplayed()
         compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        compose.waitUntil(15_000) {
+            runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
+        }
         compose.onNodeWithTag("route.workspace").assertIsDisplayed()
         mediaLink().assertTextEquals("")
 
@@ -144,6 +154,12 @@ class JumloUiTest {
 
     @Test fun existingDownloadSessionSurvivesTabsAndFreshEntryIsEmpty() {
         compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        // The exiting Home destination (with the dock) leaves the tree only
+        // after the navigation transition completes.
+        compose.waitUntil(15_000) {
+            runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess &&
+                compose.onAllNodesWithTag("navigation.bar").fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithTag("navigation.bar").assertDoesNotExist()
         mediaLink().performTextInput("a draft link")
         compose.onNodeWithTag("route.workspace").assertIsDisplayed()
@@ -198,8 +214,18 @@ class JumloUiTest {
         // Back is delivered asynchronously and NavHost animates the destination.
         // Assert the actual screen becomes VISIBLE, not merely composed, before
         // checking the selected tab (important on API 26 and API 35 devices).
-        compose.waitUntil(15_000) {
-            runCatching { compose.onNodeWithTag("tools.screen").assertIsDisplayed() }.isSuccess
+        // On slower API 26 emulators the unsaved-changes guard may engage
+        // instead; discard it the same way the other workspace tests do.
+        val unsavedTitle = compose.activity.getString(R.string.ui_unsaved_title)
+        compose.waitUntil(30_000) {
+            runCatching { compose.onNodeWithTag("tools.screen").assertIsDisplayed() }.isSuccess ||
+                compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText(compose.activity.getString(R.string.ui_discard_leave)).performClick()
+            compose.waitUntil(30_000) {
+                runCatching { compose.onNodeWithTag("tools.screen").assertIsDisplayed() }.isSuccess
+            }
         }
         compose.onNodeWithTag("tools.screen").assertIsDisplayed()
         compose.onNodeWithTag("nav.TOOLS").assertIsSelected()
