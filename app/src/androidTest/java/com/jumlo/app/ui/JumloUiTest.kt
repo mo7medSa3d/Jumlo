@@ -39,9 +39,7 @@ class JumloUiTest {
     }
 
     @Test fun homeDownloadOpensEmptyWorkspaceAndInvalidInputDoesNotCrash() {
-        compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onRoot().printToLog("JUMLO_TREE")
+        openDownloadWorkspace()
         // Navigation animates asynchronously; wait for the workspace to be visible.
         compose.waitUntil(15_000) {
             runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
@@ -64,7 +62,7 @@ class JumloUiTest {
     @Test fun clipboardPasteKeepsWorkspaceUsableAfterRecoverableInspectionFailure() {
         compose.onNodeWithTag("nav.HOME").performClick()
         compose.onNodeWithTag("home.screen").assertIsDisplayed()
-        compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        openDownloadWorkspace()
         compose.waitUntil(15_000) {
             runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
         }
@@ -155,7 +153,7 @@ class JumloUiTest {
     }
 
     @Test fun existingDownloadSessionSurvivesTabsAndFreshEntryIsEmpty() {
-        compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        openDownloadWorkspace()
         // The exiting Home destination (with the dock) leaves the tree only
         // after the navigation transition completes.
         compose.waitUntil(15_000) {
@@ -190,7 +188,7 @@ class JumloUiTest {
         compose.onNodeWithTag("nav.TOOLS").performClick()
         compose.onNodeWithTag("tools.screen").assertIsDisplayed()
         compose.onNodeWithTag("nav.HOME").performClick()
-        compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        openDownloadWorkspace()
         mediaLink().assertTextEquals("")
     }
 
@@ -279,6 +277,20 @@ class JumloUiTest {
     private fun workspaceList() = compose.onNode(hasScrollToIndexAction() and
         hasAnyAncestor(hasTestTag("route.workspace")) and
         SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+
+    private fun homeList() = compose.onNode(hasScrollToIndexAction() and
+        hasAnyAncestor(hasTestTag("home.screen")) and
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+
+    /**
+     * Scrolls the download quick action to the top of the home list before
+     * tapping. A plain performScrollTo can leave the tile partly behind the
+     * overlaid dock, where the tap lands on the Files tab instead.
+     */
+    private fun openDownloadWorkspace() {
+        homeList().performScrollToNode(hasTestTag("home.action.download"))
+        compose.onNodeWithTag("home.action.download").performClick()
+    }
 
     private fun mediaLink(): SemanticsNodeInteraction {
         val matcher = hasSetTextAction() and hasText(compose.activity.getString(R.string.media_link))
