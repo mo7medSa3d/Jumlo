@@ -40,6 +40,8 @@ class JumloUiTest {
 
     @Test fun homeDownloadOpensEmptyWorkspaceAndInvalidInputDoesNotCrash() {
         compose.onNodeWithTag("home.action.download").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onRoot().printToLog("JUMLO_TREE")
         // Navigation animates asynchronously; wait for the workspace to be visible.
         compose.waitUntil(15_000) {
             runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
