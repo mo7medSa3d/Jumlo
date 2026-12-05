@@ -298,13 +298,12 @@
     <string name="files_dragging_hint">اضغط على مجلد بإصبع آخر لفتحه</string>
     <string name="scan_capture_failed">تعذّر التقاط الصورة. ثبّت يدك وحاول مجدداً.</string>
     <string name="scan_compose_failed">تعذّر إنشاء ملف PDF بحجم A4. تحقّق من مساحة التخزين وحاول مجدداً.</string>
-    <string name="pro_hero_headline">جملو Pro</string>
-    <string name="pro_hero_subheadline">افتح المسح الاحترافي، تفريغ الخلفيات، وأدوات PDF بلا حدود.</string>
+    <string name="pro_hero_headline">استوديو بلا حدود</string>
+    <string name="pro_hero_subheadline">جميع أدوات الذكاء الاصطناعي، الخزنة الخاصة والمظهر الذهبي.</string>
     <string name="pro_best_value">أفضل قيمة</string>
-    <string name="pro_benefit_offline">فتح جميع أدوات المسح وPDF والصور</string>
-    <string name="pro_benefit_ocr">استخراج النصوص العربية والأجنبية</string>
+    <string name="pro_benefit_offline">تفريغ الخلفية، OCR عربي ومسح البطاقة A4</string>
+    <string name="pro_benefit_ocr">التحويل إلى Word وPPTX والتوقيع والطمس</string>
     <string name="pro_benefit_vault">خزنة مجلدات محمية بالبصمة</string>
-    <string name="pro_benefit_privacy" formatted="false">تفريغ الخلفيات وتحديد الشعر بدقة</string>
     <string name="pro_legal_privacy">سياسة الخصوصية</string>
     <string name="pro_legal_terms">شروط الاستخدام</string>
     <string name="pro_terms_body">يفتح جملو Pro جميع الميزات عبر متجر Google Play. يتجدد الاشتراك السنوي تلقائيًا ما لم يُلغَ قبل 24 ساعة من موعد التجديد. باقة مدى الحياة تُدفع مرة واحدة فقط.</string>
@@ -397,8 +396,13 @@
     <string name="pro_upgrade_cta_short">ترقية</string>
     <string name="pro_save_percent_badge">الأفضل قيمة</string>
     <string name="pro_tools_included_title">يفتح الثيم الذهبي + أدوات Pro</string>
-    <string name="home_featured_scan_sub">التقاط وتعديل الحواف تلقائيًا</string>
-    <string name="home_featured_bg_sub">تفريغ ذكي ودقة للشعر</string>
+    <string name="home_featured_scan_sub">التقاط وتحسين وحفظ PDF نقي</string>
+    <string name="home_featured_bg_sub">تفريغ بالذكاء</string>
     <string name="home_quick_actions_title">إجراءات سريعة</string>
     <string name="pro_filter_chip">أدوات Pro</string>
+    <string name="pro_section_capture">المسح والذكاء</string>
+    <string name="pro_section_convert">التحويل</string>
+    <string name="pro_section_pdf">تعديل وحماية PDF</string>
+    <string name="pro_section_images">استوديو الصور</string>
+    <string name="pro_section_files">الملفات والتنزيل</string>
 </resources>

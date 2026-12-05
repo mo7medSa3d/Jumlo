@@ -297,13 +297,12 @@
     <string name="files_dragging_hint">Tap a folder with another finger to open it</string>
     <string name="scan_capture_failed">Could not capture image. Hold steady and try again.</string>
     <string name="scan_compose_failed">Could not create the A4 PDF. Check free storage and try again.</string>
-    <string name="pro_hero_headline">Jumlo Pro</string>
-    <string name="pro_hero_subheadline">Unlock unlimited HD scans, smart cutouts &amp; full PDF tools.</string>
+    <string name="pro_hero_headline">Studio Without Limits</string>
+    <string name="pro_hero_subheadline">Full AI document tools, private Vault &amp; Royal Gold look.</string>
     <string name="pro_best_value">Best Value</string>
-    <string name="pro_benefit_offline">All Scan, PDF &amp; Image tools unlocked</string>
-    <string name="pro_benefit_ocr">Arabic &amp; multi-language OCR</string>
-    <string name="pro_benefit_vault">Biometric Vault private folders</string>
-    <string name="pro_benefit_privacy" formatted="false">HD background removal &amp; hair cutout</string>
+    <string name="pro_benefit_offline">AI cutouts, Arabic OCR &amp; ID Card studio</string>
+    <string name="pro_benefit_ocr">Word &amp; PPTX export, signing &amp; redaction</string>
+    <string name="pro_benefit_vault">Biometric-locked private Vault folders</string>
     <string name="pro_legal_privacy">Privacy Policy</string>
     <string name="pro_legal_terms">Terms of Service</string>
     <string name="pro_terms_body">Jumlo Pro unlocks all features via Google Play Billing. Annual plans renew automatically unless canceled at least 24 hours before renewal in Google Play. Lifetime is a one-time purchase.</string>
@@ -396,8 +395,13 @@
     <string name="pro_upgrade_cta_short">Upgrade</string>
     <string name="pro_save_percent_badge">BEST VALUE</string>
     <string name="pro_tools_included_title">Unlocks Royal Gold theme + Pro tools</string>
-    <string name="home_featured_scan_sub">Capture &amp; auto-crop PDF</string>
-    <string name="home_featured_bg_sub">AI precision &amp; hair cutout</string>
+    <string name="home_featured_scan_sub">Capture, enhance &amp; save clean PDF</string>
+    <string name="home_featured_bg_sub">AI studio cutout</string>
     <string name="home_quick_actions_title">Quick Actions</string>
     <string name="pro_filter_chip">Pro Tools</string>
+    <string name="pro_section_capture">Capture &amp; AI</string>
+    <string name="pro_section_convert">Convert</string>
+    <string name="pro_section_pdf">PDF Studio</string>
+    <string name="pro_section_images">Image Studio</string>
+    <string name="pro_section_files">Files &amp; Download</string>
 </resources>

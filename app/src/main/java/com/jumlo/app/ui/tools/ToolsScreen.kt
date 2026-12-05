@@ -84,22 +84,48 @@ fun ToolsScreen(
     )
 }
 
-/** One catalogue group: a header and the tool IDs it contains. */
-private data class ToolSection(val key: String, val titleEn: String, val titleAr: String, val ids: Set<String>)
+/** One catalogue group: a header and the ordered tool IDs it contains. */
+private data class ToolSection(val key: String, val titleEn: String, val titleAr: String, val ids: List<String>) {
+    private val orderMap: Map<String, Int> = ids.withIndex().associate { it.value to it.index }
+    operator fun contains(id: String): Boolean = id in orderMap
+    fun orderOf(id: String): Int = orderMap[id] ?: Int.MAX_VALUE
+}
 
 /**
- * Sections follow the product brief. Tools outside every section fall into the
- * trailing "All tools" group, so a newly registered tool is never silently hidden.
+ * Play-Store task-first grouping: Capture & AI leads, followed by Convert,
+ * PDF Studio, Image Studio, and Files & Download.
  */
 private val toolSections = listOf(
-    ToolSection("scan", "Scan & Convert", "المسح والتحويل",
-        setOf("scan_doc", "scan_id_card", "pdf_ocr", "pdf_to_docx", "pdf_to_pptx", "office_to_pdf", "pdf_02", "pdf_07", "pdf_long_image")),
-    ToolSection("edit", "PDF Edit & Security", "تحرير وحماية PDF",
-        setOf("pdf_signature", "pdf_stamp", "pdf_03", "pdf_05", "pdf_06", "pdf_04", "pdf_crop", "pdf_compress", "pdf_protect", "pdf_privacy_redact", "pdf_nup", "pdf_01")),
-    ToolSection("optimize", "Images", "الصور",
-        setOf("img_01", "img_02", "img_04", "img_bg_remove", "img_watermark", "img_join")),
-    ToolSection("files", "Files & Download", "الملفات والتنزيل",
-        setOf("dl_media", "file_07", "file_08", "file_batch_rename"))
+    ToolSection(
+        "capture",
+        "Capture & AI",
+        "المسح والذكاء",
+        listOf("scan_doc", "scan_id_card", "img_bg_remove", "pdf_ocr")
+    ),
+    ToolSection(
+        "convert",
+        "Convert",
+        "التحويل",
+        listOf("pdf_to_docx", "pdf_to_pptx", "office_to_pdf", "pdf_02", "pdf_07", "pdf_long_image")
+    ),
+    ToolSection(
+        "edit",
+        "PDF Studio",
+        "تعديل وحماية PDF",
+        listOf("pdf_compress", "pdf_03", "pdf_05", "pdf_04", "pdf_06", "pdf_signature", "pdf_protect", "pdf_crop", "pdf_stamp", "pdf_privacy_redact", "pdf_nup", "pdf_01")
+    ),
+    ToolSection(
+        "optimize",
+        "Image Studio",
+        "استوديو الصور",
+        listOf("img_04", "img_02", "img_01", "img_watermark", "img_join")
+    ),
+    ToolSection(
+        "files",
+        "Files & Download",
+        "الملفات والتنزيل",
+        listOf("dl_media", "file_07", "file_08", "file_batch_rename")
+    )
 )
 
 private fun sectionTitle(section: ToolSection, language: AppLanguage): String =
@@ -183,7 +209,7 @@ internal fun ToolsCatalogue(
     val haptics = rememberAppHaptics()
     val colors = MaterialTheme.colorScheme
     val availableSections = remember(filtered) {
-        toolSections.filter { section -> filtered.any { it.id in section.ids } }
+        toolSections.filter { section -> filtered.any { it.id in section } }
     }
     val effectiveSectionKey = remember(selectedSectionKey, availableSections) {
         if (selectedSectionKey == "pro") "pro"
@@ -193,20 +219,20 @@ internal fun ToolsCatalogue(
         if (effectiveSectionKey == "pro") {
             val proTools = filtered.filter { ProFeaturePolicy.isProTool(it.id) }
             val sections = toolSections.mapNotNull { section ->
-                val matching = proTools.filter { it.id in section.ids }
+                val matching = proTools.filter { it.id in section }.sortedBy { section.orderOf(it.id) }
                 if (matching.isEmpty()) null else section to matching
             }
-            val ungrouped = proTools.filter { tool -> toolSections.none { section -> section.ids.contains(tool.id) } }
+            val ungrouped = proTools.filter { tool -> toolSections.none { section -> tool.id in section } }
             sections to ungrouped
         } else {
             val remaining = if (effectiveSectionKey == null) filtered.filter { it.id !in featuredIds } else filtered
             val sections = toolSections.mapNotNull { section ->
                 if (effectiveSectionKey != null && section.key != effectiveSectionKey) return@mapNotNull null
-                val matching = remaining.filter { it.id in section.ids }
+                val matching = remaining.filter { it.id in section }.sortedBy { section.orderOf(it.id) }
                 if (matching.isEmpty()) null else section to matching
             }
             val ungrouped = if (effectiveSectionKey == null) {
-                remaining.filter { tool -> toolSections.none { section -> section.ids.contains(tool.id) } }
+                remaining.filter { tool -> toolSections.none { section -> tool.id in section } }
             } else emptyList()
             sections to ungrouped
         }
@@ -466,6 +492,14 @@ internal fun ToolTile(
         .testTag("tool.${tool.id}")
     val interactiveModifier = if (onPin == null) baseModifier.clickable(onClick = click)
         else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() })
+    val iconBrush = remember(accent) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                androidx.compose.ui.graphics.lerp(accent, androidx.compose.ui.graphics.Color.White, 0.16f),
+                accent
+            )
+        )
+    }
     Column(
         modifier = interactiveModifier.padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -473,11 +507,14 @@ internal fun ToolTile(
     ) {
         Surface(
             shape = QuietTheme.shapes.iconTile,
-            color = accent,
-            shadowElevation = if (isDark) 0.dp else 1.dp,
-            modifier = Modifier.size(56.dp)
+            color = androidx.compose.ui.graphics.Color.Transparent,
+            shadowElevation = if (isDark) 0.dp else 2.dp,
+            modifier = Modifier.size(56.dp).clip(QuietTheme.shapes.iconTile)
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize().background(iconBrush),
+                contentAlignment = Alignment.Center
+            ) {
                 ToolIcon(
                     tool.id, iconForeground,
                     Modifier.size(27.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")

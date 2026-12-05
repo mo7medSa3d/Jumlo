@@ -173,16 +173,18 @@ fun SettingsScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
-                                Surface(
-                                    shape = QuietTheme.shapes.pill,
-                                    color = pillars.proPrimary
-                                ) {
-                                    Text(
-                                        text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
-                                        style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                                        color = pillars.proOnPrimary,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
+                                if (proEntitlement.isPro) {
+                                    Surface(
+                                        shape = QuietTheme.shapes.pill,
+                                        color = pillars.proPrimary
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.pro_active_pill),
+                                            style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
+                                            color = pillars.proOnPrimary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                             Text(

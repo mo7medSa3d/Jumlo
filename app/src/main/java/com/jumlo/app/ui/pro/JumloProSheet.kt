@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -36,7 +37,6 @@ import com.jumlo.app.data.billing.BillingUiStatus
 import com.jumlo.app.data.billing.JumloBillingManager
 import com.jumlo.app.data.billing.ProEntitlement
 import com.jumlo.app.ui.icons.Icons
-import com.jumlo.app.ui.icons.rounded.AutoAwesome
 import com.jumlo.app.ui.icons.rounded.CheckCircle
 import com.jumlo.app.ui.icons.rounded.Close
 import com.jumlo.app.ui.icons.rounded.DocumentScanner
@@ -70,15 +70,17 @@ fun JumloProSheet(
     val sheetBg = if (isDark) colors.surfaceContainerLow else colors.surfaceContainerLowest
     val topGlow = Brush.verticalGradient(
         listOf(
-            goldBorder.copy(alpha = if (isDark) 0.22f else 0.14f),
+            goldBorder.copy(alpha = if (isDark) 0.18f else 0.11f),
             Color.Transparent
         )
     )
     val buttonGradient = Brush.horizontalGradient(
-        if (isDark) listOf(Color(0xFFFDE68A), Color(0xFFF5B731), Color(0xFFD97706))
-        else listOf(Color(0xFFD97706), Color(0xFFB45309))
+        listOf(
+            lerp(goldPrimary, Color.White, if (isDark) 0.18f else 0.10f),
+            goldPrimary
+        )
     )
-    val buttonTextColor = if (isDark) Color(0xFF1A1100) else Color.White
+    val buttonTextColor = pillars.proOnPrimary
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -114,105 +116,69 @@ fun JumloProSheet(
                         Column(
                             modifier = modifier,
                             horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Column(
+                                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Surface(
-                                    shape = QuietTheme.shapes.iconTile,
-                                    color = goldContainer,
-                                    border = BorderStroke(1.dp, goldBorder.copy(alpha = 0.45f)),
-                                    modifier = Modifier.size(if (centered) 56.dp else 52.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Image(
-                                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(if (centered) 32.dp else 28.dp)
-                                        )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = goldContainer,
+                                        border = BorderStroke(1.dp, goldBorder.copy(alpha = 0.45f)),
+                                        modifier = Modifier.size(if (centered) 52.dp else 48.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Image(
+                                                painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(if (centered) 26.dp else 24.dp)
+                                            )
+                                        }
                                     }
-                                }
-                                if (!centered) {
-                                    Column(
-                                        Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    Surface(
+                                        shape = QuietTheme.shapes.pill,
+                                        color = goldContainer.copy(alpha = 0.72f),
+                                        border = BorderStroke(0.75.dp, goldBorder.copy(alpha = 0.35f))
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.pro_hero_headline),
-                                            style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
-                                            color = colors.onSurface,
-                                            modifier = Modifier.semantics { heading() }
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.pro_hero_subheadline),
-                                            style = QuietTheme.typography.metadata,
-                                            color = colors.onSurfaceVariant
+                                            text = stringResource(R.string.pro_title),
+                                            style = QuietTheme.typography.metadataStrong,
+                                            color = goldOnContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
                                 }
-                            }
-                            if (centered) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.pro_hero_headline),
-                                        style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.onSurface,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.semantics { heading() }
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.pro_hero_subheadline),
-                                        style = QuietTheme.typography.metadata,
-                                        color = colors.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp)
-                                    )
-                                }
+                                Text(
+                                    text = stringResource(R.string.pro_hero_headline),
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.onSurface,
+                                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Text(
+                                    text = stringResource(R.string.pro_hero_subheadline),
+                                    style = QuietTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                                    modifier = if (centered) Modifier.padding(horizontal = 8.dp) else Modifier
+                                )
                             }
 
-                            Surface(
-                                shape = QuietTheme.shapes.card,
-                                color = goldContainer.copy(alpha = if (isDark) 0.55f else 0.45f),
-                                border = BorderStroke(1.dp, goldBorder.copy(alpha = 0.25f)),
-                                modifier = Modifier.fillMaxWidth()
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(buttonGradient),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Rounded.Star, null, tint = buttonTextColor, modifier = Modifier.size(16.dp))
-                                        }
-                                        Text(
-                                            text = stringResource(R.string.pro_benefit_gold_theme),
-                                            style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = colors.onSurface,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    ProBenefitRow(Icons.Rounded.DocumentScanner, stringResource(R.string.pro_benefit_offline), goldContainer, goldOnContainer)
-                                    ProBenefitRow(Icons.Rounded.AutoAwesome, stringResource(R.string.pro_benefit_privacy), goldContainer, goldOnContainer)
-                                    ProBenefitRow(Icons.Rounded.CheckCircle, stringResource(R.string.pro_benefit_ocr), goldContainer, goldOnContainer)
-                                    ProBenefitRow(Icons.Rounded.Lock, stringResource(R.string.pro_benefit_vault), goldContainer, goldOnContainer)
-                                }
+                                ProBenefitRow(Icons.Rounded.Star, stringResource(R.string.pro_benefit_gold_theme), goldContainer, goldPrimary)
+                                ProBenefitRow(Icons.Rounded.DocumentScanner, stringResource(R.string.pro_benefit_offline), goldContainer, goldPrimary)
+                                ProBenefitRow(Icons.Rounded.CheckCircle, stringResource(R.string.pro_benefit_ocr), goldContainer, goldPrimary)
+                                ProBenefitRow(Icons.Rounded.Lock, stringResource(R.string.pro_benefit_vault), goldContainer, goldPrimary)
                             }
                         }
                     }
@@ -350,10 +316,11 @@ fun JumloProSheet(
                                         style = QuietTheme.typography.metadata,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .clip(QuietTheme.shapes.pill)
                                             .clickable { showPrivacy = true }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .padding(horizontal = 8.dp, vertical = 6.dp)
                                     )
                                     Text(
                                         text = "·",
@@ -365,10 +332,11 @@ fun JumloProSheet(
                                         style = QuietTheme.typography.metadata,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .clip(QuietTheme.shapes.pill)
                                             .clickable { showTerms = true }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .padding(horizontal = 8.dp, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -537,20 +505,20 @@ private fun ProBenefitRow(icon: ImageVector, label: String, container: Color, ti
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(container),
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(container.copy(alpha = 0.72f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
         Text(

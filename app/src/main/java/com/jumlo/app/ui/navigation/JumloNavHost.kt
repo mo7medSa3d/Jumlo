@@ -553,35 +553,25 @@ fun JumloNavHost(viewModel:AppViewModel) {
                             val pillars = QuietTheme.pillars
                             Box(
                                 modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .padding(end = 2.dp),
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                                 contentAlignment = androidx.compose.ui.Alignment.Center
                             ) {
                                 Surface(
                                     onClick = { appHaptics.actionClick(); viewModel.connectBilling(); proSheetOpen = true },
                                     shape = androidx.compose.foundation.shape.CircleShape,
                                     color = if (proEntitlement.isPro) pillars.proPrimary else pillars.proContainer,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.65f)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.55f)),
                                     shadowElevation = 1.dp,
                                     modifier = Modifier
-                                        .heightIn(min = 38.dp)
+                                        .size(40.dp)
                                         .pressFeedback()
                                         .testTag("home.pro")
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
                                         androidx.compose.foundation.Image(
                                             painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown_glyph),
                                             contentDescription = stringResource(R.string.pro_title),
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(if (proEntitlement.isPro) R.string.pro_active_pill else R.string.pro_badge_short),
-                                            style = QuietTheme.typography.badge.copy(fontWeight = FontWeight.Bold),
-                                            color = if (proEntitlement.isPro) pillars.proOnPrimary else pillars.proOnContainer
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }

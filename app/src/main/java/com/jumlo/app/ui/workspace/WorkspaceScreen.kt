@@ -432,21 +432,25 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                             val pillars = QuietTheme.pillars
                             Surface(
                                 onClick = onOpenPro,
-                                shape = QuietTheme.shapes.inputField,
-                                color = pillars.proContainer,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.45f)),
+                                shape = QuietTheme.shapes.pill,
+                                color = pillars.proContainer.copy(alpha = 0.65f),
+                                border = androidx.compose.foundation.BorderStroke(0.75.dp, pillars.proBorder.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth().testTag("workspace.pro.banner")
                             ) {
                                 Row(
-                                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Star, null, tint = pillars.proPrimary, modifier = Modifier.size(17.dp))
+                                    androidx.compose.foundation.Image(
+                                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown_glyph),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text(
                                         text = if (proQuotaLeft > 0) stringResource(R.string.pro_trial_remaining, proQuotaLeft)
                                         else stringResource(R.string.pro_trial_exhausted),
-                                        style = QuietTheme.typography.metadataStrong,
+                                        style = QuietTheme.typography.metadata,
                                         color = pillars.proOnContainer,
                                         modifier = Modifier.weight(1f)
                                     )
