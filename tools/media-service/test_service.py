@@ -586,7 +586,7 @@ class ProductionHardeningTest(unittest.TestCase):
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy": "default-src 'none'",
-            "Permissions-Policy": "interest-cohort=()",
+            "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
         }
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=10) as response:
             for name, value in expected.items():
@@ -626,7 +626,7 @@ class ProductionHardeningTest(unittest.TestCase):
             self.assertEqual("nosniff", unauth.exception.headers.get("X-Content-Type-Options"))
             self.assertEqual("no-store", unauth.exception.headers.get("Cache-Control"))
             self.assertEqual("default-src 'none'", unauth.exception.headers.get("Content-Security-Policy"))
-            self.assertEqual("interest-cohort=()", unauth.exception.headers.get("Permissions-Policy"))
+            self.assertEqual("geolocation=(), microphone=(), camera=()", unauth.exception.headers.get("Permissions-Policy"))
         finally:
             unauth.exception.close()
 
@@ -638,7 +638,7 @@ class ProductionHardeningTest(unittest.TestCase):
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy": "default-src 'none'",
-            "Permissions-Policy": "interest-cohort=()",
+            "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
         }
         extract_payload = {
             "id": "demo-1",
@@ -812,7 +812,7 @@ class ProductionHardeningTest(unittest.TestCase):
                     self.assertEqual(401, unauth.exception.code)
                     self.assertEqual(b"", unauth.exception.read())
                     self.assertEqual("default-src 'none'", unauth.exception.headers.get("Content-Security-Policy"))
-                    self.assertEqual("interest-cohort=()", unauth.exception.headers.get("Permissions-Policy"))
+                    self.assertEqual("geolocation=(), microphone=(), camera=()", unauth.exception.headers.get("Permissions-Policy"))
                 finally:
                     unauth.exception.close()
 
@@ -825,7 +825,7 @@ class ProductionHardeningTest(unittest.TestCase):
                     self.assertEqual("application/json", resp.headers.get("Content-Type"))
                     self.assertGreater(int(resp.headers.get("Content-Length") or "0"), 0)
                     self.assertEqual("default-src 'none'", resp.headers.get("Content-Security-Policy"))
-                    self.assertEqual("interest-cohort=()", resp.headers.get("Permissions-Policy"))
+                    self.assertEqual("geolocation=(), microphone=(), camera=()", resp.headers.get("Permissions-Policy"))
 
             server.shutting_down = True
             req = urllib.request.Request(f"http://127.0.0.1:{port}/ready", headers=auth_headers, method="HEAD")
@@ -1169,7 +1169,7 @@ class ProductionHardeningTest(unittest.TestCase):
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy": "default-src 'none'",
-            "Permissions-Policy": "interest-cohort=()",
+            "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
         }
         for headers in ({}, {"Authorization": "Bearer wrong-token"}):
             req = urllib.request.Request(f"http://127.0.0.1:{port}/metrics", headers=headers)

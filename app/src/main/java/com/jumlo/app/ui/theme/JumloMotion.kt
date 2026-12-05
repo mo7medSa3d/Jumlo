@@ -46,13 +46,13 @@ object JumloMotion {
     const val revealTravelPx = 12f
     const val staggerMs = 36L
     const val maxStaggered = 10
-    const val pressDamping = 0.72f
+    const val pressDamping = 0.84f
     const val pressStiffness = 560f
     const val enterDamping = 0.84f
     const val indicatorDamping = 0.78f
     const val fluidDamping = 0.84f
     const val fluidStiffness = 380f
-    const val bouncyDamping = 0.76f
+    const val bouncyDamping = 0.86f
     const val bouncyStiffness = 440f
     const val navDamping = 0.86f
     const val navStiffness = 420f

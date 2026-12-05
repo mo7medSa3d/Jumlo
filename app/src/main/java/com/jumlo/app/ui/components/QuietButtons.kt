@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jumlo.app.R
 import com.jumlo.app.ui.theme.QuietTheme
 import com.jumlo.app.ui.util.rememberAppHaptics
@@ -172,7 +171,7 @@ fun QuietTonalButton(
             Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
         }
-        Text(text = text, style = QuietTheme.typography.metadataStrong.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text = text, style = QuietTheme.typography.button, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -195,6 +194,7 @@ fun QuietSearchBar(
             .then(if (onClickBar != null) Modifier.clip(QuietTheme.shapes.inputField).clickable(role = Role.Button, onClick = onClickBar) else Modifier),
         shape = QuietTheme.shapes.inputField,
         color = pillars.cardSurface,
+        border = BorderStroke(1.dp, pillars.cardBorder),
         shadowElevation = 0.dp
     ) {
         Row(
@@ -237,6 +237,7 @@ fun QuietSearchBar(
                     icon = Icons.Rounded.Close,
                     contentDescription = clearCd,
                     onClick = onClear,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                     size = 48.dp,
                     containerColor = colors.surfaceContainerHighest
                 )

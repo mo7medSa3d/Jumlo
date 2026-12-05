@@ -89,7 +89,7 @@ private val DarkErrorContainer = Color(0xFF4A1806)
 private val DarkOnErrorContainer = Color(0xFFFFD6C7)
 
 object ColorSystems {
-    /** Signature Jumlo palette — Electric Blue (#2E67FF), Deep Navy (#0E142B), crisp #FCFCFC light & true OLED #000000 dark. */
+    /** Signature Jumlo palette — Electric Blue (#2E67FF), Deep Navy (#0E142B), crisp #FCFCFC light & calibrated deep slate dark. */
     val COBALT = ColorSystem(
         key = "COBALT", nameEn = "Cobalt", nameAr = "كوبالت",
         taglineEn = "Electric blue", taglineAr = "أزرق ملكي",
@@ -112,13 +112,13 @@ object ColorSystems {
             errorContainer = LightErrorContainer, onErrorContainer = LightOnErrorContainer
         ),
         dark = SystemScheme(
-            background = Color(0xFF000000), surface = Color(0xFF000000),
-            surfaceDim = Color(0xFF000000), surfaceBright = Color(0xFF26272E),
-            surfaceLowest = Color(0xFF000000), surfaceLow = Color(0xFF0F0F0F),
-            surfaceContainer = Color(0xFF181818), surfaceHigh = Color(0xFF1F2128),
-            surfaceHighest = Color(0xFF26272E),
-            onSurface = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF8A8E9E),
-            outline = Color(0xFF323E62), outlineVariant = Color(0xFF26272E),
+            background = Color(0xFF0E1118), surface = Color(0xFF0E1118),
+            surfaceDim = Color(0xFF0A0D13), surfaceBright = Color(0xFF282E40),
+            surfaceLowest = Color(0xFF090B10), surfaceLow = Color(0xFF151924),
+            surfaceContainer = Color(0xFF1B202E), surfaceHigh = Color(0xFF222839),
+            surfaceHighest = Color(0xFF2B3246),
+            onSurface = Color(0xFFF3F6FC), onSurfaceVariant = Color(0xFFA0A8BC),
+            outline = Color(0xFF626E8C), outlineVariant = Color(0xFF2B3246),
             primary = Color(0xFF5B8CFF), onPrimary = Color(0xFF08112A),
             primaryContainer = Color(0xFF000E39), onPrimaryContainer = Color(0xFFB3C9FF),
             secondary = Color(0xFFFFFFFF), onSecondary = Color(0xFF0E142B),

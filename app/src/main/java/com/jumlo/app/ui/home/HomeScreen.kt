@@ -19,9 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -145,7 +142,7 @@ fun HomeScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
                 @Composable
@@ -183,28 +180,24 @@ fun HomeScreen(
                 }
                 @Composable
                 fun FeaturedStudioCards(deckModifier: Modifier) {
-                    val scanAccent = remember { ToolIconColors.iconColorFor("scan_doc") }
                     val bgAccent = remember { ToolIconColors.iconColorFor("img_bg_remove") }
-                    val scanHeroBrush = Brush.linearGradient(listOf(colors.primary, colors.tertiary))
-                    val bgTileBrush = Brush.verticalGradient(listOf(lerp(bgAccent, Color.White, 0.16f), bgAccent))
                     Row(deckModifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(
                             onClick = onScan,
                             shape = QuietTheme.shapes.heroCard,
-                            color = Color.Transparent,
-                            shadowElevation = 3.dp,
+                            color = colors.primary,
+                            contentColor = colors.onPrimary,
+                            shadowElevation = 2.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 82.dp)
-                                .clip(QuietTheme.shapes.heroCard)
+                                .heightIn(min = 76.dp)
                                 .pressFeedback()
                                 .testTag("home.featured.scan")
                         ) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(scanHeroBrush)
-                                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -243,25 +236,22 @@ fun HomeScreen(
                             shadowElevation = 0.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 82.dp)
+                                .heightIn(min = 76.dp)
                                 .pressFeedback()
                                 .testTag("home.featured.bg")
                         ) {
                             Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Surface(
                                     shape = QuietTheme.shapes.iconTile,
-                                    color = Color.Transparent,
-                                    shadowElevation = 2.dp,
+                                    color = bgAccent,
+                                    shadowElevation = 0.dp,
                                     modifier = Modifier.size(42.dp)
                                 ) {
-                                    Box(
-                                        Modifier.fillMaxSize().background(bgTileBrush),
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    Box(contentAlignment = Alignment.Center) {
                                         ToolIcon("img_bg_remove", ToolIconColors.glyphOn(bgAccent), Modifier.size(21.dp))
                                     }
                                 }
@@ -543,7 +533,7 @@ fun HomeScreen(
                         color = colors.onSurface,
                         modifier = Modifier.weight(1f).semantics { heading() }
                     )
-                    IconButton(onClick = { showConvert = false }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { showConvert = false }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.action_close),
@@ -566,6 +556,7 @@ fun HomeScreen(
                         onClick = { showConvert = false; open(id) },
                         shape = QuietTheme.shapes.inputField,
                         color = pillars.cardSurface,
+                        border = BorderStroke(1.dp, pillars.cardBorder),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
                     ) {
                         Row(
@@ -627,9 +618,6 @@ private fun HomeQuickAction(
     val pillars = QuietTheme.pillars
     val accent = remember(accentToolId) { ToolIconColors.iconColorFor(accentToolId) }
     val iconForeground = remember(accent) { ToolIconColors.glyphOn(accent) }
-    val tileGradient = remember(accent) {
-        Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.16f), accent))
-    }
     Column(
         modifier = modifier
             .clip(QuietTheme.shapes.inputField)
@@ -645,14 +633,11 @@ private fun HomeQuickAction(
         ) {
             Surface(
                 shape = QuietTheme.shapes.iconTile,
-                color = Color.Transparent,
-                shadowElevation = 2.dp,
+                color = accent,
+                shadowElevation = 0.dp,
                 modifier = Modifier.size(54.dp)
             ) {
-                Box(
-                    Modifier.fillMaxSize().background(tileGradient),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     ToolIcon(accentToolId, iconForeground, Modifier.size(25.dp))
                 }
             }

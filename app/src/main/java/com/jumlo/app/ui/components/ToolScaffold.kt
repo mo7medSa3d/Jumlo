@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -79,15 +80,18 @@ fun ToolScaffold(
                 content()
             }
         }
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                bottomActions()
+        Surface(color = QuietTheme.pillars.cardSurface, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                HorizontalDivider(thickness = 1.dp, color = QuietTheme.pillars.cardBorder)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    bottomActions()
+                }
             }
         }
     }
@@ -152,7 +156,7 @@ fun ToolResultScreen(
                 actions.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { action ->
-                            Button(onClick = action.onClick, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Button(onClick = action.onClick, shape = QuietTheme.shapes.button, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                 Icon(action.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(action.label, fontWeight = FontWeight.Medium)

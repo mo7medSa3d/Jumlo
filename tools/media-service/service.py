@@ -99,7 +99,7 @@ _SECURITY_HEADERS = (
     ("Cache-Control", "no-store"),
     ("Referrer-Policy", "no-referrer"),
     ("Content-Security-Policy", "default-src 'none'"),
-    ("Permissions-Policy", "interest-cohort=()"),
+    ("Permissions-Policy", "geolocation=(), microphone=(), camera=()"),
 )
 SERVICE_VERSION = "1.0"
 _VALID_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")

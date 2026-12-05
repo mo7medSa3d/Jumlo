@@ -179,8 +179,8 @@ fun JumloTheme(
                     outlineVariant = Color(0xFFE7D8B1)
                 )
             }
-        } else {
-            val oledDark = baseScheme.copy(
+        } else if (isAmoled) {
+            baseScheme.copy(
                 background = Color.Black,
                 surface = Color.Black,
                 surfaceDim = Color.Black,
@@ -192,20 +192,8 @@ fun JumloTheme(
                 surfaceContainerHighest = Color(0xFF26272E),
                 outlineVariant = Color(0xFF26272E)
             )
-            if (isAmoled) oledDark
-            else if (darkTheme) oledDark
-            else baseScheme.copy(
-                background = Color(0xFFF2F4F8),
-                surface = Color(0xFFF2F4F8),
-                surfaceDim = Color(0xFFE6EAF2),
-                surfaceBright = Color(0xFFFFFFFF),
-                surfaceContainerLowest = Color(0xFFFFFFFF),
-                surfaceContainerLow = Color(0xFFFFFFFF),
-                surfaceContainer = Color(0xFFE8ECF4),
-                surfaceContainerHigh = Color(0xFFDFE4EE),
-                surfaceContainerHighest = Color(0xFFD5DCE8),
-                outlineVariant = Color(0xFFDFE3EC)
-            )
+        } else {
+            baseScheme
         }
     }
 
@@ -234,12 +222,12 @@ fun JumloTheme(
             )
         } else {
             basePillars.copy(
-                cardSurface = if (darkTheme) Color(0xFF0F0F0F) else Color(0xFFFFFFFF),
-                cardBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFDFE3EC),
+                cardSurface = colorScheme.surfaceContainerLow,
+                cardBorder = colorScheme.outlineVariant,
                 primaryActionBackground = colorScheme.primary,
                 primaryActionText = colorScheme.onPrimary,
-                dockSurface = if (darkTheme) Color(0xFF121216) else Color(0xFFFFFFFF),
-                dockBorder = if (darkTheme) Color(0xFF26272E) else Color(0xFFE2E6EF),
+                dockSurface = if (darkTheme) colorScheme.surfaceContainer else colorScheme.surfaceContainerLowest,
+                dockBorder = colorScheme.outlineVariant,
                 activePillContainer = colorScheme.primaryContainer,
                 activePillContent = colorScheme.onPrimaryContainer,
                 proPrimary = proPrimary,

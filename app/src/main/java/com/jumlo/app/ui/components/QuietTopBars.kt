@@ -89,10 +89,11 @@ fun QuietRootTopBar(
                     icon = Icons.Rounded.Settings,
                     contentDescription = stringResource(R.string.settings_title),
                     onClick = onSettingsClick,
+                    size = 48.dp,
                     containerColor = colors.surfaceContainer
                 )
             }
-            HorizontalDivider(thickness = 1.dp, color = pillars.cardBorder.copy(alpha = 0.65f))
+            HorizontalDivider(thickness = 1.dp, color = pillars.cardBorder)
         }
     }
 }
@@ -143,6 +144,7 @@ fun QuietWorkspaceTopBar(
                         icon = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = backCd,
                         onClick = onBack,
+                        size = 48.dp,
                         containerColor = colors.surfaceContainer
                     )
                     toolId?.let { id ->
@@ -203,12 +205,13 @@ fun QuietWorkspaceTopBar(
                             icon = Icons.Rounded.MoreVert,
                             contentDescription = moreCd,
                             onClick = onMoreClick,
+                            size = 48.dp,
                             containerColor = colors.surfaceContainer
                         )
                     }
                 }
             }
-
+            HorizontalDivider(thickness = 1.dp, color = pillars.cardBorder)
         }
     }
 }

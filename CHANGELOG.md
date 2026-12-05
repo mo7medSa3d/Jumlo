@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Design-System Refresh & Release Hardening
+
+### Changed & Hardened
+- **UI/UX design-system refresh:** Separated Charcoal Dark and AMOLED dark themes while preserving all 4 surface systems, enabled tabular numerals (`tnum`), increased Arabic RTL line height to `1.50x`, adopted Material 3 Standard motion, and enforced 48dp minimum touch targets with keyboard focus ripples.
+- **Release hardening:** Added root `.env.example` covering Android SDK, release signing, and companion media-service variables with safe placeholders; aligned CI contract and media-service test gates; and hardened companion service security headers.
+
 ## 2026-11-25 — iOS 27 Viewer, PDF Markup, Motion/Sound & Build Hygiene
 
 ### Added & Updated

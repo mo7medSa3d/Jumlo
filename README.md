@@ -73,7 +73,7 @@ Product flavors (`distribution` dimension):
 
 ```sh
 # Standalone Python contract suites (no bytecode writes)
-PYTHONDONTWRITEBYTECODE=1 bash -c 'for t in scripts/test*.py scripts/tests/test*.py; do python3 "$t"; done'
+PYTHONDONTWRITEBYTECODE=1 bash -c 'set -e; for t in scripts/test*.py scripts/tests/test*.py; do python3 "$t"; done'
 
 # Companion media service unit tests
 PYTHONDONTWRITEBYTECODE=1 python3 tools/media-service/test_service.py

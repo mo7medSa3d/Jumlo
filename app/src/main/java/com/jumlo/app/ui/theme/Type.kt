@@ -56,7 +56,8 @@ data class QuietPrecisionTypography(
         fontFamily = IbmPlexSansFont,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        fontFeatureSettings = "tnum"
     ),
     val button: TextStyle = TextStyle(
         fontFamily = IbmPlexSansFont,
@@ -69,13 +70,15 @@ data class QuietPrecisionTypography(
         fontFamily = IbmPlexSansFont,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
-        lineHeight = 18.sp
+        lineHeight = 18.sp,
+        fontFeatureSettings = "tnum"
     ),
     val metadataStrong: TextStyle = TextStyle(
         fontFamily = IbmPlexSansFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
-        lineHeight = 18.sp
+        lineHeight = 18.sp,
+        fontFeatureSettings = "tnum"
     ),
     val navigation: TextStyle = TextStyle(
         fontFamily = IbmPlexSansFont,
@@ -88,7 +91,8 @@ data class QuietPrecisionTypography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.3.sp
+        letterSpacing = 0.3.sp,
+        fontFeatureSettings = "tnum"
     )
 )
 
@@ -96,8 +100,8 @@ val DefaultQuietTypography = QuietPrecisionTypography()
 
 val Material3Typography = Typography(
     displaySmall = DefaultQuietTypography.display,
-    headlineLarge = DefaultQuietTypography.screenTitle,
-    headlineSmall = DefaultQuietTypography.screenTitle,
+    headlineLarge = DefaultQuietTypography.screenTitle.copy(fontSize = 28.sp, lineHeight = 34.sp),
+    headlineSmall = DefaultQuietTypography.screenTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
     titleLarge = DefaultQuietTypography.sectionTitle,
     titleMedium = DefaultQuietTypography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
     titleSmall = DefaultQuietTypography.metadataStrong,
@@ -118,7 +122,7 @@ val IbmPlexSansArabicFont = FontFamily(
 )
 
 private fun TextStyle.adaptForLocale(family: FontFamily, isArabic: Boolean): TextStyle =
-    if (isArabic) copy(fontFamily = family, letterSpacing = 0.sp, lineHeight = (fontSize.value * 1.42f).sp)
+    if (isArabic) copy(fontFamily = family, letterSpacing = 0.sp, lineHeight = (fontSize.value * 1.50f).sp)
     else copy(fontFamily = family)
 
 fun QuietPrecisionTypography.withFont(family: FontFamily, isArabic: Boolean = family == IbmPlexSansArabicFont) = copy(

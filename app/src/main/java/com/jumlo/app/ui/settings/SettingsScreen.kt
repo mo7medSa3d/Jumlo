@@ -17,10 +17,6 @@ import com.jumlo.app.ui.icons.automirrored.rounded.ChevronRight
 import com.jumlo.app.ui.icons.rounded.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +46,7 @@ import com.jumlo.app.ui.theme.ColorSystems
 import com.jumlo.app.ui.theme.QuietTheme
 import com.jumlo.app.ui.theme.settingsIconStyleFor
 
-private val SIMPLE_THEMES = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+private val SIMPLE_THEMES = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.AMOLED)
 
 private fun areNotificationsGranted(context: Context): Boolean {
     val managerEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -124,24 +120,17 @@ fun SettingsScreen(
         ) {
             item("pro-banner", contentType = "pro") {
                 val pillars = QuietTheme.pillars
-                val proBg = Brush.horizontalGradient(
-                    listOf(
-                        pillars.proContainer.copy(alpha = 0.85f),
-                        pillars.proContainer
-                    )
-                )
                 Surface(
                     onClick = { proSheetOpen = true },
                     shape = QuietTheme.shapes.heroCard,
-                    color = Color.Transparent,
+                    color = pillars.proContainer,
                     border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.50f)),
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth().clip(QuietTheme.shapes.heroCard).testTag("settings.pro")
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth().testTag("settings.pro")
                 ) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(proBg)
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -219,7 +208,7 @@ fun SettingsScreen(
                     }
                     PreferenceRow(
                         stringResource(R.string.pref_theme),
-                        themeLabel(if (settings.themeMode == ThemeMode.AMOLED) ThemeMode.DARK else settings.themeMode),
+                        themeLabel(settings.themeMode),
                         Icons.Rounded.DarkMode,
                         { panel = "theme" },
                         Modifier.testTag("settings.theme"),
@@ -288,8 +277,7 @@ fun SettingsScreen(
     }
     when (panel) {
         "theme" -> {
-            val effectiveTheme = if (settings.themeMode == ThemeMode.AMOLED) ThemeMode.DARK else settings.themeMode
-            val currentIdx = SIMPLE_THEMES.indexOf(effectiveTheme).coerceAtLeast(0)
+            val currentIdx = SIMPLE_THEMES.indexOf(settings.themeMode).coerceAtLeast(0)
             ChoiceDialog(
                 stringResource(R.string.pref_theme),
                 SIMPLE_THEMES.map { themeLabel(it) },
@@ -317,9 +305,9 @@ fun SettingsScreen(
         "cache" -> AlertDialog(onDismissRequest = { panel = null },
             title = { Text(stringResource(R.string.modern_clear_cache), modifier = Modifier.semantics { heading() }) },
             text = { Text(stringResource(R.string.pref_clear_temporary_body)) },
-            confirmButton = { TextButton(enabled = !busy, onClick = { panel = null; viewModel.cleanTemporary() }) {
+            confirmButton = { TextButton(enabled = !busy, onClick = { panel = null; viewModel.cleanTemporary() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.pref_clear)) } },
-            dismissButton = { TextButton(onClick = { panel = null }) { Text(stringResource(R.string.action_cancel)) } })
+            dismissButton = { TextButton(onClick = { panel = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) } })
     }
     LaunchedEffect(Unit) { viewModel.connectBilling() }
     LaunchedEffect(proSheetOpen) { if (proSheetOpen) viewModel.connectBilling() }

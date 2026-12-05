@@ -54,7 +54,7 @@ import com.jumlo.app.ui.components.QuietIconTile
         modifier = modifier.fillMaxWidth(),
         shape = QuietTheme.shapes.card,
         color = pillars.cardSurface,
-        border = BorderStroke(0.5.dp, pillars.cardBorder),
+        border = BorderStroke(1.dp, pillars.cardBorder),
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth(), content = content)
@@ -64,8 +64,8 @@ import com.jumlo.app.ui.components.QuietIconTile
 @Composable internal fun PreferenceGroupDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 62.dp, end = 14.dp),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        thickness = 0.75.dp,
+        color = QuietTheme.pillars.cardBorder.copy(alpha = 0.6f)
     )
 }
 
@@ -129,6 +129,7 @@ import com.jumlo.app.ui.components.QuietIconTile
                 }),
             shape = shape,
             color = if (destructive) colors.errorContainer.copy(alpha = 0.24f) else pillars.cardSurface,
+            border = BorderStroke(1.dp, pillars.cardBorder),
             shadowElevation = 0.dp
         ) { rowContent() }
     }
@@ -188,6 +189,7 @@ import com.jumlo.app.ui.components.QuietIconTile
                 .toggleable(value = checked, role = Role.Switch, onValueChange = onToggle),
             shape = shape,
             color = pillars.cardSurface,
+            border = BorderStroke(1.dp, pillars.cardBorder),
             shadowElevation = 0.dp
         ) { rowContent() }
     }
@@ -196,7 +198,7 @@ import com.jumlo.app.ui.components.QuietIconTile
 @Composable internal fun InfoDialog(title: String, body: String, onDismiss: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title, modifier = Modifier.semantics { heading() }) },
         text = { Text(body, Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.account_done)) } })
+        confirmButton = { TextButton(onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.account_done)) } })
 }
 
 @Composable fun PrivacyDialog(onDismiss: () -> Unit) = InfoDialog(
@@ -243,8 +245,8 @@ import com.jumlo.app.ui.components.QuietIconTile
         }
     }, confirmButton = {
         Row {
-            if(onClean!=null) TextButton(onClean) {Text(stringResource(R.string.pref_clear_temporary))}
-            TextButton(onDismiss) { Text(stringResource(R.string.account_done)) }
+            if(onClean!=null) TextButton(onClean, modifier = Modifier.heightIn(min = 48.dp)) {Text(stringResource(R.string.pref_clear_temporary))}
+            TextButton(onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.account_done)) }
         }
     })
 }

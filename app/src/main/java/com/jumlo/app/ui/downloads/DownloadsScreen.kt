@@ -3,6 +3,7 @@ package com.jumlo.app.ui.downloads
 import com.jumlo.app.ui.util.rememberAppHaptics
 import com.jumlo.app.ui.theme.QuietTheme
 import com.jumlo.app.ui.theme.pressFeedback
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import com.jumlo.app.ui.icons.Icons
 import com.jumlo.app.ui.icons.rounded.Download
@@ -73,6 +74,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
             Surface(
                 shape = QuietTheme.shapes.heroCard,
                 color = pillars.cardSurface,
+                border = BorderStroke(1.dp, pillars.cardBorder),
                 shadowElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -137,7 +139,8 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
                                     modifier = buttonModifier.heightIn(min = 52.dp).pressFeedback(),
                                     shape = QuietTheme.shapes.button,
                                     color = colors.surfaceContainer,
-                                    contentColor = colors.onSurface
+                                    contentColor = colors.onSurface,
+                                    border = BorderStroke(1.dp, pillars.cardBorder)
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -233,7 +236,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
                         haptics.secondaryAction()
                         activeDownloads.filter {it.request.id in selected}.forEach {vm.cancel(it.request.id)}
                         selecting=false;selected=emptySet()
-                    },enabled=selected.isNotEmpty()) {Text(stringResource(R.string.ui_cancel_selected,selected.size))}
+                    },enabled=selected.isNotEmpty(),modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.ui_cancel_selected,selected.size))}
                 }
             }
             items(activeDownloads,key={it.request.id},contentType={"active-transfer"}) {job->
@@ -315,7 +318,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
                 Text(stringResource(R.string.jumlo_activity_summary, activeJobs.size, availableOutputs.size),
                     style=QuietTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
                 if(selectedJob!=null && onShowAll!=null) {
-                    TextButton(onClick=onShowAll) {
+                    TextButton(onClick=onShowAll,modifier=Modifier.heightIn(min=48.dp)) {
                         Text(stringResource(R.string.ui_all),style=QuietTheme.typography.metadataStrong)
                     }
                 }
@@ -452,6 +455,7 @@ internal fun CompletedResultCard(
     Surface(
         shape = QuietTheme.shapes.heroCard,
         color = pillars.cardSurface,
+        border = BorderStroke(1.dp, pillars.cardBorder),
         shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth().testTag("completion.result.card")
     ) {

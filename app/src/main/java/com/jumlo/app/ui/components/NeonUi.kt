@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import com.jumlo.app.ui.icons.Icons
@@ -61,7 +62,7 @@ fun NeonPanel(
         shape = QuietTheme.shapes.card,
         color = accent?.let { ToolPalette.mix(pillars.cardSurface, it, .04f) }
             ?: pillars.cardSurface,
-        border = null,
+        border = BorderStroke(1.dp, pillars.cardBorder),
         shadowElevation = 0.dp
     ) {
         Column(
@@ -114,7 +115,7 @@ fun NeonToolTile(
             .heightIn(min = if (compact) 116.dp else 126.dp),
         shape = QuietTheme.shapes.innerPanel,
         color = pillars.cardSurface,
-        border = null,
+        border = BorderStroke(1.dp, pillars.cardBorder),
         shadowElevation = 0.dp
     ) {
         Column(
@@ -209,13 +210,14 @@ fun NeonOutputPreview(
     }
     DisposeOwnedPreviewBitmap(pdfBitmap)
     val renderedPdf = pdfBitmap
+    val hasPdfPreview = isPdf && renderedPdf != null && !renderedPdf.isRecycled
     BoxWithConstraints(
         modifier = modifier
             .clip(QuietTheme.shapes.thumbnail)
             .background(tileBg),
         contentAlignment = Alignment.Center
     ) {
-        val showCornerBadge = maxWidth >= 64.dp
+        val showCornerBadge = maxWidth >= 64.dp && !isImage && !hasPdfPreview
         when {
             isImage -> {
                 val request = remember(context, output.uri) {

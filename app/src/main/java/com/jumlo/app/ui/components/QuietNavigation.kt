@@ -2,6 +2,7 @@ package com.jumlo.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
@@ -83,11 +85,7 @@ fun JumloNavigationBar(
     } else {
         pillars.dockBorder.copy(alpha = 0.95f)
     }
-    val activePillBg = if (isDark) {
-        colors.primary.copy(alpha = 0.22f)
-    } else {
-        colors.primaryContainer.copy(alpha = 0.85f)
-    }
+    val activePillBg = pillars.activePillContainer
 
     Surface(
         modifier = modifier
@@ -110,14 +108,9 @@ fun JumloNavigationBar(
                 val active = destination == selectedTab
                 val label = if (language.isRtl) destination.labelAr else destination.labelEn
                 val iconScaleState = animateFloatAsState(
-                    targetValue = if (active) 1.08f else 0.94f,
-                    animationSpec = JumloMotion.bouncySpring(reduced),
+                    targetValue = if (active) 1.04f else 0.94f,
+                    animationSpec = if (reduced) snap() else JumloMotion.fluidSpring(reduced),
                     label = "nav-icon-scale-${destination.name}"
-                )
-                val iconLiftState = animateFloatAsState(
-                    targetValue = if (active && !reduced) -1.5f else 0f,
-                    animationSpec = JumloMotion.fluidSpring(reduced),
-                    label = "nav-icon-lift-${destination.name}"
                 )
                 val interactionSource = remember { MutableInteractionSource() }
                 val tintState = animateColorAsState(
@@ -139,7 +132,7 @@ fun JumloNavigationBar(
                         .drawBehind { drawRect(pillBgState.value) }
                         .clickable(
                             interactionSource = interactionSource,
-                            indication = null,
+                            indication = ripple(bounded = true),
                             onClick = {
                                 haptics.navigationTab()
                                 onSelectTab(destination)
@@ -159,8 +152,7 @@ fun JumloNavigationBar(
                         showLabels = showLabels,
                         labelStyle = if (active) activeLabelStyle else inactiveLabelStyle,
                         tintState = tintState,
-                        iconScaleState = iconScaleState,
-                        iconLiftState = iconLiftState
+                        iconScaleState = iconScaleState
                     )
                 }
             }
@@ -175,8 +167,7 @@ private fun NavigationTabContent(
     showLabels: Boolean,
     labelStyle: TextStyle,
     tintState: State<Color>,
-    iconScaleState: State<Float>,
-    iconLiftState: State<Float>
+    iconScaleState: State<Float>
 ) {
     // Scope tintState.value reads to this tab cell so color animation frames do not recompose JumloNavigationBar.
     val tint = tintState.value
@@ -198,7 +189,6 @@ private fun NavigationTabContent(
                         val s = iconScaleState.value
                         scaleX = s
                         scaleY = s
-                        translationY = iconLiftState.value
                     }
             )
         }

@@ -34,13 +34,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -90,22 +88,34 @@ fun QuietHero(
     icon: ImageVector = Icons.Rounded.Bolt,
     onClick: (() -> Unit)? = null
 ) {
-    val system = com.jumlo.app.ui.theme.LocalColorSystem.current
-    val brush = remember(system) { Brush.linearGradient(listOf(system.splashStart, system.splashMid, system.splashEnd)) }
-    Box(
+    val colors = MaterialTheme.colorScheme
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(QuietTheme.shapes.card)
-            .background(brush)
-            .then(if (onClick != null) Modifier.pressFeedback().clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(QuietTheme.spacing.cardInteriorPadding + 4.dp)
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(QuietTheme.shapes.card)
+                        .pressFeedback()
+                        .clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            ),
+        shape = QuietTheme.shapes.card,
+        color = colors.primaryContainer,
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.25f)),
+        shadowElevation = 0.dp
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(QuietTheme.spacing.cardInteriorPadding + 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = title,
                     style = QuietTheme.typography.screenTitle,
-                    color = Color.White,
+                    color = colors.onPrimaryContainer,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() }
@@ -113,7 +123,7 @@ fun QuietHero(
                 Text(
                     text = subtitle,
                     style = QuietTheme.typography.metadata,
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = colors.onPrimaryContainer.copy(alpha = 0.88f),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -123,10 +133,10 @@ fun QuietHero(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(QuietTheme.shapes.inputField)
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(colors.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(icon, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(28.dp))
             }
         }
     }
@@ -176,6 +186,8 @@ fun QuietStateCard(
     icon: ImageVector = Icons.Rounded.Info
 ) {
     val colors = MaterialTheme.colorScheme
+    val iconTint = if (isError) colors.onErrorContainer else colors.onPrimaryContainer
+    val iconContainer = if (isError) colors.error.copy(alpha = 0.14f) else colors.primaryContainer
     QuietCard(
         modifier = modifier
             .fillMaxWidth()
@@ -189,8 +201,8 @@ fun QuietStateCard(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuietIconTile(
                         icon = if (isError) Icons.Rounded.Warning else icon,
-                        tint = if (isError) colors.onErrorContainer else colors.primary,
-                        container = if (isError) colors.errorContainer else colors.primaryContainer,
+                        tint = iconTint,
+                        container = iconContainer,
                         size = 44.dp
                     )
                     Text(text = title, modifier = Modifier.semantics { heading() },
@@ -205,8 +217,8 @@ fun QuietStateCard(
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuietIconTile(
                         icon = if (isError) Icons.Rounded.Warning else icon,
-                        tint = if (isError) colors.onErrorContainer else colors.primary,
-                        container = if (isError) colors.errorContainer else colors.primaryContainer,
+                        tint = iconTint,
+                        container = iconContainer,
                         size = 44.dp
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -222,12 +234,15 @@ fun QuietStateCard(
             }
         }
         if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(4.dp))
             QuietTonalButton(
                 text = actionLabel,
                 onClick = onAction,
                 containerColor = if (isError) colors.error else colors.primary,
                 contentColor = if (isError) colors.onError else colors.onPrimary,
-                modifier = Modifier.align(Alignment.End)
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             )
         }
     }

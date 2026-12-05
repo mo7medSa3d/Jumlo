@@ -17,7 +17,7 @@
     <string name="msg_choose_files">Choose the files required for this tool.</string>
     <string name="msg_choose_folder">Choose a device folder first.</string>
     <string name="msg_access_lost">File access was lost. Select the file or folder again.</string>
-    <string name="msg_provider_unavailable">This folder doesn\'t allow that action. Choose another destination.</string>
+    <string name="msg_provider_unavailable">This folder does not allow that action. Choose another destination.</string>
     <string name="msg_no_viewer">Could not open this file. Check file access and that a compatible app is installed.</string>
     <string name="msg_preview_unavailable">Preview unavailable for this file. Open it in another app to view.</string>
     <string name="msg_size_limit">The operation could not complete with the resources available on this device. Check free storage or try lower image resolution. Your original was preserved.</string>
@@ -33,7 +33,7 @@
     <string name="msg_one_file">Choose exactly one file for this tool.</string>
     <string name="msg_unsupported_social_platform">This video page cannot be downloaded with the available engine. Try a direct media link or another supported source.</string>
     <string name="msg_http_401">This link requires sign-in (HTTP 401). Use a public link or enable link sharing, then retry.</string>
-    <string name="msg_drive_token_missing">Sign in with Google or paste an access token first — Drive downloads need an account. A public “Anyone with the link” file can also be downloaded with the Downloads tool.</string>
+    <string name="msg_drive_token_missing">Sign in with Google or paste an access token first. Drive downloads need an account. A public “Anyone with the link” file can also be downloaded with the Downloads tool.</string>
     <string name="msg_drive_token_expired">Your Google sign-in expired or was rejected. Sign in again, then retry.</string>
     <string name="msg_drive_signin_cancelled">Google sign-in was cancelled, so nothing was downloaded. Sign in or paste a token, then retry.</string>
     <string name="msg_http_403">Access to this link is restricted or expired (HTTP 403). If using Google Drive, set sharing to \"Anyone with the link\".</string>
@@ -78,7 +78,7 @@
     <string name="jumlo_custom_paper">Custom dimensions</string>
     <string name="msg_pdf_not_compressible">This PDF cannot be made smaller without lowering content quality. Your original file is unchanged.</string>
     <string name="msg_pdf_compression_partial">Some pages could not be re-compressed. The rest of the document was compressed and saved.</string>
-    <string name="msg_pdf_compression_failed">Couldn\'t re-compress images in this PDF. Your original file is unchanged — try a different quality level or another file.</string>
+    <string name="msg_pdf_compression_failed">Could not re-compress images in this PDF. Your original file is unchanged. Try a different quality level or another file.</string>
     <string name="jumlo_page_editor_title">Edit pages</string>
     <string name="jumlo_page_editor_hint">Tap to select, hold and drag to reorder</string>
     <string name="jumlo_page_count">Pages: %1$d</string>

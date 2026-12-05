@@ -2,7 +2,6 @@ package com.jumlo.app.ui.tools
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -21,8 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -270,6 +269,7 @@ internal fun ToolsCatalogue(
                         selectedLabelColor = colors.onPrimaryContainer
                     )
                     val activeChipBorder = remember(colors.primary) { BorderStroke(1.dp, colors.primary.copy(alpha = 0.25f)) }
+                    val inactiveChipBorder = remember(pillars.cardBorder) { BorderStroke(1.dp, pillars.cardBorder) }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item("cat-all", contentType = "category-chip") {
                             val active = effectiveSectionKey == null
@@ -278,7 +278,7 @@ internal fun ToolsCatalogue(
                                 onClick = { haptics.selectionToggle(); selectedSectionKey = null },
                                 shape = QuietTheme.shapes.pill,
                                 colors = chipColors,
-                                border = if (active) activeChipBorder else null,
+                                border = if (active) activeChipBorder else inactiveChipBorder,
                                 label = { Text(stringResource(R.string.ui_all), style = QuietTheme.typography.metadataStrong) }
                             )
                         }
@@ -317,7 +317,7 @@ internal fun ToolsCatalogue(
                                 onClick = { haptics.selectionToggle(); selectedSectionKey = if (active) null else section.key },
                                 shape = QuietTheme.shapes.pill,
                                 colors = chipColors,
-                                border = if (active) activeChipBorder else null,
+                                border = if (active) activeChipBorder else inactiveChipBorder,
                                 label = { Text(sectionTitle(section, language), style = QuietTheme.typography.metadataStrong) }
                             )
                         }
@@ -469,92 +469,89 @@ internal fun ToolTile(
     val baseModifier = modifier
         .fillMaxWidth()
         .pressFeedback()
-        .clip(QuietTheme.shapes.card)
+        .clip(QuietTheme.shapes.innerPanel)
         .testTag("tool.${tool.id}")
     val interactiveModifier = if (onPin == null) baseModifier.clickable(onClick = click)
         else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() })
-    val iconBrush = remember(accent) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(
-                androidx.compose.ui.graphics.lerp(accent, androidx.compose.ui.graphics.Color.White, 0.16f),
-                accent
-            )
-        )
-    }
-    Column(
-        modifier = interactiveModifier.padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        shape = QuietTheme.shapes.innerPanel,
+        color = pillars.cardSurface,
+        border = BorderStroke(1.dp, pillars.cardBorder),
+        shadowElevation = if (isDark) 0.dp else 1.dp,
+        modifier = interactiveModifier
     ) {
-        Box(
-            modifier = Modifier.size(62.dp),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = QuietTheme.shapes.iconTile,
-                color = androidx.compose.ui.graphics.Color.Transparent,
-                shadowElevation = if (isDark) 0.dp else 2.dp,
-                modifier = Modifier.size(56.dp).clip(QuietTheme.shapes.iconTile)
+            Box(
+                modifier = Modifier.size(60.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    Modifier.fillMaxSize().background(iconBrush),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ToolIcon(
-                        tool.id, iconForeground,
-                        Modifier.size(27.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
-                    )
-                }
-            }
-            if (isPinned) {
                 Surface(
-                    shape = CircleShape,
-                    color = colors.primaryContainer,
-                    border = BorderStroke(1.25.dp, colors.background),
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.align(Alignment.TopStart).size(18.dp)
+                    shape = QuietTheme.shapes.iconTile,
+                    color = accent,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.size(54.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(10.dp)
+                        ToolIcon(
+                            tool.id, iconForeground,
+                            Modifier.size(26.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
                         )
                     }
                 }
-            }
-            if (showProBadge) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillars.proContainer,
-                    border = BorderStroke(1.25.dp, colors.background),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(20.dp)
-                        .testTag("tool.pro.${tool.id}")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
-                            contentDescription = stringResource(R.string.pro_badge_short),
-                            modifier = Modifier.size(12.dp)
-                        )
+                if (isPinned) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.primaryContainer,
+                        border = BorderStroke(1.25.dp, pillars.cardSurface),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.align(Alignment.TopStart).size(18.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(10.dp)
+                            )
+                        }
+                    }
+                }
+                if (showProBadge) {
+                    Surface(
+                        shape = CircleShape,
+                        color = pillars.proContainer,
+                        border = BorderStroke(1.25.dp, pillars.cardSurface),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(20.dp)
+                            .testTag("tool.pro.${tool.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                contentDescription = stringResource(R.string.pro_badge_short),
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
                     }
                 }
             }
+            Text(
+                shortToolLabel(tool, language),
+                color = colors.onSurface,
+                style = QuietTheme.typography.metadataStrong,
+                textAlign = TextAlign.Center,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-        Text(
-            shortToolLabel(tool, language),
-            color = colors.onSurface,
-            style = QuietTheme.typography.metadataStrong,
-            textAlign = TextAlign.Center,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
