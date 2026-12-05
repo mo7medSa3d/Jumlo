@@ -399,9 +399,4 @@
     <string name="home_featured_bg_sub">AI studio cutout</string>
     <string name="home_quick_actions_title">Quick Actions</string>
     <string name="pro_filter_chip">Pro Tools</string>
-    <string name="pro_section_capture">Capture &amp; AI</string>
-    <string name="pro_section_convert">Convert</string>
-    <string name="pro_section_pdf">PDF Studio</string>
-    <string name="pro_section_images">Image Studio</string>
-    <string name="pro_section_files">Files &amp; Download</string>
 </resources>

@@ -181,7 +181,7 @@ fun Modifier.pressFeedback(): Modifier = composed {
             try { waitForUpOrCancellation() } finally { pressed = false }
         }
     }.graphicsLayer {
-        val s = scaleState.value
+        val s = scaleState.value.coerceIn(0.92f, 1.0f)
         scaleX = s
         scaleY = s
         alpha = brightnessState.value

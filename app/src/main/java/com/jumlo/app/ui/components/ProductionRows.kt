@@ -70,16 +70,25 @@ fun formatOutputSizeSummary(output: OutputRecord): String {
     val haptics=rememberAppHaptics()
     val rowColors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
+    val interactive = selection != null || onOpen != null
     Surface(
-        modifier = rowModifier.then(if(selection!=null || onOpen!=null) Modifier.pressFeedback().clip(QuietTheme.shapes.card).combinedClickable(
-            onClick={haptics.actionClick();if(selection!=null) onSelect?.invoke() else onOpen?.invoke()},
-            onLongClick=onLongClick
-        ).semantics { if(selection!=null) { selected=selection; role=Role.Checkbox } } else Modifier),
+        modifier = rowModifier
+            .then(if (interactive) Modifier.pressFeedback().semantics {
+                if (selection != null) { selected = selection; role = Role.Checkbox }
+            } else Modifier),
         shape = QuietTheme.shapes.card,
         color = if(selection==true) rowColors.primaryContainer else pillars.cardSurface,
         border = if(selection==true) BorderStroke(1.5.dp, rowColors.primary) else null,
         shadowElevation = 0.dp
     ) {
+        Box(
+            Modifier.fillMaxWidth().then(
+                if (interactive) Modifier.combinedClickable(
+                    onClick = { haptics.actionClick(); if (selection != null) onSelect?.invoke() else onOpen?.invoke() },
+                    onLongClick = onLongClick
+                ) else Modifier
+            )
+        ) {
         Row(Modifier.fillMaxWidth().padding(start=12.dp,end=4.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             if(selection!=null) Checkbox(selection,onCheckedChange=null)
             else if(leadingPreview!=null) leadingPreview()
@@ -92,6 +101,7 @@ fun formatOutputSizeSummary(output: OutputRecord): String {
                 IconButton(onClick={haptics.actionClick();expanded=true},modifier=Modifier.pressFeedback()) {Icon(Icons.Rounded.MoreVert,stringResource(R.string.ui_more_actions))}
                 DropdownMenu(expanded,{expanded=false}) {menu {expanded=false}}
             }
+        }
         }
     }
 }

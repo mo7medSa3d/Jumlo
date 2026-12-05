@@ -1,6 +1,7 @@
 package com.jumlo.app.ui.tools
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -85,47 +87,21 @@ fun ToolsScreen(
 }
 
 /** One catalogue group: a header and the ordered tool IDs it contains. */
-private data class ToolSection(val key: String, val titleEn: String, val titleAr: String, val ids: List<String>) {
+private data class ToolSection(val key: String, val titleEn: String, val titleAr: String, val ids: Set<String>) {
     private val orderMap: Map<String, Int> = ids.withIndex().associate { it.value to it.index }
     operator fun contains(id: String): Boolean = id in orderMap
     fun orderOf(id: String): Int = orderMap[id] ?: Int.MAX_VALUE
 }
 
 /**
- * Play-Store task-first grouping: Capture & AI leads, followed by Convert,
- * PDF Studio, Image Studio, and Files & Download.
+ * Play-Store task-first grouping using canonical section keys:
+ * Scan & Convert leads, followed by PDF Studio, Image Studio, and Files & Download.
  */
 private val toolSections = listOf(
-    ToolSection(
-        "capture",
-        "Capture & AI",
-        "المسح والذكاء",
-        listOf("scan_doc", "scan_id_card", "img_bg_remove", "pdf_ocr")
-    ),
-    ToolSection(
-        "convert",
-        "Convert",
-        "التحويل",
-        listOf("pdf_to_docx", "pdf_to_pptx", "office_to_pdf", "pdf_02", "pdf_07", "pdf_long_image")
-    ),
-    ToolSection(
-        "edit",
-        "PDF Studio",
-        "تعديل وحماية PDF",
-        listOf("pdf_compress", "pdf_03", "pdf_05", "pdf_04", "pdf_06", "pdf_signature", "pdf_protect", "pdf_crop", "pdf_stamp", "pdf_privacy_redact", "pdf_nup", "pdf_01")
-    ),
-    ToolSection(
-        "optimize",
-        "Image Studio",
-        "استوديو الصور",
-        listOf("img_04", "img_02", "img_01", "img_watermark", "img_join")
-    ),
-    ToolSection(
-        "files",
-        "Files & Download",
-        "الملفات والتنزيل",
-        listOf("dl_media", "file_07", "file_08", "file_batch_rename")
-    )
+    ToolSection("scan", "Scan & Convert", "المسح والتحويل", setOf("scan_doc", "scan_id_card", "pdf_ocr", "pdf_to_docx", "pdf_to_pptx", "office_to_pdf", "pdf_02", "pdf_07", "pdf_long_image")),
+    ToolSection("edit", "PDF Studio", "تعديل وحماية PDF", setOf("pdf_compress", "pdf_03", "pdf_05", "pdf_04", "pdf_06", "pdf_signature", "pdf_protect", "pdf_crop", "pdf_stamp", "pdf_privacy_redact", "pdf_nup", "pdf_01")),
+    ToolSection("optimize", "Image Studio", "استوديو الصور", setOf("img_bg_remove", "img_04", "img_02", "img_01", "img_watermark", "img_join")),
+    ToolSection("files", "Files & Download", "الملفات والتنزيل", setOf("dl_media", "file_07", "file_08", "file_batch_rename"))
 )
 
 private fun sectionTitle(section: ToolSection, language: AppLanguage): String =
@@ -376,7 +352,7 @@ internal fun ToolsCatalogue(
                     item("pinned-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             rowItems(pinned, key = { "pinned:" + it.id }, contentType = { "tool" }) { tool ->
-                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(88.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = true)
+                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(88.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = true, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                             }
                         }
                     }
@@ -388,7 +364,7 @@ internal fun ToolsCatalogue(
                     item("recent-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             rowItems(recent, key = { "recent:" + it.id }, contentType = { "tool" }) { tool ->
-                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(88.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(88.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                             }
                         }
                     }
@@ -398,7 +374,7 @@ internal fun ToolsCatalogue(
                         SectionHeader(sectionTitle(section, language), sectionTools.size)
                     }
                     items(sectionTools, key = { it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
                 if (ungroupedTools.isNotEmpty()) {
@@ -406,7 +382,7 @@ internal fun ToolsCatalogue(
                         SectionHeader(stringResource(R.string.tools_section_all), ungroupedTools.size)
                     }
                     items(ungroupedTools, key = { it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet)
+                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
 
@@ -484,7 +460,7 @@ internal fun ToolTile(
     showProBadge: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
-    @Suppress("UNUSED_VARIABLE")
+    val pillars = QuietTheme.pillars
     val isDark = colors.background.luminance() < 0.5f
     val accent = remember(tool.id) { ToolIconColors.iconColorFor(tool.id) }
     val iconForeground = remember(accent) { ToolIconColors.glyphOn(accent) }
@@ -492,8 +468,8 @@ internal fun ToolTile(
     val click: () -> Unit = { haptics.actionClick(); onClick() }
     val baseModifier = modifier
         .fillMaxWidth()
-        .clip(QuietTheme.shapes.card)
         .pressFeedback()
+        .clip(QuietTheme.shapes.card)
         .testTag("tool.${tool.id}")
     val interactiveModifier = if (onPin == null) baseModifier.clickable(onClick = click)
         else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() })
@@ -510,20 +486,63 @@ internal fun ToolTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            shape = QuietTheme.shapes.iconTile,
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            shadowElevation = if (isDark) 0.dp else 2.dp,
-            modifier = Modifier.size(56.dp).clip(QuietTheme.shapes.iconTile)
+        Box(
+            modifier = Modifier.size(62.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier.fillMaxSize().background(iconBrush),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = QuietTheme.shapes.iconTile,
+                color = androidx.compose.ui.graphics.Color.Transparent,
+                shadowElevation = if (isDark) 0.dp else 2.dp,
+                modifier = Modifier.size(56.dp).clip(QuietTheme.shapes.iconTile)
             ) {
-                ToolIcon(
-                    tool.id, iconForeground,
-                    Modifier.size(27.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
-                )
+                Box(
+                    Modifier.fillMaxSize().background(iconBrush),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ToolIcon(
+                        tool.id, iconForeground,
+                        Modifier.size(27.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
+                    )
+                }
+            }
+            if (isPinned) {
+                Surface(
+                    shape = CircleShape,
+                    color = colors.primaryContainer,
+                    border = BorderStroke(1.25.dp, colors.background),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.align(Alignment.TopStart).size(18.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(10.dp)
+                        )
+                    }
+                }
+            }
+            if (showProBadge) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillars.proContainer,
+                    border = BorderStroke(1.25.dp, colors.background),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(20.dp)
+                        .testTag("tool.pro.${tool.id}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                            contentDescription = stringResource(R.string.pro_badge_short),
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
             }
         }
         Text(

@@ -388,6 +388,7 @@ fun HomeScreen(
                                     HomeQuickAction(
                                         label = stringResource(spec.labelRes),
                                         accentToolId = spec.accentId,
+                                        showProBadge = !proEntitlement.isPro && ProFeaturePolicy.isProTool(spec.accentId),
                                         onClick = spec.onClick,
                                         modifier = Modifier.weight(1f).testTag("home.action.${spec.tag}")
                                     )
@@ -618,10 +619,12 @@ private val ConvertSheetOptions = listOf(
 private fun HomeQuickAction(
     label: String,
     accentToolId: String,
+    showProBadge: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier
 ) {
     val colors = MaterialTheme.colorScheme
+    val pillars = QuietTheme.pillars
     val accent = remember(accentToolId) { ToolIconColors.iconColorFor(accentToolId) }
     val iconForeground = remember(accent) { ToolIconColors.glyphOn(accent) }
     val tileGradient = remember(accent) {
@@ -636,17 +639,39 @@ private fun HomeQuickAction(
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            shape = QuietTheme.shapes.iconTile,
-            color = Color.Transparent,
-            shadowElevation = 2.dp,
-            modifier = Modifier.size(54.dp)
+        Box(
+            modifier = Modifier.size(60.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier.fillMaxSize().background(tileGradient),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = QuietTheme.shapes.iconTile,
+                color = Color.Transparent,
+                shadowElevation = 2.dp,
+                modifier = Modifier.size(54.dp)
             ) {
-                ToolIcon(accentToolId, iconForeground, Modifier.size(25.dp))
+                Box(
+                    Modifier.fillMaxSize().background(tileGradient),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ToolIcon(accentToolId, iconForeground, Modifier.size(25.dp))
+                }
+            }
+            if (showProBadge) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillars.proContainer,
+                    border = BorderStroke(1.25.dp, colors.background),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                            contentDescription = stringResource(R.string.pro_badge_short),
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
             }
         }
         Text(

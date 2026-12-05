@@ -52,12 +52,24 @@ fun SwipeFileActions(
         },
         enableDismissFromStartToEnd=enabled,enableDismissFromEndToStart=enabled,
         backgroundContent={
-            val deleting=state.dismissDirection==SwipeToDismissBoxValue.EndToStart
-            Box(Modifier.fillMaxSize().background(if(deleting) MaterialTheme.colorScheme.errorContainer
-                else MaterialTheme.colorScheme.secondaryContainer).padding(20.dp),
-                contentAlignment=if(deleting) Alignment.CenterEnd else Alignment.CenterStart) {
-                Icon(if(deleting) Icons.Rounded.DeleteOutline else Icons.Rounded.MoreHoriz,null,
-                    tint=if(deleting) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer)
+            val activeSwipe = state.dismissDirection != SwipeToDismissBoxValue.Settled
+            val deleting = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            Box(
+                Modifier.fillMaxSize()
+                    .background(
+                        when {
+                            !activeSwipe -> androidx.compose.ui.graphics.Color.Transparent
+                            deleting -> MaterialTheme.colorScheme.errorContainer
+                            else -> MaterialTheme.colorScheme.secondaryContainer
+                        }
+                    )
+                    .padding(20.dp),
+                contentAlignment=if(deleting) Alignment.CenterEnd else Alignment.CenterStart
+            ) {
+                if (activeSwipe) {
+                    Icon(if(deleting) Icons.Rounded.DeleteOutline else Icons.Rounded.MoreHoriz,null,
+                        tint=if(deleting) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer)
+                }
             }
         }) { content() }
     if(actions) AlertDialog(onDismissRequest={actions=false},title={Text(name,style=MaterialTheme.typography.headlineSmall.copy(textDirection=TextDirection.Content))},text={

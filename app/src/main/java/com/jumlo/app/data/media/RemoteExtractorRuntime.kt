@@ -1,5 +1,6 @@
 package com.jumlo.app.data.media
 
+import com.jumlo.app.core.DownloadLinkPolicy
 import com.jumlo.app.core.StreamTransfer
 import com.jumlo.app.core.TransferRequest
 import com.jumlo.app.core.Hashing
@@ -348,9 +349,17 @@ internal class RoutingMediaRuntime(private val engines: List<MediaRuntime>) : Me
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MediaRuntime>?): Boolean = size > 128
         })
 
+    private fun orderedEnginesForInspect(url: String): List<MediaRuntime> {
+        val platform = DownloadLinkPolicy.detectPlatformName(url)
+        if (platform != "TikTok" && platform != "LinkedIn") return engines
+        val native = engines.filterIsInstance<NativeDirectMediaRuntime>()
+        if (native.isEmpty()) return engines
+        return native + engines.filterNot { it is NativeDirectMediaRuntime }
+    }
+
     override fun inspect(url: String, allowHttp: Boolean, check: () -> Unit): MediaAsset {
         var firstError: OperationFailure? = null
-        for (engine in engines) {
+        for (engine in orderedEnginesForInspect(url)) {
             check()
             try {
                 val asset = guardMediaRuntime { engine.inspect(url, allowHttp, check) }

@@ -400,9 +400,4 @@
     <string name="home_featured_bg_sub">تفريغ بالذكاء</string>
     <string name="home_quick_actions_title">إجراءات سريعة</string>
     <string name="pro_filter_chip">أدوات Pro</string>
-    <string name="pro_section_capture">المسح والذكاء</string>
-    <string name="pro_section_convert">التحويل</string>
-    <string name="pro_section_pdf">تعديل وحماية PDF</string>
-    <string name="pro_section_images">استوديو الصور</string>
-    <string name="pro_section_files">الملفات والتنزيل</string>
 </resources>

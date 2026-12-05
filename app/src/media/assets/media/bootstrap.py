@@ -5,8 +5,9 @@ import sys
 os.setsid()  # MediaProcessRunner terminates the whole download/FFmpeg process group.
 print('UU_PID:' + str(os.getpid()), flush=True)
 archive = os.path.abspath(sys.argv[1])
+pkg_dir = os.path.join(os.path.dirname(archive), 'yt-dlp-pkg')
 sys.path.insert(0, os.path.dirname(__file__))
-sys.path.insert(0, archive)
+sys.path.insert(0, pkg_dir if os.path.isdir(pkg_dir) else archive)
 from network_guard import install
 install(os.environ.get('UU_ALLOW_HTTP') == '1')
 import yt_dlp

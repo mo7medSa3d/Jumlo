@@ -265,8 +265,9 @@ object MediaLinks {
 }
 
 object MediaArguments {
-    private val commonArgs = listOf("--ignore-config", "--no-cache-dir", "--no-playlist", "--geo-bypass", "--socket-timeout", "30", "--retries", "5", "--extractor-retries", "5", "--fragment-retries", "10", "--abort-on-error")
-    private val probeFlags = listOf("--skip-download", "--dump-single-json", "--no-warnings", "--flat-playlist")
+    private val probeCommonArgs = listOf("--ignore-config", "--no-playlist", "--geo-bypass", "--socket-timeout", "10", "--retries", "2", "--extractor-retries", "2", "--abort-on-error")
+    private val downloadCommonArgs = listOf("--ignore-config", "--no-playlist", "--geo-bypass", "--socket-timeout", "30", "--retries", "5", "--extractor-retries", "5", "--fragment-retries", "10", "--abort-on-error")
+    private val probeFlags = listOf("--skip-download", "--dump-single-json", "--no-warnings", "--no-check-formats", "--flat-playlist")
     private val youtubeProbeArgs = listOf("--compat-options", "no-youtube-unavailable-videos", "--extractor-args", "youtube:player_client=android_vr,web")
     private val youtubeFallbackArgs = listOf("--compat-options", "no-youtube-unavailable-videos", "--extractor-args", "youtube:player_client=tv_embedded,web_safari")
     private val youtubeDownloadArgs = listOf("--extractor-args", "youtube:player_client=android_vr,web")
@@ -283,7 +284,7 @@ object MediaArguments {
     }
     fun probe(url: String, allowHttp: Boolean = false): List<String> {
         val normalized = MediaLinks.normalize(url, allowHttp)
-        val args = commonArgs.toMutableList()
+        val args = probeCommonArgs.toMutableList()
         args += probeFlags
         if (isYouTubeUrl(normalized)) {
             args += youtubeProbeArgs
@@ -294,7 +295,7 @@ object MediaArguments {
     /** Platform-aware fallback probe when primary client extraction fails. */
     fun probeFallback(url: String, allowHttp: Boolean = false): List<String> {
         val normalized = MediaLinks.normalize(url, allowHttp)
-        val args = commonArgs.toMutableList()
+        val args = probeCommonArgs.toMutableList()
         args += probeFlags
         when {
             isYouTubeUrl(normalized) -> args += youtubeFallbackArgs
@@ -306,7 +307,7 @@ object MediaArguments {
     fun download(url: String, choice: MediaChoice, audio: AudioOutput = AudioOutput.ORIGINAL, bitrate: Int = 192, allowHttp: Boolean = false): List<String> {
         require(bitrate in allowedAudioBitrates) { "INVALID_AUDIO_BITRATE" }
         val normalized = MediaLinks.normalize(url, allowHttp)
-        val args = commonArgs.toMutableList()
+        val args = downloadCommonArgs.toMutableList()
         if (isYouTubeUrl(normalized)) {
             args += youtubeDownloadArgs
         }
@@ -328,7 +329,7 @@ object MediaArguments {
     fun downloadFallback(url: String, choice: MediaChoice, audio: AudioOutput = AudioOutput.ORIGINAL, bitrate: Int = 192, allowHttp: Boolean = false): List<String> {
         require(bitrate in allowedAudioBitrates) { "INVALID_AUDIO_BITRATE" }
         val normalized = MediaLinks.normalize(url, allowHttp)
-        val args = commonArgs.toMutableList()
+        val args = downloadCommonArgs.toMutableList()
         val selector = if (choice.mode == MediaMode.AUDIO) {
             "bestaudio/best"
         } else {

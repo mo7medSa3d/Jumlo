@@ -210,8 +210,11 @@ data class MediaUiState(
         }
     }
     fun cancelAnalysis() {
-        if(_state.value.analyzing) lastAnalysisInput=null
-        generation++;analysis?.cancel();_state.update { it.copy(analyzing=false) }
+        val current = _state.value
+        if (current.analyzing && current.url.isNotBlank()) {
+            lastAnalysisInput = current.url
+        }
+        generation++; analysis?.cancel(); _state.update { it.copy(analyzing = false) }
     }
     fun allowHttp(value:Boolean) {
         if (_state.value.allowHttp == value) return

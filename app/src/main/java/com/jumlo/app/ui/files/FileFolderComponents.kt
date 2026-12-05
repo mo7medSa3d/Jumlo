@@ -125,21 +125,10 @@ fun FolderShelf(
                 items(folders, key = { it.id }, contentType = { "folder-card" }) { folder ->
                     val count = folderCounts[folder.id] ?: 0
                     val isHovered = dragState.isDragging && dragState.hoveredTargetId == folder.id
-                    val scale by animateFloatAsState(
-                        targetValue = if (isHovered) 1.05f else 1f,
-                        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.72f, stiffness = 420f),
-                        label = "folderDropScale"
-                    )
                     Surface(
                         modifier = Modifier
-                            .graphicsLayer { scaleX = scale; scaleY = scale }
-                            .clip(QuietTheme.shapes.card)
                             .fileDropTarget(folder.id, dragState)
-                            .pressFeedback()
-                            .combinedClickable(
-                                onClick = { onOpenFolder(folder) },
-                                onLongClick = { onFolderMenu(folder) }
-                            ),
+                            .pressFeedback(),
                         shape = QuietTheme.shapes.card,
                         color = if (isHovered) colors.primaryContainer else pillars.cardSurface,
                         border = BorderStroke(
@@ -148,6 +137,12 @@ fun FolderShelf(
                         ),
                         shadowElevation = if (isHovered) 4.dp else 0.dp
                     ) {
+                        Box(
+                            Modifier.combinedClickable(
+                                onClick = { onOpenFolder(folder) },
+                                onLongClick = { onFolderMenu(folder) }
+                            )
+                        ) {
                         Row(
                             modifier = Modifier
                                 .heightIn(min = 68.dp)
@@ -195,6 +190,7 @@ fun FolderShelf(
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
+                        }
                         }
                     }
                 }

@@ -21,9 +21,11 @@ import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.Properties
 import java.util.UUID
+import java.util.zip.ZipInputStream
 
 /**
  * The APK-bundled multi-site engine.
@@ -93,6 +95,7 @@ private class PackagedMediaRuntime(private val context: Context,private val clie
     override fun warmup() {
         try {
             initialize()
+            precompileExtractedPackage()
         } catch (cancel: java.util.concurrent.CancellationException) {
             throw cancel
         } catch (error: Error) {
@@ -117,14 +120,17 @@ private class PackagedMediaRuntime(private val context: Context,private val clie
             BundledFfmpegLibraries.install(context)
             require(launcher.isDirectory || launcher.mkdirs()) { "MEDIA_RUNTIME_INITIALIZATION_FAILED" }
             // Never fetch a remote executable. Restore the vetted resource from the installed APK.
-            refreshBundledPayload()
-            for (name in listOf("bootstrap.py", "network_guard.py")) {
-                val file = File(launcher, name)
-                context.assets.open("media/$name").use { input ->
-                    val sink = AtomicFile(file)
-                    val output = sink.startWrite()
-                    try { input.copyTo(output); sink.finishWrite(output) }
-                    catch (error: Throwable) { sink.failWrite(output); throw error }
+            val payloadUpdated = refreshBundledPayload()
+            val scriptsMissing = listOf("bootstrap.py", "network_guard.py").any { !File(launcher, it).isFile }
+            if (payloadUpdated || scriptsMissing) {
+                for (name in listOf("bootstrap.py", "network_guard.py")) {
+                    val file = File(launcher, name)
+                    context.assets.open("media/$name").use { input ->
+                        val sink = AtomicFile(file)
+                        val output = sink.startWrite()
+                        try { input.copyTo(output); sink.finishWrite(output) }
+                        catch (error: Throwable) { sink.failWrite(output); throw error }
+                    }
                 }
             }
             for (name in listOf("libpython.so", "libffmpeg.so", "libffprobe.so", "libqjs.so")) {
@@ -154,8 +160,10 @@ private class PackagedMediaRuntime(private val context: Context,private val clie
         return digest.digest()
     }
 
-    private fun refreshBundledPayload() {
+    private fun refreshBundledPayload(forceVerify: Boolean = false): Boolean {
         val installed = File(context.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp")
+        val stamp = File(context.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp.verified")
+        val unpackedDir = File(context.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp-pkg")
         require(installed.parentFile?.isDirectory == true || installed.parentFile?.mkdirs() == true) {
             "MEDIA_RUNTIME_INITIALIZATION_FAILED"
         }
@@ -166,23 +174,100 @@ private class PackagedMediaRuntime(private val context: Context,private val clie
         }
         val expected = properties.getProperty("sha256").orEmpty()
         require(expected.matches(Regex("[a-f0-9]{64}"))) { "MEDIA_RUNTIME_INITIALIZATION_FAILED" }
+        val expectedStamp = "$expected:${installed.length()}"
+        if (!forceVerify && installed.isFile && unpackedDir.isDirectory &&
+            runCatching { stamp.readText().trim() == expectedStamp }.getOrDefault(false)) {
+            return false
+        }
         val bundledHash = context.assets.open("media/yt-dlp").use(::sha256)
         val hash = bundledHash.joinToString("") { "%02x".format(it.toInt() and 255) }
         require(hash == expected) { "MEDIA_RUNTIME_INITIALIZATION_FAILED" }
-        // Avoid repeated multi-megabyte rewrites when the installed payload matches the APK.
         val same = installed.isFile && runCatching { installed.inputStream().use(::sha256).contentEquals(bundledHash) }.getOrDefault(false)
-        if (same) return
-        val sink = AtomicFile(installed)
-        val output = sink.startWrite()
+        if (!same) {
+            val sink = AtomicFile(installed)
+            val output = sink.startWrite()
+            try {
+                context.assets.open("media/yt-dlp").use { it.copyTo(output) }
+                sink.finishWrite(output)
+            } catch (error: Throwable) { sink.failWrite(output); throw error }
+        }
+        unpackExtractorPackage(installed, unpackedDir)
+        runCatching { stamp.writeText("$expected:${installed.length()}") }
+        return !same
+    }
+
+    private fun unpackExtractorPackage(archive: File, targetDir: File) {
+        val parent = archive.parentFile ?: return
+        val staging = File(parent, "yt-dlp-pkg.staging-${UUID.randomUUID()}")
         try {
-            context.assets.open("media/yt-dlp").use { it.copyTo(output) }
-            sink.finishWrite(output)
-        } catch (error: Throwable) { sink.failWrite(output); throw error }
+            staging.mkdirs()
+            val stagingCanonical = staging.canonicalPath + File.separator
+            val buffer = ByteArray(16384)
+            ZipInputStream(archive.inputStream().buffered()).use { zis ->
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    val name = entry.name
+                    if (name.isBlank() || entry.isDirectory) continue
+                    val outFile = File(staging, name)
+                    if (!outFile.canonicalPath.startsWith(stagingCanonical)) {
+                        throw SecurityException("INVALID_ARCHIVE_ENTRY")
+                    }
+                    outFile.parentFile?.mkdirs()
+                    FileOutputStream(outFile).use { fos ->
+                        while (true) {
+                            val n = zis.read(buffer)
+                            if (n < 0) break
+                            fos.write(buffer, 0, n)
+                        }
+                    }
+                }
+            }
+            targetDir.deleteRecursively()
+            if (!staging.renameTo(targetDir)) {
+                staging.copyRecursively(targetDir, overwrite = true)
+            }
+        } catch (cancel: java.util.concurrent.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // Fall back cleanly to reading the verified ZIP archive if unpacking fails.
+            runCatching { targetDir.deleteRecursively() }
+        } finally {
+            runCatching { staging.deleteRecursively() }
+        }
+    }
+
+    private fun precompileExtractedPackage() {
+        val pkg = File(context.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp-pkg")
+        if (!pkg.isDirectory || File(pkg, "yt_dlp/__pycache__").isDirectory) return
+        val python = File(nativeDir, "libpython.so")
+        if (!python.exists()) return
+        val env = mapOf(
+            "PYTHONHOME" to File(packages, "python/usr").absolutePath,
+            "PYTHONNOUSERSITE" to "1",
+            "LD_LIBRARY_PATH" to "${File(packages, "python/usr/lib")}:${File(packages, "ffmpeg/usr/lib")}",
+            "HOME" to pkg.absolutePath,
+            "TMPDIR" to context.cacheDir.absolutePath
+        )
+        runCatching {
+            runner.run(
+                MediaProcessSpec(
+                    command = listOf(python.absolutePath, "-c",
+                        "import os,sys,compileall; os.setsid(); print('UU_PID:'+str(os.getpid()),flush=True); compileall.compile_dir(sys.argv[1],quiet=1)",
+                        pkg.absolutePath),
+                    directory = pkg,
+                    environment = env,
+                    timeoutMillis = 25_000L,
+                    stdoutLimit = 64 * 1024,
+                    tailOutput = true
+                )
+            )
+        }
     }
 
     override fun refreshExtractor(): String {
         initialize()
-        refreshBundledPayload()
+        refreshBundledPayload(forceVerify = true)
+        precompileExtractedPackage()
         return "EXTRACTOR_RESTORED_FROM_APK"
     }
 
@@ -196,21 +281,25 @@ private class PackagedMediaRuntime(private val context: Context,private val clie
         val ffmpeg = File(nativeDir, "libffmpeg.so")
         val quickJs = File(nativeDir, "libqjs.so")
         val archive = File(context.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp")
+        val ytdlpCache = File(context.cacheDir, "ytdlp-cache").apply { if (!isDirectory) mkdirs() }
         val command = listOf(python.absolutePath, "-u", File(launcher, "bootstrap.py").absolutePath,
-            archive.absolutePath, "--no-plugin-dirs", "--no-config-locations", "--js-runtimes", "quickjs:${quickJs.absolutePath}",
+            archive.absolutePath, "--no-plugin-dirs", "--no-config-locations",
+            "--cache-dir", ytdlpCache.absolutePath,
+            "--js-runtimes", "quickjs:${quickJs.absolutePath}",
             "--ffmpeg-location", ffmpeg.absolutePath) + args
         val environment = mapOf(
             "PYTHONHOME" to File(packages, "python/usr").absolutePath,
-            "PYTHONNOUSERSITE" to "1", "PYTHONDONTWRITEBYTECODE" to "1", "PYTHONUNBUFFERED" to "1",
+            "PYTHONNOUSERSITE" to "1", "PYTHONUNBUFFERED" to "1",
             "LD_LIBRARY_PATH" to "${File(packages, "python/usr/lib")}:${File(packages,"ffmpeg/usr/lib")}",
             "SSL_CERT_FILE" to File(packages, "python/usr/etc/tls/cert.pem").absolutePath,
             "HOME" to directory.absolutePath, "TMPDIR" to directory.absolutePath,
+            "XDG_CACHE_HOME" to ytdlpCache.absolutePath,
             "PATH" to "${System.getenv("PATH") ?: "/system/bin"}:${nativeDir.absolutePath}",
             "UU_ALLOW_HTTP" to if (allowHttp) "1" else "0"
         )
         val result = try {
             runner.run(MediaProcessSpec(command, directory, environment,
-                timeoutMillis = if (probe) 90_000L else 6 * 60 * 60 * 1000L,
+                timeoutMillis = if (probe) 45_000L else 6 * 60 * 60 * 1000L,
                 stdoutLimit = if (probe) 12 * 1024 * 1024 else 64 * 1024, tailOutput = !probe), check) { line ->
                     MediaProgressParser.parse(line)?.let(progress)
                 }
@@ -232,6 +321,7 @@ private class PackagedMediaRuntime(private val context: Context,private val clie
 
     override fun inspect(url: String, allowHttp: Boolean, check: () -> Unit): MediaAsset {
         val normalized = MediaLinks.normalize(url, allowHttp)
+        FastMediaExtractor.inspectYouTube(normalized, client, check)?.let { return it }
         val root = File(context.cacheDir, "media-probes").apply { require(isDirectory || mkdirs()) }
         val dir = File(root, UUID.randomUUID().toString()).apply { require(mkdir()) }
         return try {

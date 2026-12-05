@@ -44,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.jumlo.app.R
+import kotlinx.coroutines.delay
 import com.jumlo.app.core.DirectFileKind
 import com.jumlo.app.core.media.*
 import com.jumlo.app.ui.components.QuietBadge
@@ -124,10 +125,20 @@ private val IMAGE_DIRECT_MODES = listOf(
     LaunchedEffect(sessionEpoch) {
         viewModel.beginSession(initialUrl,sessionEpoch,defaultVideoQuality,defaultAudioQuality)
     }
-    // Only auto-analyze when a URL was explicitly shared into the app via Intent.
+    // Auto-analyze shared URLs immediately on entry.
     LaunchedEffect(sessionEpoch) {
         if(initialUrl.isNotBlank() && runCatching { MediaLinks.normalize(initialUrl, state.allowHttp) }.isSuccess) {
             viewModel.analyze(automatic=true)
+        }
+    }
+    // Auto-analyze valid URLs pasted directly into the text field after a short pause.
+    LaunchedEffect(state.url) {
+        val raw = state.url.trim()
+        if (raw.isNotEmpty() && !state.analyzing && state.asset == null && state.direct == null && state.error == null) {
+            delay(350)
+            if (runCatching { MediaLinks.normalize(raw, state.allowHttp) }.isSuccess) {
+                viewModel.analyze(automatic = true)
+            }
         }
     }
     DisposableEffect(Unit) { onDispose { viewModel.cancelAnalysis() } }
@@ -343,7 +354,7 @@ private val IMAGE_DIRECT_MODES = listOf(
                                 Surface(
                                     shape=QuietTheme.shapes.innerPanel,
                                     color=if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).selectable(selected=selected,role=Role.RadioButton,onClick=onModeClick).pressFeedback()
+                                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).pressFeedback().clip(QuietTheme.shapes.innerPanel).selectable(selected=selected,role=Role.RadioButton,onClick=onModeClick)
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         RadioButton(selected=selected,onClick=null)
@@ -366,7 +377,7 @@ private val IMAGE_DIRECT_MODES = listOf(
                                 Surface(
                                     shape=QuietTheme.shapes.innerPanel,
                                     color=if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).selectable(selected=selected,role=Role.RadioButton,onClick=onModeClick).pressFeedback()
+                                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).pressFeedback().clip(QuietTheme.shapes.innerPanel).selectable(selected=selected,role=Role.RadioButton,onClick=onModeClick)
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         RadioButton(selected=selected,onClick=null)

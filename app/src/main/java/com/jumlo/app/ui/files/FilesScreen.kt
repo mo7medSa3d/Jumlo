@@ -621,26 +621,21 @@ import com.jumlo.app.model.*
                             fRow.forEach { folder ->
                                 val count = folderCounts[folder.id] ?: 0
                                 val isHovered = dragState.isDragging && dragState.hoveredTargetId == folder.id
-                                val hoverScale by animateFloatAsState(
-                                    targetValue = if (isHovered && !reduced) 1.04f else 1f,
-                                    animationSpec = if (reduced) snap() else spring(dampingRatio = 0.72f, stiffness = 420f),
-                                    label = "folderCardDropScale"
-                                )
                                 Surface(
                                     modifier = Modifier.weight(1f)
-                                        .graphicsLayer { scaleX = hoverScale; scaleY = hoverScale }
-                                        .clip(QuietTheme.shapes.card)
                                         .fileDropTarget(folder.id, dragState)
-                                        .pressFeedback()
-                                        .combinedClickable(
-                                            onClick = { haptics.actionClick(); openFolderSafely(folder) },
-                                            onLongClick = { haptics.longPress(); openFolderMenuSafely(folder) }
-                                        ),
+                                        .pressFeedback(),
                                     shape = QuietTheme.shapes.card,
                                     color = if (isHovered) colors.primaryContainer else pillars.cardSurface,
-                                    border = BorderStroke(if (isHovered) 2.5.dp else 1.dp, if (isHovered) colors.primary else pillars.cardBorder),
-                                    shadowElevation = if (isHovered) 8.dp else 0.dp
+                                    border = BorderStroke(if (isHovered) 2.dp else 1.dp, if (isHovered) colors.primary else pillars.cardBorder),
+                                    shadowElevation = if (isHovered) 6.dp else 0.dp
                                 ) {
+                                    Box(
+                                        Modifier.fillMaxWidth().combinedClickable(
+                                            onClick = { haptics.actionClick(); openFolderSafely(folder) },
+                                            onLongClick = { haptics.longPress(); openFolderMenuSafely(folder) }
+                                        )
+                                    ) {
                                     Row(
                                         Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -672,6 +667,7 @@ import com.jumlo.app.model.*
                                         IconButton(onClick = { haptics.actionClick(); openFolderMenuSafely(folder) }, modifier = Modifier.size(48.dp)) {
                                             Icon(if (folder.id in settings.lockedFolderIds) Icons.Rounded.Lock else Icons.Rounded.MoreVert, stringResource(R.string.files_folder_actions_title), tint = if (folder.id in settings.lockedFolderIds) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                         }
+                                    }
                                     }
                                 }
                             }
@@ -760,11 +756,8 @@ import com.jumlo.app.model.*
                                     ) else Modifier
                                 Surface(
                                     modifier=Modifier.weight(1f).heightIn(min=cardHeight)
-                                        .clip(QuietTheme.shapes.card)
                                         .then(gridDragMod)
                                         .pressFeedback()
-                                        .combinedClickable(onClick={haptics.actionClick();if(selecting) selected=selected.symmetric(output.id) else onOpen(output)},
-                                            onLongClick=if(canDrag) null else ({haptics.selectionToggle();selecting=true;selected=selected+output.id}))
                                         .semantics { if(selecting) { this.selected=output.id in selected; role=Role.Checkbox } },
                                     shape=QuietTheme.shapes.card,
                                     color=if(selecting && output.id in selected) MaterialTheme.colorScheme.primaryContainer
@@ -776,6 +769,12 @@ import com.jumlo.app.model.*
                                     ),
                                     shadowElevation=0.dp
                                 ) {
+                                    Box(
+                                        Modifier.fillMaxWidth().combinedClickable(
+                                            onClick={haptics.actionClick();if(selecting) selected=selected.symmetric(output.id) else onOpen(output)},
+                                            onLongClick=if(canDrag) null else ({haptics.selectionToggle();selecting=true;selected=selected+output.id})
+                                        )
+                                    ) {
                                     Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                         Box(Modifier.fillMaxWidth()
                                             .height(104.dp)) {
@@ -831,6 +830,7 @@ import com.jumlo.app.model.*
                                                 }
                                             }
                                         }
+                                    }
                                     }
                                 }
                             }
@@ -914,9 +914,18 @@ import com.jumlo.app.model.*
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 200.dp)
-                                            .clip(QuietTheme.shapes.card)
                                             .pressFeedback()
-                                            .combinedClickable(
+                                            .semantics { if (selecting) { this.selected = isSel; role = Role.Checkbox } },
+                                        shape = QuietTheme.shapes.card,
+                                        color = if (isSel) colors.primaryContainer else pillars.cardSurface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSel) colors.primary.copy(alpha = 0.55f) else pillars.cardBorder
+                                        ),
+                                        shadowElevation = 0.dp
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxWidth().combinedClickable(
                                                 onClick = {
                                                     if (selecting) {
                                                         haptics.selectionToggle()
@@ -928,15 +937,7 @@ import com.jumlo.app.model.*
                                                 },
                                                 onLongClick = { haptics.selectionToggle(); selecting = true; selected = selected + entry.id }
                                             )
-                                            .semantics { if (selecting) { this.selected = isSel; role = Role.Checkbox } },
-                                        shape = QuietTheme.shapes.card,
-                                        color = if (isSel) colors.primaryContainer else pillars.cardSurface,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isSel) colors.primary.copy(alpha = 0.55f) else pillars.cardBorder
-                                        ),
-                                        shadowElevation = 0.dp
-                                    ) {
+                                        ) {
                                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Box(Modifier.fillMaxWidth().height(104.dp)) {
                                                 NeonOutputPreview(entry, Modifier.fillMaxSize())
@@ -994,6 +995,7 @@ import com.jumlo.app.model.*
                                                     }
                                                 }
                                             }
+                                        }
                                         }
                                     }
                                 }

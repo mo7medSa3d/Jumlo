@@ -90,7 +90,7 @@ class MediaProcessRunner(private val signalGroup: (Int, Boolean) -> Unit = { _, 
                 failure.get()?.let { throw it }
                 checkCancel()
                 if((System.nanoTime()-start)/1000000 >= spec.timeoutMillis) throw MediaProcessException("MEDIA_PROCESS_TIMEOUT")
-                if(process.waitFor(100,TimeUnit.MILLISECONDS)) break
+                if(process.waitFor(25,TimeUnit.MILLISECONDS)) break
             }
             stdout.join(1500); stderr.join(1500)
             failure.get()?.let { throw it }
