@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -293,15 +294,18 @@ class JumloUiTest {
         SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
 
     /**
-     * Scrolls the download quick action to the top of the home list before
-     * tapping. A plain performScrollTo can leave the tile partly behind the
-     * overlaid dock, where the tap lands on the Files tab instead.
+     * Opens the download workspace via the tile's semantics click action.
+     * A coordinate tap is unreliable here: after scrolling, the tile center
+     * sits under the overlaid dock Files tab (verified in CI semantics
+     * dumps), so the injected touch navigates to Files instead.
      */
     private fun openDownloadWorkspace() {
         homeList().performScrollToNode(hasTestTag("home.action.download"))
-        compose.onNodeWithTag("home.action.download").printToLog("JUMLO_NODE")
-        compose.onNodeWithTag("nav.FILES").printToLog("JUMLO_DOCK")
-        compose.onNodeWithTag("home.action.download").performClick()
+        val tile = compose.onNodeWithTag("home.action.download")
+        val invoked = runCatching {
+            tile.performSemanticsAction(SemanticsActions.OnClick) { action -> action?.invoke() ?: false }
+        }.isSuccess
+        if (!invoked) tile.performClick()
     }
 
     private fun mediaLink(): SemanticsNodeInteraction {
