@@ -210,17 +210,27 @@ class JumloUiTest {
         compose.waitForIdle()
         val appVm = ViewModelProvider(compose.activity)[AppViewModel::class.java]
         check(!appVm.hasUnsavedWorkspace.value) { "Fresh Resize workspace is unexpectedly dirty" }
-        pressBack()
         // Back is delivered asynchronously and NavHost animates the destination.
         // Assert the actual screen becomes VISIBLE, not merely composed, before
         // checking the selected tab (important on API 26 and API 35 devices).
-        // On slower API 26 emulators the unsaved-changes guard may engage
-        // instead; discard it the same way the other workspace tests do.
+        // On slower API 26 emulators a back press can be dropped entirely, so
+        // retry it until either Tools or the unsaved-changes guard appears.
         val unsavedTitle = compose.activity.getString(R.string.ui_unsaved_title)
-        compose.waitUntil(30_000) {
-            runCatching { compose.onNodeWithTag("tools.screen").assertIsDisplayed() }.isSuccess ||
-                compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty()
+        var backDelivered = false
+        repeat(3) {
+            if (backDelivered) return@repeat
+            pressBack()
+            try {
+                compose.waitUntil(10_000) {
+                    runCatching { compose.onNodeWithTag("tools.screen").assertIsDisplayed() }.isSuccess ||
+                        compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty()
+                }
+                backDelivered = true
+            } catch (timeout: ComposeTimeoutException) {
+                // Swallowed on purpose: the loop retries the back press.
+            }
         }
+        check(backDelivered) { "Back never reached Tools or the unsaved-changes dialog" }
         if (compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithText(compose.activity.getString(R.string.ui_discard_leave)).performClick()
             compose.waitUntil(30_000) {
@@ -289,6 +299,8 @@ class JumloUiTest {
      */
     private fun openDownloadWorkspace() {
         homeList().performScrollToNode(hasTestTag("home.action.download"))
+        compose.onNodeWithTag("home.action.download").printToLog("JUMLO_NODE")
+        compose.onNodeWithTag("nav.FILES").printToLog("JUMLO_DOCK")
         compose.onNodeWithTag("home.action.download").performClick()
     }
 
