@@ -25,6 +25,8 @@ private val IMAGE_OUTPUT_FORMATS = listOf("JPEG","PNG","WEBP")
 private val ALPHA_IMAGE_FORMATS = listOf("PNG","WEBP")
 private val BG_MODES = listOf(
     "TRANSPARENT" to R.string.bg_mode_transparent,
+    "STUDIO_SHADOW" to R.string.bg_mode_studio_shadow,
+    "STICKER" to R.string.bg_mode_sticker,
     "WHITE" to R.string.bg_mode_white,
     "DARK" to R.string.bg_mode_dark,
     "BLUE" to R.string.bg_mode_blue
@@ -104,7 +106,8 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                 val activeBgMode = draft.text1.ifBlank { "TRANSPARENT" }
                 PresetChoices(stringResource(R.string.field_bg_backdrop), BG_MODES, activeBgMode) { mode ->
                     edit { current ->
-                        val nextFormat = if (mode == "TRANSPARENT" && current.format == "JPEG") "PNG" else current.format
+                        val needsAlpha = mode == "TRANSPARENT" || mode == "STICKER"
+                        val nextFormat = if (needsAlpha && current.format == "JPEG") "PNG" else current.format
                         current.copy(text1 = mode, format = nextFormat)
                     }
                 }
@@ -115,7 +118,7 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                 InteractiveToggle(stringResource(R.string.field_bg_trim), draft.flag1) { v ->
                     edit { it.copy(flag1 = v) }
                 }
-                if (activeBgMode == "TRANSPARENT") {
+                if (activeBgMode == "TRANSPARENT" || activeBgMode == "STICKER") {
                     Text(stringResource(R.string.field_bg_transparent_note), style = QuietTheme.typography.metadata)
                 }
             }
@@ -172,7 +175,7 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                     }
                 }
                 Text(stringResource(R.string.field_output_format),style=QuietTheme.typography.metadataStrong)
-                val formats = if (tool == "img_bg_remove" && draft.text1.ifBlank { "TRANSPARENT" } == "TRANSPARENT") ALPHA_IMAGE_FORMATS else IMAGE_OUTPUT_FORMATS
+                val formats = if (tool == "img_bg_remove" && draft.text1.ifBlank { "TRANSPARENT" } in setOf("TRANSPARENT", "STICKER")) ALPHA_IMAGE_FORMATS else IMAGE_OUTPUT_FORMATS
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     items(formats,key={it},contentType={"format-chip"}) {format ->
                         FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,onClick={edit {it.copy(format=format)}},label={Text(format)})

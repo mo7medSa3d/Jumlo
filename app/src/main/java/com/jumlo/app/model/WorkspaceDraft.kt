@@ -126,9 +126,11 @@ import kotlinx.serialization.json.Json
                     "WHITE" -> "WHITE"
                     "DARK" -> "DARK"
                     "BLUE" -> "BLUE"
+                    "STUDIO_SHADOW" -> "STUDIO_SHADOW"
+                    "STICKER" -> "STICKER"
                     else -> "TRANSPARENT"
                 }
-                val bgOut = if (mode == "TRANSPARENT" && converted.format.equals("JPEG", ignoreCase = true)) {
+                val bgOut = if ((mode == "TRANSPARENT" || mode == "STICKER") && converted.format.equals("JPEG", ignoreCase = true)) {
                     converted.copy(format = "PNG")
                 } else {
                     converted

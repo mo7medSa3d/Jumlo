@@ -87,7 +87,48 @@ class BackgroundRemovalPolicyTest {
         assertEquals(0, SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(allBgPixels, allBgConf, w, h).foregroundPixels)
         assertNull(SubjectSegmentationEngine.computeTrimBounds(allBgPixels, w, h))
         assertNull(SubjectSegmentationEngine.backdropColorForMode("TRANSPARENT"))
+        assertNull(SubjectSegmentationEngine.backdropColorForMode("STICKER"))
         assertEquals(Color.WHITE, SubjectSegmentationEngine.backdropColorForMode("WHITE"))
+        assertEquals(Color.WHITE, SubjectSegmentationEngine.backdropColorForMode("STUDIO_SHADOW"))
+    }
+
+    @Test fun studioShadowAndStickerModesProduceOpaqueShadowAndWhiteContour() {
+        val w = 32
+        val h = 32
+        val cutout = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            setHasAlpha(true)
+            for (y in 8..20) {
+                for (x in 8..20) {
+                    setPixel(x, y, Color.RED)
+                }
+            }
+        }
+        val stickerDraft = WorkspaceDraft.forTool("img_bg_remove", listOf("img-1")).copy(format = "JPEG", text1 = "STICKER")
+        val stickerDecoded = Json.decodeFromString<ImageBgRemoveSettings>(stickerDraft.executionSettings())
+        assertEquals("STICKER", stickerDecoded.backgroundMode)
+        assertEquals("PNG", stickerDecoded.output.format)
+
+        val shadowFinished = SubjectSegmentationEngine.applyStudioFinish(cutout, SubjectSegmentationEngine.MODE_STUDIO_SHADOW)
+        val stickerFinished = SubjectSegmentationEngine.applyStudioFinish(cutout, SubjectSegmentationEngine.MODE_STICKER)
+        try {
+            assertEquals(Color.WHITE, shadowFinished.getPixel(0, 0))
+            assertEquals(Color.RED, shadowFinished.getPixel(14, 14))
+            assertEquals(0, (stickerFinished.getPixel(0, 0) ushr 24) and 0xFF)
+            assertEquals(Color.RED, stickerFinished.getPixel(14, 14))
+            val hasWhiteContour = (4..9).any { x ->
+                val px = stickerFinished.getPixel(x, 14)
+                val a = (px ushr 24) and 0xFF
+                val r = (px ushr 16) and 0xFF
+                val g = (px ushr 8) and 0xFF
+                val b = px and 0xFF
+                a >= 200 && r >= 245 && g >= 245 && b >= 245
+            }
+            assertTrue("Expected opaque white die-cut sticker border outside red subject", hasWhiteContour)
+        } finally {
+            shadowFinished.recycle()
+            stickerFinished.recycle()
+            cutout.recycle()
+        }
     }
 
     @Test fun isolatedMicroNoiseIslandsArePrunedWhileMainSubjectRemainsIntact() {

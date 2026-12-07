@@ -72,8 +72,8 @@ object DocumentFilterEngine {
             val bgG = smoothDilatedChannel(smallG, bw, bh, radius)
             val bgB = smoothDilatedChannel(smallB, bw, bh, radius)
 
-            // For CRISP_BW on real pages (> 8px), compute 3x3 high-pass text clarity residual.
-            val origLum = if (filter == ScanFilter.CRISP_BW && w >= 8 && h >= 8) {
+            // Compute 3x3 luminance map for ink-edge sharpening in CRISP_BW, CLEAN_DOCUMENT, and MAGIC_COLOR.
+            val origLum = if (w >= 8 && h >= 8) {
                 IntArray(w * h) { i ->
                     val c = pixels[i]
                     (((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
@@ -109,6 +109,10 @@ object DocumentFilterEngine {
                     val nr = (r0 * 255 / localPaperR).coerceIn(0, 255)
                     val ng = (g0 * 255 / localPaperG).coerceIn(0, 255)
                     val nb = (b0 * 255 / localPaperB).coerceIn(0, 255)
+                    val inkDetail = if (origLum != null && x in 1 until w - 1 && y in 1 until h - 1) {
+                        val avg4 = (origLum[idx - 1] + origLum[idx + 1] + origLum[idx - w] + origLum[idx + w]) shr 2
+                        origLum[idx] - avg4
+                    } else 0
 
                     val fr: Int
                     val fg: Int
@@ -116,17 +120,14 @@ object DocumentFilterEngine {
                     when (filter) {
                         ScanFilter.ORIGINAL -> { fr = r0; fg = g0; fb = b0 }
                         ScanFilter.CLEAN_DOCUMENT -> {
-                            fr = cleanPaperCurve(nr)
-                            fg = cleanPaperCurve(ng)
-                            fb = cleanPaperCurve(nb)
+                            val sharp = (inkDetail * 0.24f).roundToInt()
+                            fr = (cleanPaperCurve(nr) + sharp).coerceIn(0, 255)
+                            fg = (cleanPaperCurve(ng) + sharp).coerceIn(0, 255)
+                            fb = (cleanPaperCurve(nb) + sharp).coerceIn(0, 255)
                         }
                         ScanFilter.CRISP_BW -> {
-                            var lum = (nr * 77 + ng * 150 + nb * 29) shr 8
-                            if (origLum != null && x in 1 until w - 1 && y in 1 until h - 1) {
-                                val avg4 = (origLum[idx - 1] + origLum[idx + 1] + origLum[idx - w] + origLum[idx + w]) shr 2
-                                val detail = origLum[idx] - avg4
-                                lum = (lum + (detail * 0.55f).roundToInt()).coerceIn(0, 255)
-                            }
+                            val rawLum = (nr * 77 + ng * 150 + nb * 29) shr 8
+                            val lum = (rawLum + (inkDetail * 0.55f).roundToInt()).coerceIn(0, 255)
                             val crisp = when {
                                 lum >= 216 -> 255
                                 lum <= 90 -> 0
@@ -141,12 +142,13 @@ object DocumentFilterEngine {
                         ScanFilter.MAGIC_COLOR -> {
                             val lum = (nr * 77 + ng * 150 + nb * 29) shr 8
                             val sat = 1.38f
+                            val sharp = (inkDetail * 0.22f).roundToInt()
                             val sr = (lum + (nr - lum) * sat).roundToInt().coerceIn(0, 255)
                             val sg = (lum + (ng - lum) * sat).roundToInt().coerceIn(0, 255)
                             val sb = (lum + (nb - lum) * sat).roundToInt().coerceIn(0, 255)
-                            fr = if (sr >= 232) 255 else (((sr - 126) * 1.26f) + 136f).roundToInt().coerceIn(0, 255)
-                            fg = if (sg >= 232) 255 else (((sg - 126) * 1.26f) + 136f).roundToInt().coerceIn(0, 255)
-                            fb = if (sb >= 232) 255 else (((sb - 126) * 1.26f) + 136f).roundToInt().coerceIn(0, 255)
+                            fr = (if (sr >= 232) 255 else (((sr - 126) * 1.26f) + 136f).roundToInt() + sharp).coerceIn(0, 255)
+                            fg = (if (sg >= 232) 255 else (((sg - 126) * 1.26f) + 136f).roundToInt() + sharp).coerceIn(0, 255)
+                            fb = (if (sb >= 232) 255 else (((sb - 126) * 1.26f) + 136f).roundToInt() + sharp).coerceIn(0, 255)
                         }
                     }
                     pixels[idx] = (a0 shl 24) or (fr shl 16) or (fg shl 8) or fb

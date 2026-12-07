@@ -273,7 +273,7 @@ import kotlin.math.roundToInt
                 val settings = lenientJson.decodeFromString<ImageBgRemoveSettings>(request.settingsJson)
                 require(settings.output.stripMetadata) { "METADATA_PRESERVATION_UNQUALIFIED" }
                 val mode = SubjectSegmentationEngine.normalizeMode(settings.backgroundMode)
-                val outSettings = if (mode == SubjectSegmentationEngine.MODE_TRANSPARENT &&
+                val outSettings = if ((mode == SubjectSegmentationEngine.MODE_TRANSPARENT || mode == SubjectSegmentationEngine.MODE_STICKER) &&
                     settings.output.format.equals("JPEG", ignoreCase = true)
                 ) {
                     settings.output.copy(format = "PNG")

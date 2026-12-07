@@ -54,7 +54,8 @@ fun JumloProSheet(
     onPurchase: (String) -> Unit,
     onRestore: () -> Unit,
     onRetryConnect: () -> Unit = {},
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    trialsRemaining: Int = com.jumlo.app.data.billing.ProFeaturePolicy.FREE_PRO_TRIAL_USES
 ) {
     var selectedId by rememberSaveable { mutableStateOf(JumloBillingManager.SKU_LIFETIME) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
@@ -167,6 +168,21 @@ fun JumloProSheet(
                                     textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                                     modifier = if (centered) Modifier.padding(horizontal = 8.dp) else Modifier
                                 )
+                                if (!entitlement.isPro) {
+                                    Surface(
+                                        shape = QuietTheme.shapes.pill,
+                                        color = goldContainer.copy(alpha = 0.72f),
+                                        border = BorderStroke(0.75.dp, goldBorder.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = if (trialsRemaining > 0) stringResource(R.string.pro_trial_remaining, trialsRemaining)
+                                            else stringResource(R.string.pro_trial_exhausted),
+                                            style = QuietTheme.typography.metadataStrong,
+                                            color = goldOnContainer,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
                             }
 
                             Column(
@@ -279,6 +295,20 @@ fun JumloProSheet(
                                         }
                                     }
                                 }
+                                Text(
+                                    text = stringResource(R.string.pro_trust_line),
+                                    style = QuietTheme.typography.metadata,
+                                    color = colors.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.pro_billing_note),
+                                    style = QuietTheme.typography.metadata,
+                                    color = colors.onSurfaceVariant.copy(alpha = 0.8f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
 
                             BillingStatusBanner(

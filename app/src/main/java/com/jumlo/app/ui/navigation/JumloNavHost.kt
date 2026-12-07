@@ -918,7 +918,9 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                         navigateTo("tools")
                                     }
                                 }
-                            },onShowAll=if(jobId!=null) ({selectedJob=null;navController.navigate(ActivityRoute) { launchSingleTop=true }}) else null,onPrint=viewModel::printOutput)
+                            },onShowAll=if(jobId!=null) ({selectedJob=null;navController.navigate(ActivityRoute) { launchSingleTop=true }}) else null,onPrint=viewModel::printOutput,onQuickTool={ record, nextToolId ->
+                                viewModel.prepareOutputWorkflow(nextToolId, listOf(record)) { navigateTo("workspace") }
+                            })
                         }
 
 
@@ -1024,6 +1026,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
             LaunchedEffect(Unit) { viewModel.connectBilling() }
             com.jumlo.app.ui.pro.JumloProSheet(
                 entitlement = proEntitlement,
+                trialsRemaining = com.jumlo.app.data.billing.ProFeaturePolicy.remainingFreeTrials(settings.proTrialsUsed),
                 onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
                 onRestore = { viewModel.restoreProPurchases() },
                 onRetryConnect = { viewModel.connectBilling() },

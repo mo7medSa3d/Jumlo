@@ -60,7 +60,9 @@ class SubjectSegmentationEngine @Inject constructor(
         precisionMode: String = PRECISION_BALANCED
     ): Bitmap = withContext(Dispatchers.Default) {
         currentCoroutineContext().ensureActive()
+        val normalizedMode = normalizeMode(backgroundMode)
         val normalizedPrecision = normalizePrecision(precisionMode)
+        val isStudioEffect = normalizedMode == MODE_STUDIO_SHADOW || normalizedMode == MODE_STICKER
         val working = prepareWorkingBitmap(source)
         val inferBitmap = prepareInferenceBitmap(working)
         var segmenter: SubjectSegmenter? = null
@@ -139,7 +141,7 @@ class SubjectSegmentationEngine @Inject constructor(
                 }
             }
 
-            val bgColor = backdropColorForMode(backgroundMode)
+            val bgColor = if (isStudioEffect) null else backdropColorForMode(normalizedMode)
 
             if (primaryConfidence != null) {
                 val inferPixels = IntArray(inferTotal)
@@ -166,8 +168,8 @@ class SubjectSegmentationEngine @Inject constructor(
                 val outH = working.height
                 val outBitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
                 cutout = outBitmap
-                val keepTransparent = bgColor == null
-                outBitmap.setHasAlpha(keepTransparent)
+                val keepTransparent = bgColor == null || normalizedMode == MODE_STICKER
+                outBitmap.setHasAlpha(bgColor == null)
 
                 val trimBounds = renderHighResScanlineCutout(
                     working = working,
@@ -187,7 +189,7 @@ class SubjectSegmentationEngine @Inject constructor(
                     throw OperationFailure("BG_REMOVE_NO_SUBJECT")
                 }
 
-                resultBitmap = if (trimTransparent && (trimBounds.width() < outW || trimBounds.height() < outH)) {
+                val baseCut = if (trimTransparent && (trimBounds.width() < outW || trimBounds.height() < outH)) {
                     val pad = max(4, min(outW, outH) / 50)
                     val left = (trimBounds.left - pad).coerceAtLeast(0)
                     val top = (trimBounds.top - pad).coerceAtLeast(0)
@@ -199,10 +201,15 @@ class SubjectSegmentationEngine @Inject constructor(
                         top,
                         (right - left + 1).coerceAtLeast(1),
                         (bottom - top + 1).coerceAtLeast(1)
-                    ).apply { setHasAlpha(keepTransparent) }
+                    ).apply { setHasAlpha(bgColor == null) }
                     trimmed!!
                 } else {
                     outBitmap
+                }
+                resultBitmap = if (isStudioEffect) {
+                    applyStudioFinish(baseCut, normalizedMode)
+                } else {
+                    baseCut.apply { setHasAlpha(keepTransparent) }
                 }
                 return@withContext resultBitmap
             } else if (mlForeground != null) {
@@ -232,10 +239,10 @@ class SubjectSegmentationEngine @Inject constructor(
                     } else baseCut
                 } else baseCut
 
-                resultBitmap = if (bgColor == null) {
-                    cropped
-                } else {
-                    Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888).apply {
+                resultBitmap = when {
+                    isStudioEffect -> applyStudioFinish(cropped, normalizedMode)
+                    bgColor == null -> cropped
+                    else -> Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888).apply {
                         setHasAlpha(false)
                         Canvas(this).apply {
                             drawColor(bgColor)
@@ -401,6 +408,8 @@ class SubjectSegmentationEngine @Inject constructor(
         const val MODE_WHITE = "WHITE"
         const val MODE_DARK = "DARK"
         const val MODE_BLUE = "BLUE"
+        const val MODE_STUDIO_SHADOW = "STUDIO_SHADOW"
+        const val MODE_STICKER = "STICKER"
 
         const val PRECISION_BALANCED = "BALANCED"
         const val PRECISION_STRICT = "STRICT"
@@ -417,6 +426,8 @@ class SubjectSegmentationEngine @Inject constructor(
             MODE_WHITE -> MODE_WHITE
             MODE_DARK -> MODE_DARK
             MODE_BLUE -> MODE_BLUE
+            MODE_STUDIO_SHADOW -> MODE_STUDIO_SHADOW
+            MODE_STICKER -> MODE_STICKER
             else -> MODE_TRANSPARENT
         }
 
@@ -427,10 +438,168 @@ class SubjectSegmentationEngine @Inject constructor(
         }
 
         internal fun backdropColorForMode(mode: String?): Int? = when (normalizeMode(mode)) {
-            MODE_WHITE -> Color.WHITE
+            MODE_WHITE, MODE_STUDIO_SHADOW -> Color.WHITE
             MODE_DARK -> 0xFF14181F.toInt()
             MODE_BLUE -> 0xFF1D4ED8.toInt()
             else -> null
+        }
+
+        /** Applies studio lightbox drop-shadow (on white) or die-cut white sticker border (transparent). */
+        internal fun applyStudioFinish(cutout: Bitmap, mode: String): Bitmap {
+            val w = cutout.width.coerceAtLeast(1)
+            val h = cutout.height.coerceAtLeast(1)
+            val normalized = normalizeMode(mode)
+            if (normalized != MODE_STUDIO_SHADOW && normalized != MODE_STICKER) return cutout
+
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val srcRow = IntArray(w)
+            val dstRow = IntArray(w)
+
+            if (normalized == MODE_STUDIO_SHADOW) {
+                out.setHasAlpha(false)
+                val shadowScale = (384f / max(w, h).coerceAtLeast(1)).coerceAtMost(1f)
+                val sw = (w * shadowScale).roundToInt().coerceAtLeast(1)
+                val sh = (h * shadowScale).roundToInt().coerceAtLeast(1)
+                val scaled = if (sw == w && sh == h) cutout else Bitmap.createScaledBitmap(cutout, sw, sh, true)
+                val shadowMask = IntArray(sw * sh)
+                scaled.getPixels(shadowMask, 0, sw, 0, 0, sw, sh)
+                if (scaled !== cutout) scaled.recycle()
+
+                val alphaOnly = FloatArray(sw * sh) { i -> ((shadowMask[i] ushr 24) and 0xFF) / 255f }
+                val blurred = boxMean(alphaOnly, sw, sh, max(2, min(sw, sh) / 20))
+                val shiftPxX = w * 0.014f
+                val shiftPxY = h * 0.028f
+
+                for (y in 0 until h) {
+                    cutout.getPixels(srcRow, 0, w, 0, y, w, 1)
+                    val sy = (((y - shiftPxY) / h) * (sh - 1)).coerceIn(0f, (sh - 1).toFloat())
+                    val sy0 = sy.toInt().coerceIn(0, sh - 1)
+                    val sy1 = (sy0 + 1).coerceAtMost(sh - 1)
+                    val fy = sy - sy0
+                    val row0 = sy0 * sw
+                    val row1 = sy1 * sw
+
+                    for (x in 0 until w) {
+                        val src = srcRow[x]
+                        val srcA = (src ushr 24) and 0xFF
+                        if (srcA >= 255) {
+                            dstRow[x] = src or (0xFF shl 24)
+                            continue
+                        }
+                        val sx = (((x - shiftPxX) / w) * (sw - 1))
+                        val sAlpha = if (sx < 0f || sx > (sw - 1).toFloat() || (y - shiftPxY) < 0f || (y - shiftPxY) > h) {
+                            0f
+                        } else {
+                            val sx0 = sx.toInt().coerceIn(0, sw - 1)
+                            val sx1 = (sx0 + 1).coerceAtMost(sw - 1)
+                            val fx = sx - sx0
+                            val v00 = blurred[row0 + sx0]
+                            val v10 = blurred[row0 + sx1]
+                            val v01 = blurred[row1 + sx0]
+                            val v11 = blurred[row1 + sx1]
+                            (v00 + (v10 - v00) * fx) * (1f - fy) + (v01 + (v11 - v01) * fx) * fy
+                        }
+                        val shadowStrength = (sAlpha * 0.30f).coerceIn(0f, 0.32f)
+                        val bgR = (255f - shadowStrength * 238f).roundToInt().coerceIn(0, 255)
+                        val bgG = (255f - shadowStrength * 232f).roundToInt().coerceIn(0, 255)
+                        val bgB = (255f - shadowStrength * 220f).roundToInt().coerceIn(0, 255)
+
+                        if (srcA == 0) {
+                            dstRow[x] = (0xFF shl 24) or (bgR shl 16) or (bgG shl 8) or bgB
+                        } else {
+                            val inv = 255 - srcA
+                            val outR = (((src ushr 16) and 0xFF) * srcA + bgR * inv + 127) / 255
+                            val outG = (((src ushr 8) and 0xFF) * srcA + bgG * inv + 127) / 255
+                            val outB = ((src and 0xFF) * srcA + bgB * inv + 127) / 255
+                            dstRow[x] = (0xFF shl 24) or (outR shl 16) or (outG shl 8) or outB
+                        }
+                    }
+                    out.setPixels(dstRow, 0, w, 0, y, w, 1)
+                }
+                return out
+            } else {
+                out.setHasAlpha(true)
+                val workScale = (512f / max(w, h).coerceAtLeast(1)).coerceAtMost(1f)
+                val sw = (w * workScale).roundToInt().coerceAtLeast(1)
+                val sh = (h * workScale).roundToInt().coerceAtLeast(1)
+                val scaled = if (sw == w && sh == h) cutout else Bitmap.createScaledBitmap(cutout, sw, sh, true)
+                val rawPx = IntArray(sw * sh)
+                scaled.getPixels(rawPx, 0, sw, 0, 0, sw, sh)
+                if (scaled !== cutout) scaled.recycle()
+
+                val r = max(3, min(sw, sh) / 44)
+                val rSq = r * r
+                val innerSq = max(1, (r - 1) * (r - 1))
+                val outlineAlpha = IntArray(sw * sh)
+                for (y in 0 until sh) {
+                    val row = y * sw
+                    for (x in 0 until sw) {
+                        if (((rawPx[row + x] ushr 24) and 0xFF) >= 110) {
+                            val y0 = max(0, y - r); val y1 = min(sh - 1, y + r)
+                            val x0 = max(0, x - r); val x1 = min(sw - 1, x + r)
+                            for (ny in y0..y1) {
+                                val dy = ny - y
+                                val nRow = ny * sw
+                                for (nx in x0..x1) {
+                                    val dx = nx - x
+                                    val dSq = dx * dx + dy * dy
+                                    if (dSq <= rSq) {
+                                        val edge = if (dSq <= innerSq) 255 else 210
+                                        if (edge > outlineAlpha[nRow + nx]) outlineAlpha[nRow + nx] = edge
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                for (y in 0 until h) {
+                    cutout.getPixels(srcRow, 0, w, 0, y, w, 1)
+                    val sy = (y.toFloat() / (h - 1).coerceAtLeast(1)) * (sh - 1)
+                    val sy0 = sy.toInt().coerceIn(0, sh - 1)
+                    val sy1 = (sy0 + 1).coerceAtMost(sh - 1)
+                    val fy = sy - sy0
+                    val row0 = sy0 * sw
+                    val row1 = sy1 * sw
+
+                    for (x in 0 until w) {
+                        val src = srcRow[x]
+                        val srcA = (src ushr 24) and 0xFF
+                        if (srcA >= 255) {
+                            dstRow[x] = src
+                            continue
+                        }
+                        val sx = (x.toFloat() / (w - 1).coerceAtLeast(1)) * (sw - 1)
+                        val sx0 = sx.toInt().coerceIn(0, sw - 1)
+                        val sx1 = (sx0 + 1).coerceAtMost(sw - 1)
+                        val fx = sx - sx0
+                        val o00 = outlineAlpha[row0 + sx0].toFloat()
+                        val o10 = outlineAlpha[row0 + sx1].toFloat()
+                        val o01 = outlineAlpha[row1 + sx0].toFloat()
+                        val o11 = outlineAlpha[row1 + sx1].toFloat()
+                        val bgA = ((o00 + (o10 - o00) * fx) * (1f - fy) + (o01 + (o11 - o01) * fx) * fy)
+                            .roundToInt().coerceIn(0, 255)
+
+                        if (srcA == 0) {
+                            dstRow[x] = if (bgA == 0) 0 else (bgA shl 24) or 0x00FFFFFF
+                        } else if (bgA == 0) {
+                            dstRow[x] = src
+                        } else {
+                            // Porter-Duff SrcOver over white contour (RGB = 255, 255, 255, alpha = bgA)
+                            val sa = srcA / 255f
+                            val ba = bgA / 255f
+                            val outA = (sa + ba * (1f - sa)).coerceIn(0f, 1f)
+                            val invFactor = ba * (1f - sa)
+                            val outR = ((((src ushr 16) and 0xFF) * sa + 255f * invFactor) / outA).roundToInt().coerceIn(0, 255)
+                            val outG = ((((src ushr 8) and 0xFF) * sa + 255f * invFactor) / outA).roundToInt().coerceIn(0, 255)
+                            val outB = (((src and 0xFF) * sa + 255f * invFactor) / outA).roundToInt().coerceIn(0, 255)
+                            dstRow[x] = ((outA * 255f).roundToInt().coerceIn(0, 255) shl 24) or (outR shl 16) or (outG shl 8) or outB
+                        }
+                    }
+                    out.setPixels(dstRow, 0, w, 0, y, w, 1)
+                }
+                return out
+            }
         }
 
         internal fun hasForegroundAlpha(pixels: IntArray): Boolean {

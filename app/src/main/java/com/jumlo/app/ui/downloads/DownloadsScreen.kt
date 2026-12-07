@@ -4,7 +4,10 @@ import com.jumlo.app.ui.util.rememberAppHaptics
 import com.jumlo.app.ui.theme.QuietTheme
 import com.jumlo.app.ui.theme.pressFeedback
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
 import com.jumlo.app.ui.icons.Icons
 import com.jumlo.app.ui.icons.rounded.Download
 import com.jumlo.app.ui.icons.rounded.CheckCircle
@@ -268,7 +271,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
 }
 
 /** Priority-first operation history: ongoing work, durable results, then past operations. */
-@Composable fun ActivityScreen(vm:AppViewModel,selectedJob:String?,onOpen:(OutputRecord)->Unit,onShare:(OutputRecord)->Unit,onExport:(OutputRecord)->Unit,onReuse:(OutputRecord)->Unit,onNewRun:()->Unit,onShowAll:(()->Unit)?=null,onPrint:((OutputRecord)->Unit)?=null) {
+@Composable fun ActivityScreen(vm:AppViewModel,selectedJob:String?,onOpen:(OutputRecord)->Unit,onShare:(OutputRecord)->Unit,onExport:(OutputRecord)->Unit,onReuse:(OutputRecord)->Unit,onNewRun:()->Unit,onShowAll:(()->Unit)?=null,onPrint:((OutputRecord)->Unit)?=null,onQuickTool:((OutputRecord,String)->Unit)?=null) {
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val jobLoad by vm.jobLoad.collectAsStateWithLifecycle()
     val outputs by vm.outputs.collectAsStateWithLifecycle()
@@ -326,11 +329,28 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
         }
         if(completedOutputsReady) {
             item("completion-hero") {
+                val primary = availableOutputs.first()
+                val nextChips = remember(primary.mimeType) {
+                    when {
+                        primary.mimeType == "application/pdf" -> listOf(
+                            "pdf_compress" to R.string.result_next_compress,
+                            "pdf_signature" to R.string.result_next_sign,
+                            "pdf_protect" to R.string.result_next_protect
+                        )
+                        primary.mimeType.startsWith("image/") -> listOf(
+                            "img_bg_remove" to R.string.result_next_bg,
+                            "pdf_02" to R.string.result_next_pdf
+                        )
+                        else -> emptyList()
+                    }
+                }
                 CompletedResultCard(
                     outputs = availableOutputs,
-                    onOpen = { onOpen(availableOutputs.first()) },
-                    onShare = { onShare(availableOutputs.first()) },
-                    onNewRun = onNewRun
+                    onOpen = { onOpen(primary) },
+                    onShare = { onShare(primary) },
+                    onNewRun = onNewRun,
+                    quickFollowUps = if (onQuickTool != null) nextChips else emptyList(),
+                    onQuickFollowUp = if (onQuickTool != null) ({ nextId -> onQuickTool(primary, nextId) }) else null
                 )
             }
         } else if(completedOutputsPending) {
@@ -417,7 +437,9 @@ internal fun CompletedResultCard(
     onShare: () -> Unit,
     onNewRun: () -> Unit,
     modifier: Modifier = Modifier,
-    newRunLabel: String? = null
+    newRunLabel: String? = null,
+    quickFollowUps: List<Pair<String, Int>> = emptyList(),
+    onQuickFollowUp: ((String) -> Unit)? = null
 ) {
     val primary = outputs.firstOrNull() ?: return
     val sizeSummary = if (outputs.size > 1) formatBytes(outputs.sumOf { it.sizeBytes }) else formatOutputSizeSummary(primary)
@@ -425,6 +447,10 @@ internal fun CompletedResultCard(
     val metadataLine = if (primary.metadata.subfolder.isNullOrBlank()) {
         "$sizeSummary · ${stringResource(R.string.s10_saved_location_default)}"
     } else sizeSummary
+    val origBytes = primary.metadata.originalSizeBytes
+    val savedPct = if (outputs.size == 1 && origBytes != null && origBytes > primary.sizeBytes && origBytes > 0L) {
+        (((origBytes - primary.sizeBytes).toDouble() * 100.0) / origBytes).toInt().coerceIn(1, 99)
+    } else null
     CompletedResultCard(
         title = if (outputs.size > 1) stringResource(R.string.s10_files_saved_count, outputs.size)
         else stringResource(R.string.s10_saved_title),
@@ -434,7 +460,11 @@ internal fun CompletedResultCard(
         onShare = onShare,
         onNewRun = onNewRun,
         newRunLabel = newRunLabel ?: stringResource(R.string.s10_new_operation),
-        modifier = modifier
+        modifier = modifier,
+        previewOutput = primary,
+        savedPercent = savedPct,
+        quickFollowUps = quickFollowUps,
+        onQuickFollowUp = onQuickFollowUp
     )
 }
 
@@ -447,7 +477,11 @@ internal fun CompletedResultCard(
     onShare: () -> Unit,
     onNewRun: () -> Unit,
     newRunLabel: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewOutput: OutputRecord? = null,
+    savedPercent: Int? = null,
+    quickFollowUps: List<Pair<String, Int>> = emptyList(),
+    onQuickFollowUp: ((String) -> Unit)? = null
 ) {
     val pillars = QuietTheme.pillars
     val colors = MaterialTheme.colorScheme
@@ -468,30 +502,69 @@ internal fun CompletedResultCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = QuietTheme.shapes.iconTile,
-                    color = pillars.successContainer,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = pillars.successPrimary,
-                            modifier = Modifier.size(26.dp)
-                        )
+                if (previewOutput != null) {
+                    Box(Modifier.size(62.dp)) {
+                        NeonOutputPreview(previewOutput, Modifier.fillMaxSize())
+                        Surface(
+                            shape = CircleShape,
+                            color = pillars.successPrimary,
+                            border = BorderStroke(1.5.dp, pillars.cardSurface),
+                            modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = QuietTheme.shapes.iconTile,
+                        color = pillars.successContainer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = pillars.successPrimary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                     }
                 }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text(
-                        text = title,
-                        style = QuietTheme.typography.sectionTitle,
-                        color = pillars.successPrimary,
-                        modifier = Modifier.semantics { heading() }
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = QuietTheme.typography.sectionTitle,
+                            color = pillars.successPrimary,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        if (savedPercent != null) {
+                            Surface(
+                                shape = QuietTheme.shapes.pill,
+                                color = pillars.successContainer
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.visual_edit_saved_percent, savedPercent),
+                                    style = QuietTheme.typography.badge,
+                                    color = pillars.successPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = displayName,
                         style = QuietTheme.typography.bodyMedium.copy(
@@ -509,6 +582,18 @@ internal fun CompletedResultCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+            if (quickFollowUps.isNotEmpty() && onQuickFollowUp != null) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(quickFollowUps.size, key = { quickFollowUps[it].first }) { idx ->
+                        val (nextId, labelRes) = quickFollowUps[idx]
+                        AssistChip(
+                            onClick = { haptics.actionClick(); onQuickFollowUp(nextId) },
+                            shape = QuietTheme.shapes.pill,
+                            label = { Text(stringResource(labelRes), style = QuietTheme.typography.metadataStrong) }
+                        )
+                    }
                 }
             }
             Row(
