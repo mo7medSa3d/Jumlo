@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +14,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -58,54 +61,135 @@ internal fun JumloAboutDialog(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Box(Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+            Box(Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_prism_brand_mark),
+                            contentDescription = stringResource(R.string.app_name),
+                            modifier = Modifier.size(72.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() }
+                        )
                         Surface(
-                            shape = QuietTheme.shapes.iconTile,
-                            color = colors.primaryContainer,
-                            modifier = Modifier.size(54.dp)
+                            shape = QuietTheme.shapes.pill,
+                            color = colors.surfaceContainerHigh
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_prism_brand_mark),
-                                    contentDescription = stringResource(R.string.app_name),
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = stringResource(R.string.app_name),
-                                style = QuietTheme.typography.screenTitle.copy(fontWeight = FontWeight.Bold),
-                                color = colors.onSurface,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.about_version_label,
-                                    BuildConfig.VERSION_NAME
-                                ),
-                                style = QuietTheme.typography.metadata.copy(textDirection = TextDirection.Ltr),
-                                color = colors.onSurfaceVariant
+                                text = stringResource(R.string.about_version_label, BuildConfig.VERSION_NAME),
+                                style = QuietTheme.typography.metadataStrong.copy(textDirection = TextDirection.Ltr),
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             )
                         }
                     }
+
                     Surface(
-                        onClick = onDismiss,
+                        shape = QuietTheme.shapes.card,
+                        color = pillars.cardSurface,
+                        border = BorderStroke(1.dp, pillars.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Lock, null, tint = colors.primary, modifier = Modifier.size(17.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = stringResource(R.string.about_promise_title),
+                                    style = QuietTheme.typography.metadataStrong,
+                                    color = colors.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.about_promise_body),
+                                    style = QuietTheme.typography.metadata,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = QuietTheme.shapes.card,
+                        color = pillars.cardSurface,
+                        border = BorderStroke(1.dp, pillars.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            AboutActionRow(
+                                icon = Icons.Rounded.Star,
+                                title = stringResource(R.string.about_rate_play),
+                                subtitle = stringResource(R.string.about_rate_play_sub),
+                                onClick = {
+                                    val pkg = context.packageName
+                                    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+                                    val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+                                    runCatching { context.startActivity(market) }.onFailure { runCatching { context.startActivity(web) } }
+                                }
+                            )
+                            HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                            AboutActionRow(
+                                icon = Icons.Rounded.Lock,
+                                title = stringResource(R.string.account_privacy),
+                                subtitle = null,
+                                onClick = onOpenPrivacy
+                            )
+                            HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                            AboutActionRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                title = stringResource(R.string.quick_start_replay),
+                                subtitle = null,
+                                onClick = { onDismiss(); onReplayGuide() }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.about_footer),
+                        style = QuietTheme.typography.metadata,
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
                         shape = CircleShape,
                         color = colors.surfaceContainerHigh,
-                        modifier = Modifier.align(Alignment.TopEnd).size(36.dp)
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -115,41 +199,6 @@ internal fun JumloAboutDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                    }
-                }
-
-                Surface(
-                    shape = QuietTheme.shapes.card,
-                    color = pillars.cardSurface,
-                    border = BorderStroke(1.dp, pillars.cardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        AboutActionRow(
-                            icon = Icons.Rounded.Star,
-                            title = stringResource(R.string.about_rate_play),
-                            subtitle = stringResource(R.string.about_rate_play_sub),
-                            onClick = {
-                                val pkg = context.packageName
-                                val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
-                                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
-                                runCatching { context.startActivity(market) }.onFailure { runCatching { context.startActivity(web) } }
-                            }
-                        )
-                        HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
-                        AboutActionRow(
-                            icon = Icons.Rounded.Lock,
-                            title = stringResource(R.string.account_privacy),
-                            subtitle = null,
-                            onClick = onOpenPrivacy
-                        )
-                        HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
-                        AboutActionRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = stringResource(R.string.quick_start_replay),
-                            subtitle = null,
-                            onClick = { onDismiss(); onReplayGuide() }
-                        )
                     }
                 }
             }
@@ -168,12 +217,21 @@ private fun AboutActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = colors.primary, modifier = Modifier.size(17.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
             if (!subtitle.isNullOrBlank()) {

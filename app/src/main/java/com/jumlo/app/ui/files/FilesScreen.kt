@@ -98,6 +98,7 @@ import com.jumlo.app.model.*
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val currentLockedFolderIds by rememberUpdatedState(settings.lockedFolderIds)
     val currentFoldersById = remember(settings.fileFolders) { settings.fileFolders.associateBy { it.id } }
+    val latestFoldersById by rememberUpdatedState(currentFoldersById)
     var keepUnlockedForPicker by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -105,7 +106,7 @@ import com.jumlo.app.model.*
                 keepUnlockedForPicker = false
             } else if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !keepUnlockedForPicker) {
                 unlockedFolderIds = emptySet()
-                if (activeFolderId != null && isFolderChainLocked(activeFolderId, currentLockedFolderIds, currentFoldersById)) {
+                if (activeFolderId != null && isFolderChainLocked(activeFolderId, currentLockedFolderIds, latestFoldersById)) {
                     activeFolderId = null
                 }
             }
@@ -221,6 +222,7 @@ import com.jumlo.app.model.*
         selected = emptySet()
         selecting = false
     }
+    val reduceMotion = com.jumlo.app.ui.theme.LocalReducedMotion.current
     LaunchedEffect(resetToRootEpoch) {
         if (resetToRootEpoch > 0) {
             activeFolderId = null
@@ -228,7 +230,7 @@ import com.jumlo.app.model.*
             folderSearchOpen = false
             selecting = false
             selected = emptySet()
-            listState.animateScrollToItem(0)
+            if (reduceMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
         }
     }
     androidx.activity.compose.BackHandler(enabled = activeFolderId != null) {
@@ -296,10 +298,16 @@ import com.jumlo.app.model.*
         selected = emptySet()
         selecting = false
     }
-    LaunchedEffect(outputs,outputLoad) {
-        if(outputLoad==DataLoadStatus.READY) {
-            selected=selected.intersect(outputs.map {it.id}.toSet())
-            if(outputs.isEmpty()) selecting=false
+    LaunchedEffect(outputs, outputLoad, section) {
+        if (section == "outputs" && outputLoad == DataLoadStatus.READY) {
+            selected = selected.intersect(outputs.map { it.id }.toSet())
+            if (outputs.isEmpty()) selecting = false
+        }
+    }
+    LaunchedEffect(trashed, trashLoad, section) {
+        if (section == "trash" && trashLoad == DataLoadStatus.READY) {
+            selected = selected.intersect(trashed.map { it.id }.toSet())
+            if (trashed.isEmpty()) selecting = false
         }
     }
     val density=LocalDensity.current
@@ -377,18 +385,21 @@ import com.jumlo.app.model.*
     }
     val folderRows = remember(currentFolders, columns) { currentFolders.chunked(columns) }
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val statusTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Column(modifier = Modifier.fillMaxSize().align(Alignment.TopCenter)) {
         if (section == "outputs") {
-            ActiveDragDropBanner(
-                dragState = dragState,
-                activeFolderId = activeFolderId,
-                activeFolderName = activeFolder?.name
-            )
+            Box(if (dragState.isDragging) Modifier.statusBarsPadding() else Modifier) {
+                ActiveDragDropBanner(
+                    dragState = dragState,
+                    activeFolderId = activeFolderId,
+                    activeFolderName = activeFolder?.name
+                )
+            }
         }
     LazyColumn(
         state=listState,
         modifier=Modifier.weight(1f).fillMaxWidth(),
-        contentPadding=PaddingValues(start=20.dp,end=20.dp,top=10.dp,
+        contentPadding=PaddingValues(start=20.dp,end=20.dp,top=12.dp + statusTopPadding,
             bottom=QuietTheme.spacing.listBottomBuffer + navBottomPadding + if(((section=="outputs" && selectedOutputs.isNotEmpty()) || (section=="trash" && selectedTrashed.isNotEmpty())) && selecting) 88.dp else 0.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)
     ) {
@@ -683,7 +694,7 @@ import com.jumlo.app.model.*
                             stringResource(R.string.files_folder_empty_title),
                             stringResource(R.string.files_folder_empty_body),
                             stringResource(R.string.import_device_files),
-                            { onImportToFolder(activeFolder.id) },
+                            { keepUnlockedForPicker = true; onImportToFolder(activeFolder.id) },
                             icon = Icons.Rounded.FolderOpen
                         )
                         else -> QuietStateCard(
@@ -1309,7 +1320,7 @@ import com.jumlo.app.model.*
             canSelect = outputs.isNotEmpty(),
             onDismiss = { pageActionsOpen = false },
             onCreateFolder = { folderNameInput = ""; createFolderOpen = true },
-            onImport = { onImportToFolder(activeFolderId) },
+            onImport = { keepUnlockedForPicker = true; onImportToFolder(activeFolderId) },
             onStartSelect = { selecting = true; selected = emptySet() },
             onOpenSort = { sortPicker = true }
         )
@@ -1341,7 +1352,10 @@ import com.jumlo.app.model.*
                     vm.notifyMessage("VAULT_UNAVAILABLE")
                 } else {
                     vm.toggleFolderLock(folder.id)
-                    if (!currentlyLocked && activeFolderId == folder.id) activeFolderId = null
+                    if (!currentlyLocked) {
+                        unlockedFolderIds = unlockedFolderIds - folder.id
+                        if (activeFolderId == folder.id) activeFolderId = null
+                    }
                 }
                 folderMenuTarget = null
             },

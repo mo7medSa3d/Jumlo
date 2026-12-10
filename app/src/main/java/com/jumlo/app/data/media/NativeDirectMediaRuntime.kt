@@ -953,6 +953,8 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             )
             check()
             if (result.mimeType in HTML_MIMES) {
+                partial.delete()
+                journal.delete()
                 throw OperationFailure("MEDIA_SITE_UNSUPPORTED")
             }
             moveSafely(partial, target)
@@ -962,7 +964,9 @@ internal class NativeDirectMediaRuntime(client: OkHttpClient, private val sessio
             check()
             completed = true
         } finally {
-            if (!completed) {
+            // Preserve partial + journal on cancellation/IO so HTTP Range resume works across retries;
+            // permanent HTML/validation failures clean up explicitly above.
+            if (completed) {
                 partial.delete()
                 journal.delete()
             }

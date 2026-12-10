@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -71,7 +72,11 @@ private val SIGNATURE_INKS = listOf(
 fun ScanScreen(
     onScannedPdf: (File) -> Unit, onScannedJpegs: (List<File>) -> Unit = {},
     onBack: () -> Unit, externalBusy: Boolean = false, initialMode: String? = null,
-    onBackInterceptChange: ((Boolean) -> Unit)? = null
+    onBackInterceptChange: ((Boolean) -> Unit)? = null,
+    canUseIdCard: Boolean = true,
+    showIdCardProBadge: Boolean = false,
+    onRequirePro: () -> Unit = {},
+    onIdCardPdfReady: ((File) -> Unit)? = null
 ) {
     var format by rememberSaveable(initialMode) { mutableStateOf<String?>(initialMode) }
     val scanOwnsBack = format != null && initialMode == null
@@ -131,7 +136,9 @@ fun ScanScreen(
                             val active = selectedMode == mode
                             Surface(
                                 onClick = {
-                                    if (selectedMode == mode) {
+                                    if (mode == "id_card" && !canUseIdCard) {
+                                        onRequirePro()
+                                    } else if (selectedMode == mode) {
                                         if (!externalBusy) format = mode
                                     } else {
                                         selectedMode = mode
@@ -142,19 +149,37 @@ fun ScanScreen(
                                 color = if (active) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
                                 modifier = Modifier.testTag(tag)
                             ) {
-                                Text(
-                                    stringResource(labelRes),
-                                    maxLines = 1,
-                                    style = QuietTheme.typography.metadataStrong,
-                                    color = androidx.compose.ui.graphics.Color.White,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                )
+                                ) {
+                                    if (mode == "id_card" && showIdCardProBadge) {
+                                        Image(
+                                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                            contentDescription = stringResource(R.string.pro_badge_short),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    Text(
+                                        stringResource(labelRes),
+                                        maxLines = 1,
+                                        style = QuietTheme.typography.metadataStrong,
+                                        color = androidx.compose.ui.graphics.Color.White
+                                    )
+                                }
                             }
                         }
                     }
                     val startScanLabel = stringResource(R.string.scan_title)
                     Surface(
-                        onClick = { if (!externalBusy) format = selectedMode },
+                        onClick = {
+                            if (selectedMode == "id_card" && !canUseIdCard) {
+                                onRequirePro()
+                            } else if (!externalBusy) {
+                                format = selectedMode
+                            }
+                        },
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = androidx.compose.ui.graphics.Color.White,
                         border = androidx.compose.foundation.BorderStroke(4.dp, MaterialTheme.colorScheme.primary),
@@ -165,7 +190,7 @@ fun ScanScreen(
             }
         }
     } else if (format == "id_card") {
-        IdCardScanFlow(onPdfReady = onScannedPdf, onBack = { if (initialMode == "id_card") onBack() else format = null }, externalBusy = externalBusy)
+        IdCardScanFlow(onPdfReady = onIdCardPdfReady ?: onScannedPdf, onBack = { if (initialMode == "id_card") onBack() else format = null }, externalBusy = externalBusy)
     } else {
         SmartDocumentScanLauncher(
             onScannedPdf = onScannedPdf, onScannedJpegs = onScannedJpegs,

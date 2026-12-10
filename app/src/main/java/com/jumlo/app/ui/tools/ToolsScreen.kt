@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -110,22 +111,28 @@ private fun sectionTitle(section: ToolSection, language: AppLanguage): String =
 private fun SectionHeader(title: String, count: Int? = null) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             title,
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onSurface,
+            style = QuietTheme.typography.sectionTitle.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.weight(1f).semantics { heading() }
         )
         count?.let {
-            Text(
-                it.toString(),
-                color = colors.onSurfaceVariant.copy(alpha = 0.72f),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
-            )
+            Surface(
+                shape = CircleShape,
+                color = colors.surfaceContainerHigh
+            ) {
+                Text(
+                    it.toString(),
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
         }
     }
 }
@@ -243,7 +250,7 @@ internal fun ToolsCatalogue(
             contentPadding = PaddingValues(
                 start = if (isWideLandscape) 24.dp else 16.dp,
                 end = if (isWideLandscape) 24.dp else 16.dp,
-                top = 12.dp,
+                top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
                 bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ),
             horizontalArrangement = Arrangement.spacedBy(if (isWideLandscape) 10.dp else 8.dp),
@@ -350,9 +357,9 @@ internal fun ToolsCatalogue(
                         SectionHeader(stringResource(R.string.tools_section_pinned), pinned.size)
                     }
                     item("pinned-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             rowItems(pinned, key = { "pinned:" + it.id }, contentType = { "tool" }) { tool ->
-                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(88.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = true, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(84.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = true, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                             }
                         }
                     }
@@ -362,9 +369,9 @@ internal fun ToolsCatalogue(
                         SectionHeader(stringResource(R.string.tools_section_recent), recent.size)
                     }
                     item("recent-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             rowItems(recent, key = { "recent:" + it.id }, contentType = { "tool" }) { tool ->
-                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(88.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(84.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                             }
                         }
                     }
@@ -468,90 +475,83 @@ internal fun ToolTile(
     val click: () -> Unit = { haptics.actionClick(); onClick() }
     val baseModifier = modifier
         .fillMaxWidth()
-        .pressFeedback()
         .clip(QuietTheme.shapes.innerPanel)
+        .pressFeedback()
         .testTag("tool.${tool.id}")
     val interactiveModifier = if (onPin == null) baseModifier.clickable(onClick = click)
         else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() })
-    Surface(
-        shape = QuietTheme.shapes.innerPanel,
-        color = pillars.cardSurface,
-        border = BorderStroke(1.dp, pillars.cardBorder),
-        shadowElevation = if (isDark) 0.dp else 1.dp,
-        modifier = interactiveModifier
+    Column(
+        modifier = interactiveModifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Box(
+            modifier = Modifier.size(62.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.size(60.dp),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = QuietTheme.shapes.iconTile,
+                color = accent,
+                border = if (isDark) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f)) else null,
+                shadowElevation = if (isDark) 0.dp else 2.dp,
+                modifier = Modifier.size(56.dp)
             ) {
+                Box(contentAlignment = Alignment.Center) {
+                    ToolIcon(
+                        tool.id, iconForeground,
+                        Modifier.size(26.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
+                    )
+                }
+            }
+            if (isPinned) {
                 Surface(
-                    shape = QuietTheme.shapes.iconTile,
-                    color = accent,
-                    shadowElevation = 0.dp,
-                    modifier = Modifier.size(54.dp)
+                    shape = CircleShape,
+                    color = colors.primaryContainer,
+                    border = BorderStroke(1.5.dp, colors.background),
+                    shadowElevation = if (isDark) 0.dp else 1.dp,
+                    modifier = Modifier.align(Alignment.TopStart).size(19.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        ToolIcon(
-                            tool.id, iconForeground,
-                            Modifier.size(26.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(10.dp)
                         )
                     }
                 }
-                if (isPinned) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.primaryContainer,
-                        border = BorderStroke(1.25.dp, pillars.cardSurface),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.align(Alignment.TopStart).size(18.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(10.dp)
-                            )
-                        }
-                    }
-                }
-                if (showProBadge) {
-                    Surface(
-                        shape = CircleShape,
-                        color = pillars.proContainer,
-                        border = BorderStroke(1.25.dp, pillars.cardSurface),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(20.dp)
-                            .testTag("tool.pro.${tool.id}")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(R.drawable.ic_pro_crown_glyph),
-                                contentDescription = stringResource(R.string.pro_badge_short),
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
+            }
+            if (showProBadge) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillars.proContainer,
+                    border = BorderStroke(1.5.dp, colors.background),
+                    shadowElevation = if (isDark) 0.dp else 1.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(21.dp)
+                        .testTag("tool.pro.${tool.id}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                            contentDescription = stringResource(R.string.pro_badge_short),
+                            modifier = Modifier.size(12.dp)
+                        )
                     }
                 }
             }
-            Text(
-                shortToolLabel(tool, language),
-                color = colors.onSurface,
-                style = QuietTheme.typography.metadataStrong,
-                textAlign = TextAlign.Center,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
+        Text(
+            shortToolLabel(tool, language),
+            color = colors.onSurface,
+            style = QuietTheme.typography.metadataStrong,
+            textAlign = TextAlign.Center,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

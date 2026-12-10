@@ -19,6 +19,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -124,7 +126,11 @@ fun HomeScreen(
             HomeQuickActionSpec(R.string.modern_compress, "compress", "pdf_compress", { open("pdf_compress") }),
             HomeQuickActionSpec(R.string.modern_pdf_word, "pdf_word", "pdf_to_docx", { open("pdf_to_docx") }),
             HomeQuickActionSpec(R.string.home_quick_ocr, "ocr", "pdf_ocr", { open("pdf_ocr") }),
-            HomeQuickActionSpec(R.string.modern_download, "download", "dl_media", { open("dl_media") }).takeIf { CapabilityRegistry.enabled("dl_media") },
+            if (CapabilityRegistry.enabled("dl_media")) {
+                HomeQuickActionSpec(R.string.modern_download, "download", "dl_media", { open("dl_media") })
+            } else {
+                HomeQuickActionSpec(R.string.home_quick_sign, "sign_pdf", "pdf_signature", { open("pdf_signature") })
+            },
             HomeQuickActionSpec(R.string.home_explore_tools, "all_tools", "explore_tools", onTools)
         )
     }
@@ -138,34 +144,67 @@ fun HomeScreen(
         val horizontalPad = if (isWide) 24.dp else 20.dp
         val actionColumns = if (maxWidth >= 600.dp) 8 else 4
         val actionRows = remember(actions, actionColumns) { actions.chunked(actionColumns) }
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + statusTop, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
                 @Composable
                 fun HeroGreetingColumn(colModifier: Modifier) {
-                    Column(
+                    Row(
                         modifier = colModifier.testTag("home.hero.card"),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.home_hero_title),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = stringResource(R.string.home_hero_subtitle),
-                            style = QuietTheme.typography.metadata,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_hero_title),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text(
+                                text = stringResource(R.string.home_hero_subtitle),
+                                style = QuietTheme.typography.metadata,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (onOpenPro != null) {
+                            Box(
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    onClick = onOpenPro,
+                                    shape = CircleShape,
+                                    color = if (proEntitlement.isPro) pillars.proPrimary else pillars.proContainer,
+                                    border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.55f)),
+                                    shadowElevation = 1.dp,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .pressFeedback()
+                                        .testTag("home.pro")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Image(
+                                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                            contentDescription = stringResource(R.string.pro_title),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 @Composable
@@ -571,13 +610,35 @@ fun HomeScreen(
                                 ToolIcon(id, glyph, Modifier.size(20.dp))
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    stringResource(label),
-                                    style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        stringResource(label),
+                                        style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (!proEntitlement.isPro && ProFeaturePolicy.isProTool(id)) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = pillars.proContainer,
+                                            border = BorderStroke(0.75.dp, pillars.proBorder.copy(alpha = 0.45f)),
+                                            modifier = Modifier.size(18.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Image(
+                                                    painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                                    contentDescription = stringResource(R.string.pro_badge_short),
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 tool?.let {
                                     Text(
                                         if (settings.language.isRtl) it.subtitleAr else it.subtitleEn,
@@ -616,11 +677,12 @@ private fun HomeQuickAction(
 ) {
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
+    val isDark = colors.background.luminance() < 0.5f
     val accent = remember(accentToolId) { ToolIconColors.iconColorFor(accentToolId) }
     val iconForeground = remember(accent) { ToolIconColors.glyphOn(accent) }
     Column(
         modifier = modifier
-            .clip(QuietTheme.shapes.inputField)
+            .clip(QuietTheme.shapes.innerPanel)
             .pressFeedback()
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 6.dp),
@@ -628,26 +690,27 @@ private fun HomeQuickAction(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(60.dp),
+            modifier = Modifier.size(62.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 shape = QuietTheme.shapes.iconTile,
                 color = accent,
-                shadowElevation = 0.dp,
-                modifier = Modifier.size(54.dp)
+                border = if (isDark) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f)) else null,
+                shadowElevation = if (isDark) 0.dp else 2.dp,
+                modifier = Modifier.size(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    ToolIcon(accentToolId, iconForeground, Modifier.size(25.dp))
+                    ToolIcon(accentToolId, iconForeground, Modifier.size(26.dp))
                 }
             }
             if (showProBadge) {
                 Surface(
                     shape = CircleShape,
                     color = pillars.proContainer,
-                    border = BorderStroke(1.25.dp, colors.background),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
+                    border = BorderStroke(1.5.dp, colors.background),
+                    shadowElevation = if (isDark) 0.dp else 1.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).size(21.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Image(

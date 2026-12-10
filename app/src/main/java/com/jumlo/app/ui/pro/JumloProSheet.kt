@@ -1,5 +1,7 @@
 package com.jumlo.app.ui.pro
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,6 +63,7 @@ fun JumloProSheet(
     var selectedId by rememberSaveable { mutableStateOf(JumloBillingManager.SKU_LIFETIME) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showTerms by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
     val isDark = colors.background.luminance() < 0.5f
@@ -168,7 +172,7 @@ fun JumloProSheet(
                                     textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                                     modifier = if (centered) Modifier.padding(horizontal = 8.dp) else Modifier
                                 )
-                                if (!entitlement.isPro) {
+                                if (!entitlement.isPro && trialsRemaining > 0) {
                                     Surface(
                                         shape = QuietTheme.shapes.pill,
                                         color = goldContainer.copy(alpha = 0.72f),
@@ -230,14 +234,44 @@ fun JumloProSheet(
                                                 color = goldOnContainer
                                             )
                                             Text(
-                                                stringResource(R.string.pro_tools_included_title),
+                                                stringResource(
+                                                    if (entitlement.isLifetime) R.string.pro_active_lifetime
+                                                    else R.string.pro_active_annual
+                                                ),
                                                 style = QuietTheme.typography.metadata,
                                                 color = goldOnContainer.copy(alpha = 0.85f)
                                             )
                                         }
                                     }
                                 }
+                                if (!entitlement.isLifetime) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val uri = Uri.parse(JumloBillingManager.manageSubscriptionUrl(context.packageName))
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                        },
+                                        shape = QuietTheme.shapes.pill,
+                                        border = BorderStroke(1.dp, goldBorder.copy(alpha = 0.6f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("pro.manage")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.pro_manage_subscription),
+                                            style = QuietTheme.typography.metadataStrong,
+                                            color = goldPrimary
+                                        )
+                                    }
+                                }
                             } else {
+                                val selectedPriceReady = if (selectedId == JumloBillingManager.SKU_LIFETIME) {
+                                    entitlement.lifetimePrice != null
+                                } else {
+                                    entitlement.annualPrice != null
+                                }
+                                val isConnecting = entitlement.status == BillingUiStatus.CONNECTING
+                                val purchaseEnabled = !isConnecting && selectedPriceReady
                                 Column(
                                     Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -245,7 +279,7 @@ fun JumloProSheet(
                                     PlanCard(
                                         title = stringResource(R.string.pro_lifetime),
                                         subtitle = stringResource(R.string.pro_lifetime_subtitle),
-                                        price = entitlement.lifetimePrice ?: "$14.99",
+                                        price = entitlement.lifetimePrice ?: "—",
                                         badge = stringResource(R.string.pro_best_value),
                                         selected = selectedId == JumloBillingManager.SKU_LIFETIME,
                                         onClick = { selectedId = JumloBillingManager.SKU_LIFETIME },
@@ -253,9 +287,13 @@ fun JumloProSheet(
                                     )
                                     PlanCard(
                                         title = stringResource(R.string.pro_annual),
-                                        subtitle = stringResource(R.string.pro_annual_subtitle),
-                                        price = entitlement.annualPrice ?: "$4.99 / yr",
-                                        badge = null,
+                                        subtitle = entitlement.annualFreeTrialDays?.let { days ->
+                                            stringResource(R.string.pro_annual_free_trial_subtitle, days)
+                                        } ?: stringResource(R.string.pro_annual_subtitle),
+                                        price = entitlement.annualPrice?.let { stringResource(R.string.pro_price_per_year, it) } ?: "—",
+                                        badge = entitlement.annualFreeTrialDays?.let { days ->
+                                            stringResource(R.string.pro_free_trial_badge, days)
+                                        },
                                         selected = selectedId == JumloBillingManager.SKU_ANNUAL,
                                         onClick = { selectedId = JumloBillingManager.SKU_ANNUAL },
                                         modifier = Modifier.fillMaxWidth().testTag("pro.plan.annual")
@@ -264,8 +302,9 @@ fun JumloProSheet(
 
                                 Surface(
                                     onClick = { onPurchase(selectedId) },
+                                    enabled = purchaseEnabled,
                                     shape = QuietTheme.shapes.pill,
-                                    shadowElevation = 4.dp,
+                                    shadowElevation = if (purchaseEnabled) 4.dp else 0.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(52.dp)
@@ -276,18 +315,29 @@ fun JumloProSheet(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .background(buttonGradient),
+                                            .background(buttonGradient, alpha = if (purchaseEnabled) 1f else 0.55f),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Icon(Icons.Rounded.Star, null, tint = buttonTextColor, modifier = Modifier.size(19.dp))
+                                            if (isConnecting) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = buttonTextColor
+                                                )
+                                            } else {
+                                                Icon(Icons.Rounded.Star, null, tint = buttonTextColor, modifier = Modifier.size(19.dp))
+                                            }
                                             Text(
                                                 text = stringResource(
-                                                    if (selectedId == JumloBillingManager.SKU_LIFETIME) R.string.pro_unlock_lifetime
-                                                    else R.string.pro_unlock_annual
+                                                    when {
+                                                        isConnecting -> R.string.pro_billing_connecting
+                                                        selectedId == JumloBillingManager.SKU_LIFETIME -> R.string.pro_unlock_lifetime
+                                                        else -> R.string.pro_unlock_annual
+                                                    }
                                                 ),
                                                 style = QuietTheme.typography.button.copy(fontWeight = FontWeight.Bold),
                                                 color = buttonTextColor
@@ -303,7 +353,10 @@ fun JumloProSheet(
                                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
                                 )
                                 Text(
-                                    text = stringResource(R.string.pro_billing_note),
+                                    text = stringResource(
+                                        if (selectedId == JumloBillingManager.SKU_ANNUAL) R.string.pro_annual_renewal_note
+                                        else R.string.pro_billing_note
+                                    ),
                                     style = QuietTheme.typography.metadata,
                                     color = colors.onSurfaceVariant.copy(alpha = 0.8f),
                                     textAlign = TextAlign.Center,
@@ -322,19 +375,21 @@ fun JumloProSheet(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                TextButton(
-                                    onClick = onRestore,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 44.dp)
-                                        .testTag("pro.restore")
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.pro_restore),
-                                        style = QuietTheme.typography.metadataStrong,
-                                        color = goldPrimary,
-                                        maxLines = 1
-                                    )
+                                if (!entitlement.isPro) {
+                                    TextButton(
+                                        onClick = onRestore,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 44.dp)
+                                            .testTag("pro.restore")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.pro_restore),
+                                            style = QuietTheme.typography.metadataStrong,
+                                            color = goldPrimary,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                                 Row(
                                     horizontalArrangement = Arrangement.Center,
@@ -350,7 +405,7 @@ fun JumloProSheet(
                                         modifier = Modifier
                                             .clip(QuietTheme.shapes.pill)
                                             .clickable { showPrivacy = true }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            .padding(horizontal = 10.dp, vertical = 12.dp)
                                     )
                                     Text(
                                         text = "·",
@@ -366,7 +421,7 @@ fun JumloProSheet(
                                         modifier = Modifier
                                             .clip(QuietTheme.shapes.pill)
                                             .clickable { showTerms = true }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            .padding(horizontal = 10.dp, vertical = 12.dp)
                                     )
                                 }
                             }
@@ -515,8 +570,8 @@ private fun BillingStatusBanner(
             if (status == BillingUiStatus.UNAVAILABLE) {
                 TextButton(
                     onClick = onRetry,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    modifier = Modifier.heightIn(min = 32.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Text(
                         stringResource(R.string.pro_billing_retry),

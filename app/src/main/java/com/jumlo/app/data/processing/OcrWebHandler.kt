@@ -63,6 +63,7 @@ class OcrWebHandler @Inject constructor(private val ocr: MlKitOcrEngine) : Opera
                         require(pages.isNotEmpty()) { "NO_PAGES" }
                         count = document.numberOfPages
                         var rasterizer: PdfPageRasterizer? = null
+                        var stampedAnyOcr = false
                         try {
                             pages.forEachIndexed { index, number ->
                                 context.checkCancellation()
@@ -89,6 +90,7 @@ class OcrWebHandler @Inject constructor(private val ocr: MlKitOcrEngine) : Opera
                                             .replace('\u2022', '*').replace('\u2026', '.')
                                         if (runCatching { OcrTextPolicy.requireRepresentable(layerText) }.isSuccess) {
                                             PdfBoxBackend.stampInvisibleText(document, number - 1, layerText, .04, .04, 9f, strict = true)
+                                            stampedAnyOcr = true
                                         } else textOnly = true
                                     }
                                 }
@@ -97,7 +99,7 @@ class OcrWebHandler @Inject constructor(private val ocr: MlKitOcrEngine) : Opera
                                 textOutput.write(text)
                                 context.report(JobProgress(JobStage.RUNNING, (index + 1).toLong(), pages.size.toLong()))
                             }
-                            if (!textOnly && detected && settings.optBoolean("searchablePdf", true)) {
+                            if (!textOnly && detected && stampedAnyOcr && settings.optBoolean("searchablePdf", true)) {
                                 val ticket = context.outputs.reserve(request.id, "document", SafeNames.basename("$base.pdf"), "application/pdf")
                                 pdfTicket = ticket
                                 document.save(ticket.stageFile)
@@ -105,7 +107,8 @@ class OcrWebHandler @Inject constructor(private val ocr: MlKitOcrEngine) : Opera
                             }
                         } finally { rasterizer?.close() }
                     } else {
-                        BitmapTransforms.decode(input, context.budget.maxBitmapBytes / 2).use { image ->
+                        val decodeBudget = (com.jumlo.app.core.ImageWorkPolicy.effectiveBudget(context.budget.maxBitmapBytes) / 2).coerceAtLeast(8L * 1024 * 1024)
+                        BitmapTransforms.decodeSampled(input, decodeBudget, 2560).use { image ->
                             val recognized = ocr.recognize(image.bitmap, script) { frac ->
                                 if (frac >= 0f) {
                                     runBlocking(workerContext) {

@@ -217,18 +217,23 @@ class WorkspaceSettingsTest {
         assertEquals(88, separateSettings.quality)
     }
 
-    @Test fun unifiedArchiveToolCarriesOptionalPasswordAndCompressionLevel() {
+    @Test fun unifiedArchiveToolCarriesOptionalPasswordHandleAndCompressionLevel() {
         val plain = Json.decodeFromString<ArchiveSettings>(
             WorkspaceDraft.forTool("file_07", listOf("src")).copy(zipLevel = "9", secret1 = "   ").executionSettings()
         )
         assertEquals(9, plain.compressionLevel)
-        assertNull(plain.password)
+        assertEquals("", plain.secretHandle)
 
-        val encrypted = Json.decodeFromString<ArchiveSettings>(
-            WorkspaceDraft.forTool("file_07", listOf("src")).copy(zipLevel = "5", secret1 = "vault-pass").executionSettings()
-        )
+        val rawJson = WorkspaceDraft.forTool("file_07", listOf("src")).copy(zipLevel = "5", secret1 = "vault-pass").executionSettings(downloadHandle = "handle-123")
+        assertFalse(rawJson.contains("vault-pass"))
+        val encrypted = Json.decodeFromString<ArchiveSettings>(rawJson)
         assertEquals(5, encrypted.compressionLevel)
-        assertEquals("vault-pass", encrypted.password)
+        assertEquals("handle-123", encrypted.secretHandle)
+
+        val extractEncrypted = Json.decodeFromString<ArchiveSettings>(
+            WorkspaceDraft.forTool("file_08", listOf("zip")).copy(secret1 = "vault-pass").executionSettings(downloadHandle = "handle-456")
+        )
+        assertEquals("handle-456", extractEncrypted.secretHandle)
     }
 
     @Test fun unifiedImageStudioPreservesCropTransformAndRejectsInvertedBounds() {

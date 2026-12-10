@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -25,12 +24,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.jumlo.app.R
 import com.jumlo.app.ui.icons.Icons
+import com.jumlo.app.ui.icons.automirrored.rounded.ChevronRight
 import com.jumlo.app.ui.icons.rounded.AutoAwesome
 import com.jumlo.app.ui.icons.rounded.DocumentScanner
 import com.jumlo.app.ui.icons.rounded.FolderOpen
 import com.jumlo.app.ui.icons.rounded.GridView
 import com.jumlo.app.ui.icons.rounded.Lock
 import com.jumlo.app.ui.theme.QuietTheme
+import com.jumlo.app.ui.theme.ToolIconColors
 
 private data class OnboardingSpotlight(
     val key: String,
@@ -78,20 +79,11 @@ fun OnboardingGuide(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(
-                        shape = QuietTheme.shapes.iconTile,
-                        color = colors.primaryContainer,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.linearGradient(listOf(colors.primary, colors.tertiary))
-                            ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(active.icon, null, tint = colors.onPrimary, modifier = Modifier.size(22.dp))
-                        }
-                    }
+                    Image(
+                        painter = painterResource(R.drawable.ic_prism_brand_mark),
+                        contentDescription = stringResource(R.string.app_name),
+                        modifier = Modifier.size(48.dp)
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             stringResource(R.string.quick_start_title),
@@ -115,6 +107,8 @@ fun OnboardingGuide(
                             onClick = { selectedSpotlight = idx },
                             shape = QuietTheme.shapes.pill,
                             border = null,
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            leadingIcon = { Icon(item.icon, null, modifier = Modifier.size(16.dp)) },
                             label = {
                                 Text(
                                     stringResource(item.labelRes),
@@ -171,21 +165,27 @@ fun OnboardingGuide(
                 OnboardingAction(
                     R.string.quick_start_import,
                     R.string.quick_start_import_desc,
-                    onImport,
-                    "onboarding.import"
-                ) { Icon(Icons.Rounded.FolderOpen, null) }
+                    accentToolId = "file_07",
+                    icon = Icons.Rounded.FolderOpen,
+                    onClick = onImport,
+                    tag = "onboarding.import"
+                )
                 OnboardingAction(
                     R.string.quick_start_scan,
                     R.string.quick_start_scan_desc,
-                    onScan,
-                    "onboarding.scan"
-                ) { Icon(Icons.Rounded.DocumentScanner, null) }
+                    accentToolId = "scan_doc",
+                    icon = Icons.Rounded.DocumentScanner,
+                    onClick = onScan,
+                    tag = "onboarding.scan"
+                )
                 OnboardingAction(
                     R.string.quick_start_explore,
                     R.string.quick_start_explore_desc,
-                    onExplore,
-                    "onboarding.explore"
-                ) { Icon(Icons.Rounded.GridView, null) }
+                    accentToolId = "explore_tools",
+                    icon = Icons.Rounded.GridView,
+                    onClick = onExplore,
+                    tag = "onboarding.explore"
+                )
 
                 Text(
                     stringResource(R.string.quick_start_privacy),
@@ -206,24 +206,53 @@ fun OnboardingGuide(
 private fun OnboardingAction(
     title: Int,
     description: Int,
+    accentToolId: String,
+    icon: ImageVector,
     onClick: () -> Unit,
-    tag: String,
-    icon: @Composable () -> Unit
+    tag: String
 ) {
-    FilledTonalButton(
+    val colors = MaterialTheme.colorScheme
+    val pillars = QuietTheme.pillars
+    val tileColor = remember(accentToolId) { ToolIconColors.iconColorFor(accentToolId) }
+    val glyphTint = remember(tileColor) { ToolIconColors.glyphOn(tileColor) }
+    Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        shape = QuietTheme.shapes.innerPanel
+        shape = QuietTheme.shapes.card,
+        color = pillars.cardSurface,
+        border = BorderStroke(1.dp, pillars.cardBorder),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag)
     ) {
-        icon()
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-            Text(
-                stringResource(description),
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = 0.8f)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = QuietTheme.shapes.iconTile,
+                color = tileColor,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = glyphTint, modifier = Modifier.size(20.dp))
+                }
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                Text(
+                    stringResource(title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onSurface
+                )
+                Text(
+                    stringResource(description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Rounded.ChevronRight,
+                null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

@@ -7,30 +7,66 @@ import org.junit.Test
 
 class ProFeaturePolicyTest {
     @Test
-    fun proToolsAllowThreeComplimentaryRunsThenRequirePro() {
-        assertTrue(ProFeaturePolicy.isProTool("img_bg_remove"))
-        assertTrue(ProFeaturePolicy.isProTool("pdf_ocr"))
-        assertTrue(ProFeaturePolicy.isProTool("scan_id_card"))
-        assertFalse(ProFeaturePolicy.isProTool("pdf_compress"))
-        assertFalse(ProFeaturePolicy.isProTool("pdf_03"))
+    fun proToolsRemoveLocalTrialsAndAllowTestingWhenPaywallDisabled() {
+        val expectedPro = setOf(
+            "img_bg_remove", "pdf_ocr", "scan_id_card",
+            "pdf_to_docx", "pdf_to_pptx", "office_to_pdf", "pdf_long_image",
+            "pdf_signature", "pdf_protect", "pdf_privacy_redact", "pdf_stamp", "img_watermark",
+            "file_batch_rename"
+        )
+        expectedPro.forEach { assertTrue("Expected Pro: $it", ProFeaturePolicy.isProTool(it)) }
+        val expectedFree = setOf(
+            "scan_doc", "pdf_01", "pdf_02", "pdf_03", "pdf_04", "pdf_05", "pdf_06", "pdf_07",
+            "pdf_compress", "pdf_crop", "pdf_nup",
+            "img_01", "img_02", "img_04", "img_join",
+            "file_07", "file_08", "dl_media"
+        )
+        expectedFree.forEach { assertFalse("Expected Free: $it", ProFeaturePolicy.isProTool(it)) }
 
-        assertEquals(3, ProFeaturePolicy.remainingFreeTrials(0))
-        assertEquals(1, ProFeaturePolicy.remainingFreeTrials(2))
+        assertEquals(0, ProFeaturePolicy.FREE_PRO_TRIAL_USES)
+        assertEquals(0, ProFeaturePolicy.remainingFreeTrials(0))
         assertEquals(0, ProFeaturePolicy.remainingFreeTrials(3))
         assertEquals(0, ProFeaturePolicy.remainingFreeTrials(99))
 
-        assertTrue(ProFeaturePolicy.canRunTool("img_bg_remove", isPro = false, usedCount = 0))
-        assertTrue(ProFeaturePolicy.canRunTool("img_bg_remove", isPro = false, usedCount = 2))
-        assertFalse(ProFeaturePolicy.canRunTool("img_bg_remove", isPro = false, usedCount = 3))
-        assertTrue(ProFeaturePolicy.canRunTool("img_bg_remove", isPro = true, usedCount = 50))
-        assertTrue(ProFeaturePolicy.canRunTool("pdf_compress", isPro = false, usedCount = 50))
+        // Testing mode: ENFORCE_PRO_PAYWALL == false unlocks all Pro tools and Vault folders for QA.
+        assertFalse(ProFeaturePolicy.ENFORCE_PRO_PAYWALL)
+        expectedPro.forEach { toolId ->
+            assertTrue("Expected unlocked during QA: $toolId", ProFeaturePolicy.canRunTool(toolId, isPro = false, usedCount = 0))
+        }
+        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(1, isPro = false))
+
+        // Strict Play Store release gating (enforcePaywall = true): zero complimentary runs; subscription required immediately.
+        expectedPro.forEach { toolId ->
+            assertFalse("Expected Pro paywall on launch: $toolId", ProFeaturePolicy.canRunTool(toolId, isPro = false, usedCount = 0, enforcePaywall = true))
+            assertTrue("Expected Pro unlock with subscription: $toolId", ProFeaturePolicy.canRunTool(toolId, isPro = true, usedCount = 0, enforcePaywall = true))
+        }
+        expectedFree.forEach { toolId ->
+            assertTrue("Expected Free on launch: $toolId", ProFeaturePolicy.canRunTool(toolId, isPro = false, usedCount = 50, enforcePaywall = true))
+        }
     }
 
     @Test
-    fun vaultAllowsFirstFolderFreeAndUnlocksUnlimitedWithPro() {
-        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(0, isPro = false))
-        assertFalse(ProFeaturePolicy.canLockMoreVaultFolders(1, isPro = false))
-        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(1, isPro = true))
-        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(12, isPro = true))
+    fun vaultAllowsFirstFolderFreeAndUnlocksUnlimitedWithProWhenEnforced() {
+        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(0, isPro = false, enforcePaywall = true))
+        assertFalse(ProFeaturePolicy.canLockMoreVaultFolders(1, isPro = false, enforcePaywall = true))
+        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(1, isPro = true, enforcePaywall = true))
+        assertTrue(ProFeaturePolicy.canLockMoreVaultFolders(12, isPro = true, enforcePaywall = true))
+    }
+
+    @Test
+    fun manageSubscriptionUrlTargetsPlayStoreAnnualSku() {
+        assertEquals(
+            "https://play.google.com/store/account/subscriptions?sku=jumlo_pro_annual&package=com.jumlo.app",
+            JumloBillingManager.manageSubscriptionUrl("com.jumlo.app")
+        )
+    }
+
+    @Test
+    fun parseIsoPeriodDaysConvertsDaysWeeksAndMonths() {
+        assertEquals(3, JumloBillingManager.parseIsoPeriodDays("P3D"))
+        assertEquals(7, JumloBillingManager.parseIsoPeriodDays("p1w"))
+        assertEquals(30, JumloBillingManager.parseIsoPeriodDays("P1M"))
+        assertEquals(null, JumloBillingManager.parseIsoPeriodDays("invalid"))
+        assertEquals(null, JumloBillingManager.parseIsoPeriodDays("P0D"))
     }
 }

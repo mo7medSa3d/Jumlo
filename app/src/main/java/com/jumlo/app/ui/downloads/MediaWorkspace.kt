@@ -243,6 +243,17 @@ private val IMAGE_DIRECT_MODES = listOf(
                     }
                 }
             }
+            if (state.url.isBlank() && !state.analyzing && state.error == null && state.asset == null && state.direct == null) {
+                item("empty-guide", contentType = "state-card") {
+                    com.jumlo.app.ui.components.QuietStateCard(
+                        title = stringResource(R.string.media_empty_guide_title),
+                        subtitle = stringResource(R.string.media_empty_guide_body),
+                        actionLabel = stringResource(R.string.action_paste),
+                        onAction = onPasteUrl,
+                        icon = Icons.Rounded.Link
+                    )
+                }
+            }
             if(state.analyzing) item("loading", contentType = "loading") {
                 Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())

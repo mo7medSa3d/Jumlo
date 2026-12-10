@@ -212,9 +212,24 @@ object OfficePackageWriter {
     }
     private fun paragraphs(text: String): List<String> = text.replace("\r\n", "\n").replace('\r', '\n').trim('\n')
         .split(BLANK_LINE_SPLIT).ifEmpty { listOf("") }
-    private fun containsRtl(text: String): Boolean = text.any { character ->
-        val dir = Character.getDirectionality(character)
-        dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT || dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+    private fun containsRtl(text: String): Boolean {
+        var rtl = 0
+        var ltr = 0
+        var firstStrongRtl: Boolean? = null
+        for (character in text) {
+            when (Character.getDirectionality(character)) {
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> {
+                    rtl++
+                    if (firstStrongRtl == null) firstStrongRtl = true
+                }
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> {
+                    ltr++
+                    if (firstStrongRtl == null) firstStrongRtl = false
+                }
+            }
+        }
+        return rtl > ltr || (rtl > 0 && rtl == ltr && firstStrongRtl == true)
     }
 
     /** Splits an RTL line into (segment, isLtrRun) pairs so Latin/digit runs render LTR in OOXML without Unicode isolates. */

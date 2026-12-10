@@ -40,10 +40,13 @@ import com.jumlo.app.ui.PreviewFrame
 import com.jumlo.app.ui.components.QuietPrimaryButton
 import com.jumlo.app.ui.components.userMessageResource
 import com.jumlo.app.ui.icons.Icons
+import com.jumlo.app.ui.icons.rounded.CheckCircle
 import com.jumlo.app.ui.icons.rounded.ContentPaste
 import com.jumlo.app.ui.icons.rounded.Link
 import com.jumlo.app.ui.icons.rounded.NearMe
 import com.jumlo.app.ui.icons.rounded.Share
+import com.jumlo.app.ui.util.rememberAppHaptics
+import kotlinx.coroutines.delay
 import com.jumlo.app.ui.theme.QuietTheme
 import kotlinx.coroutines.CancellationException
 
@@ -65,14 +68,20 @@ internal fun OcrWorkspacePanel(
     onExport: () -> Unit,
     exportEnabled: Boolean,
     selectedScript: String = "AUTO",
-    onSelectScript: (String) -> Unit = {}
+    onSelectScript: (String) -> Unit = {},
+    proAllowed: Boolean = true,
+    onOpenPro: (() -> Unit)? = null,
+    onTrialConsumed: () -> Unit = {}
 ) {
     var page by rememberSaveable(sourceId) { mutableIntStateOf(1) }
     var attempts by rememberSaveable(sourceId) { mutableIntStateOf(0) }
+    var trialChargedForSource by rememberSaveable(sourceId) { mutableStateOf(false) }
+    var copiedRecently by remember(sourceId, page) { mutableStateOf(false) }
     val script = remember(selectedScript) { OcrScript.fromId(selectedScript) }
     val downloadProgress by ArabicTesseractOcrEngine.downloadProgress.collectAsState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val haptics = rememberAppHaptics()
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
     val frame by produceState<Result<PreviewFrame>?>(null, sourceId, page) {
@@ -83,6 +92,25 @@ internal fun OcrWorkspacePanel(
     val recognized by produceState<Result<String>?>(null, sourceId, page, attempts, script) {
         value = null
         if (attempts > 0) value = try { Result.success(vm.recognizePage(sourceId, page, script)) } catch (cancel: CancellationException) { throw cancel } catch (error: Exception) { Result.failure(error) }
+    }
+    LaunchedEffect(recognized) {
+        if (recognized?.isSuccess == true && !trialChargedForSource) {
+            trialChargedForSource = true
+            onTrialConsumed()
+        }
+    }
+    LaunchedEffect(copiedRecently) {
+        if (copiedRecently) {
+            delay(1800L)
+            copiedRecently = false
+        }
+    }
+    fun startRecognize() {
+        if (!proAllowed && !trialChargedForSource) {
+            onOpenPro?.invoke()
+            return
+        }
+        attempts++
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val scriptOptions = remember { OcrScript.entries }
@@ -145,7 +173,7 @@ internal fun OcrWorkspacePanel(
                             when {
                                 attempts == 0 -> QuietPrimaryButton(
                                     stringResource(R.string.studio_ocr_recognize),
-                                    onClick = { attempts++ },
+                                    onClick = ::startRecognize,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 recognized == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,13 +206,13 @@ internal fun OcrWorkspacePanel(
                                         style = QuietTheme.typography.bodyMedium,
                                         color = colors.error
                                     )
-                                    FilledTonalButton(onClick = { attempts++ }, shape = QuietTheme.shapes.pill) {
+                                    FilledTonalButton(onClick = ::startRecognize, shape = QuietTheme.shapes.pill) {
                                         Text(stringResource(R.string.interactive_preview_retry))
                                     }
                                 }
                                 extractedText.isBlank() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(stringResource(R.string.studio_ocr_empty), style = QuietTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                                    FilledTonalButton(onClick = { attempts++ }, shape = QuietTheme.shapes.pill) {
+                                    FilledTonalButton(onClick = ::startRecognize, shape = QuietTheme.shapes.pill) {
                                         Text(stringResource(R.string.interactive_preview_retry))
                                     }
                                 }
@@ -277,7 +305,7 @@ internal fun OcrWorkspacePanel(
                                         },
                                         shape = QuietTheme.shapes.pill,
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.heightIn(min = 36.dp).testTag("ocr.share")
+                                        modifier = Modifier.heightIn(min = 44.dp).testTag("ocr.share")
                                     ) {
                                         Icon(Icons.Rounded.Share, null, Modifier.size(15.dp))
                                         Spacer(Modifier.width(5.dp))
@@ -285,16 +313,28 @@ internal fun OcrWorkspacePanel(
                                     }
                                     FilledTonalButton(
                                         onClick = {
-                                            try { clipboard.setText(AnnotatedString(extractedText)) }
-                                            catch (_: RuntimeException) { vm.notifyMessage("CLIPBOARD_UNAVAILABLE") }
+                                            try {
+                                                clipboard.setText(AnnotatedString(extractedText))
+                                                haptics.actionClick()
+                                                copiedRecently = true
+                                            } catch (_: RuntimeException) {
+                                                vm.notifyMessage("CLIPBOARD_UNAVAILABLE")
+                                            }
                                         },
                                         shape = QuietTheme.shapes.pill,
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.heightIn(min = 36.dp).testTag("ocr.copy")
+                                        modifier = Modifier.heightIn(min = 44.dp).testTag("ocr.copy")
                                     ) {
-                                        Icon(Icons.Rounded.ContentPaste, null, Modifier.size(15.dp))
+                                        Icon(
+                                            if (copiedRecently) Icons.Rounded.CheckCircle else Icons.Rounded.ContentPaste,
+                                            null,
+                                            Modifier.size(15.dp)
+                                        )
                                         Spacer(Modifier.width(5.dp))
-                                        Text(stringResource(R.string.studio_ocr_copy), style = QuietTheme.typography.metadataStrong)
+                                        Text(
+                                            stringResource(if (copiedRecently) R.string.about_info_copied else R.string.studio_ocr_copy),
+                                            style = QuietTheme.typography.metadataStrong
+                                        )
                                     }
                                 }
                                 if (exportEnabled) {
@@ -302,7 +342,7 @@ internal fun OcrWorkspacePanel(
                                         onClick = onExport,
                                         shape = QuietTheme.shapes.pill,
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                        modifier = Modifier.heightIn(min = 36.dp).testTag("ocr.export")
+                                        modifier = Modifier.heightIn(min = 44.dp).testTag("ocr.export")
                                     ) {
                                         Text(stringResource(R.string.studio_ocr_export), style = QuietTheme.typography.metadataStrong)
                                     }

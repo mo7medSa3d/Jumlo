@@ -1578,7 +1578,8 @@ private fun OfficeParagraphView(
 
     val alignment = when (paragraph.align.lowercase()) {
         "center" -> TextAlign.Center
-        "right" -> TextAlign.End
+        "right" -> TextAlign.Right
+        "left" -> TextAlign.Left
         "justify" -> TextAlign.Justify
         else -> TextAlign.Start
     }
@@ -2026,7 +2027,7 @@ private fun decodeSafeBitmap(bytes: ByteArray, maxEdgePx: Int): Bitmap? {
         }
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     } catch (_: OutOfMemoryError) {

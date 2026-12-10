@@ -76,7 +76,7 @@ class MlKitOcrEngine @Inject constructor(
         var arabicModelMissing = false
         var tessResult = ""
 
-        if (script == OcrScript.AUTO || script == OcrScript.ARABIC) {
+        if (script == OcrScript.ARABIC || (script == OcrScript.AUTO && arabicEngine.hasLocalArabicModel())) {
             tessResult = try {
                 arabicEngine.recognize(bitmap, includeEnglish = true, onProgress = onProgress)
             } catch (cancel: CancellationException) {
@@ -98,8 +98,7 @@ class MlKitOcrEngine @Inject constructor(
                 return ""
             }
 
-            // In AUTO mode, keep Tesseract ara+eng output whenever real Arabic script is present
-            // (avoiding a single stray Arabic punctuation mark overriding a pure-English page).
+            // Keep Tesseract ara+eng output whenever real Arabic script is present.
             if (hasSubstantialArabic(tessResult)) {
                 return tessResult
             }
@@ -136,10 +135,25 @@ class MlKitOcrEngine @Inject constructor(
             }
 
             if (script == OcrScript.AUTO) {
+                if (mlResult.isNotBlank() && !isLikelyLatinGibberish(mlResult)) return mlResult
+                if (!arabicEngine.hasLocalArabicModel() && tessResult.isBlank() && !arabicModelMissing) {
+                    tessResult = try {
+                        arabicEngine.recognize(bitmap, includeEnglish = true, onProgress = onProgress)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (error: OperationFailure) {
+                        if (error.code == "OCR_ARABIC_MODEL_MISSING" || error.code == "OCR_MODEL_UNAVAILABLE") {
+                            arabicModelMissing = true
+                        }
+                        ""
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    if (tessResult.isNotBlank()) return tessResult
+                }
                 if (arabicModelMissing && isLikelyLatinGibberish(mlResult)) {
                     throw OperationFailure("OCR_ARABIC_MODEL_MISSING")
                 }
-                if (mlResult.isNotBlank() && !isLikelyLatinGibberish(mlResult)) return mlResult
                 if (tessResult.isNotBlank()) return tessResult
                 if (arabicModelMissing) throw OperationFailure("OCR_ARABIC_MODEL_MISSING")
             }
@@ -316,15 +330,16 @@ class MlKitOcrEngine @Inject constructor(
             val tokens = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             val realTokens = tokens.count { token ->
                 val digits = token.count { it.isDigit() }
-                if (digits >= 2 && digits * 2 >= token.length) return@count true
+                if (digits >= 1 && (digits == token.length || (digits >= 2 && digits * 2 >= token.length))) return@count true
                 val letters = token.filter { it.isLetter() }
+                if (letters.length == 2 && letters.all { it.isUpperCase() }) return@count true
                 if (letters.length < 3) return@count false
                 val allCapsAcronym = letters.length <= 5 && letters.all { it.isUpperCase() }
                 val hasVowel = letters.any { it.lowercaseChar() in LATIN_VOWELS }
                 val bizarreCase = letters.drop(1).any { it.isUpperCase() } && letters.any { it.isLowerCase() }
                 (hasVowel || allCapsAcronym) && !bizarreCase
             }
-            return (tokens.size >= 3 && realTokens * 2 < tokens.size) || (tokens.isNotEmpty() && realTokens == 0 && tokens.all { it.length <= 3 })
+            return (tokens.size >= 3 && realTokens * 2 < tokens.size) || (tokens.size >= 3 && realTokens == 0)
         }
     }
 }

@@ -229,4 +229,32 @@ class BackgroundRemovalPolicyTest {
         assertTrue("SOFT_HAIR ($hairVisible) must retain finer edge wisps than STRICT ($strictVisible)", hairVisible > strictVisible)
         assertEquals("Detached clutter corner must be pruned in STRICT", 0, (strictPx[0] ushr 24) and 0xFF)
     }
+
+    @Test fun strictErodesHighConfidenceHaloRingWhileBalancedPreservesCore() {
+        val w = 48
+        val h = 48
+        val bgWhite = Color.argb(255, 250, 250, 250)
+        val fgDark = Color.argb(255, 32, 34, 40)
+        val pixels = IntArray(w * h) { bgWhite }
+        val conf = FloatArray(w * h) { 0.01f }
+
+        // Subject core 14..33 (20x20), surrounded by a high-confidence 0.97f white halo ring at border 12..35
+        for (y in 12..35) {
+            for (x in 12..35) {
+                val isHalo = y < 14 || y > 33 || x < 14 || x > 33
+                pixels[y * w + x] = if (isHalo) bgWhite else fgDark
+                conf[y * w + x] = 0.97f
+            }
+        }
+
+        val strictPx = pixels.copyOf()
+        val balPx = pixels.copyOf()
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(strictPx, conf, w, h, SubjectSegmentationEngine.PRECISION_STRICT)
+        SubjectSegmentationEngine.applyConfidenceMaskAndDecontaminate(balPx, conf, w, h, SubjectSegmentationEngine.PRECISION_BALANCED)
+
+        val strictOpaque = strictPx.count { ((it ushr 24) and 0xFF) >= 128 }
+        val balOpaque = balPx.count { ((it ushr 24) and 0xFF) >= 128 }
+        assertTrue("STRICT ($strictOpaque) must shave high-confidence halo tighter than BALANCED ($balOpaque)", strictOpaque < balOpaque)
+        assertTrue("Center core must stay opaque in STRICT", ((strictPx[24 * w + 24] ushr 24) and 0xFF) == 255)
+    }
 }

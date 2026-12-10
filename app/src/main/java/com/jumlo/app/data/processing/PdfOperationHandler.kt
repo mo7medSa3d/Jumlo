@@ -354,10 +354,23 @@ import kotlin.math.roundToInt
                             val settings=Json.decodeFromString<PdfSignatureSettings>(request.settingsJson)
                             val placements=settings.placements.ifEmpty {listOf(PdfSignaturePlacement(page=settings.page,left=settings.left,top=settings.top,right=settings.right,bottom=settings.bottom,rotationDegrees=settings.rotationDegrees))}
                                 .map {PdfImageOverlay(it.page-1,it.left,it.top,it.right,it.bottom,it.rotationDegrees)}
-                            val upright=uprightImage(files[1],context)
-                            try {
-                                PdfBoxBackend.stampImages(doc,upright,placements,context.checkCancellation)
-                            } finally { if(upright!==files[1]) upright.delete() }
+                            require(placements.isNotEmpty() && placements.size<=1000) { "INVALID_SIGNATURE_PLACEMENT" }
+                            placements.forEach {
+                                require(it.pageIndex in 0 until doc.numberOfPages && it.rotationDegrees.isFinite() && it.rotationDegrees in -180f..180f) { "INVALID_SIGNATURE_PLACEMENT" }
+                                com.jumlo.app.core.Box(it.left,it.top,it.right,it.bottom).normalized()
+                            }
+                            context.checkCancellation()
+                            BitmapTransforms.decodeSampled(
+                                files[1],
+                                (ImageWorkPolicy.effectiveBudget(context.budget.maxBitmapBytes) / 4).coerceAtLeast(4L * 1024 * 1024),
+                                2048
+                            ).use { decoded ->
+                                val sigImg = com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory.createFromImage(doc, decoded.bitmap)
+                                placements.forEach { p ->
+                                    context.checkCancellation()
+                                    PdfBoxBackend.stampImageObject(doc, p.pageIndex, sigImg, p.left, p.top, p.right, p.bottom, p.rotationDegrees)
+                                }
+                            }
                             doc.save(out)
                         }
                     }
@@ -711,6 +724,7 @@ import kotlin.math.roundToInt
         try {
             context.sources.withSeekable(source.id,request.id) { input ->
                 origBytes=input.length()
+                openUnencrypted(input).close()
                 com.jumlo.app.data.pdf.PdfNupComposer.compose(input,ticket.stageFile,s.pagesPerSheet,s.grayscale,context.budget.maxBitmapBytes,context.checkCancellation,s.gapPt.toFloat(),s.colGapPt.toFloat(),s.rowGapPt.toFloat())
             }
             val rec=context.outputs.publish(ticket) { context.outputs.inspect(it,"application/pdf",originalSizeBytes=origBytes) }
@@ -761,6 +775,7 @@ import kotlin.math.roundToInt
         try {
             val pageCount=context.sources.withSeekable(source.id,request.id) { input ->
                 origBytes=input.length()
+                openUnencrypted(input).close()
                 com.jumlo.app.data.pdf.PdfLongImageComposer.compose(
                     inputPdf = input,
                     outputFile = ticket.stageFile,

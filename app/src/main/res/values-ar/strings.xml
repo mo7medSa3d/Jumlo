@@ -301,9 +301,9 @@
     <string name="pro_hero_headline">استوديو بلا حدود</string>
     <string name="pro_hero_subheadline">جميع أدوات الذكاء الاصطناعي، الخزنة الخاصة والمظهر الذهبي.</string>
     <string name="pro_best_value">أفضل قيمة</string>
-    <string name="pro_benefit_offline">تفريغ الخلفية، OCR عربي ومسح البطاقة A4</string>
-    <string name="pro_benefit_ocr">التحويل إلى Word وPPTX والتوقيع والطمس</string>
-    <string name="pro_benefit_vault">خزنة مجلدات محمية بالبصمة</string>
+    <string name="pro_benefit_offline">تفريغ الخلفية بالذكاء، OCR عربي ومسح البطاقة A4</string>
+    <string name="pro_benefit_ocr">تحويل Office↔PDF، التوقيع، القفل، الطمس والعلامة المائية</string>
+    <string name="pro_benefit_vault">مجلدات خزنة بالبصمة بلا حدود وإعادة التسمية الدفعية</string>
     <string name="pro_legal_privacy">سياسة الخصوصية</string>
     <string name="pro_legal_terms">شروط الاستخدام</string>
     <string name="pro_terms_body">يفتح جملو Pro جميع الميزات عبر متجر Google Play. يتجدد الاشتراك السنوي تلقائيًا ما لم يُلغَ قبل 24 ساعة من موعد التجديد. باقة مدى الحياة تُدفع مرة واحدة فقط.</string>
@@ -391,7 +391,7 @@
     <string name="onboarding_showcase_scan">قص تلقائي للصفحات، مسح البطاقة على A4، وتحسين فائق لوضوح الحبر.</string>
     <string name="onboarding_showcase_ai">تفريغ الخلفية بدقة الشعر مع ظل استوديو وحدود ملصق جاهزة.</string>
     <string name="onboarding_showcase_vault">استخراج نصوص عربي وأجنبي، خزنة بالبصمة وخصوصية كاملة على جهازك.</string>
-    <string name="onboarding_trial_badge">يتضمن 3 تجارب Pro مجانية · بدون حساب</string>
+    <string name="onboarding_trial_badge">يعمل محليًا 100% · بدون حساب</string>
     <string name="result_next_compress">ضغط</string>
     <string name="result_next_sign">توقيع</string>
     <string name="result_next_protect">حماية</string>
@@ -419,4 +419,22 @@
     <string name="home_featured_bg_sub">تفريغ بالذكاء</string>
     <string name="home_quick_actions_title">إجراءات سريعة</string>
     <string name="pro_filter_chip">أدوات Pro</string>
+    <string name="pro_manage_subscription">إدارة الاشتراك</string>
+    <string name="pro_active_lifetime">باقة مدى الحياة · مفعّلة للأبد</string>
+    <string name="pro_active_annual">الباقة السنوية · مفعّلة عبر Google Play</string>
+    <string name="home_quick_sign">توقيع PDF</string>
+    <string name="pro_price_per_year">%1$s / سنة</string>
+    <string name="pro_annual_renewal_note">يتجدد تلقائيًا سنويًا عبر Google Play ما لم يُلغَ قبل 24 ساعة من التجديد.</string>
+    <string name="storage_refresh">تحديث التخزين</string>
+    <string name="workspace_hint_need_two_sources">أضف ملفين على الأقل للمتابعة.</string>
+    <string name="workspace_hint_password_required">أدخل كلمة المرور للمتابعة.</string>
+    <string name="workspace_hint_signature_required">ارسم أو اختر توقيعًا أولًا.</string>
+    <string name="workspace_hint_split_pages_required">أدخل أرقام الصفحات لتحديد مواضع التقسيم.</string>
+    <string name="msg_folder_limit_reached">تم بلوغ الحد الأقصى (64 مجلدًا). احذف مجلدًا غير مستخدم أولًا.</string>
+    <string name="workspace_recent_pick_title">أو اختر من ملفاتك الأخيرة</string>
+    <string name="media_empty_guide_title">الصق رابطًا لتحليل الجودات المتاحة</string>
+    <string name="media_empty_guide_body">يدعم روابط الفيديو والصوت والملفات المباشرة مع اختيار الجودة بلمسة واحدة.</string>
+    <string name="pro_free_trial_badge">%1$d أيام مجانًا</string>
+    <string name="pro_annual_free_trial_subtitle">تجربة مجانية %1$d أيام عبر Google Play · إلغاء بأي وقت</string>
+    <string name="msg_ocr_failed">تعذر قراءة النص بوضوح من هذا الملف. جرّب إضاءة أوضح أو حدد لغة المستند.</string>
 </resources>

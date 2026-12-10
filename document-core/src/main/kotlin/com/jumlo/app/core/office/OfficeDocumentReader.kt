@@ -775,8 +775,9 @@ object OfficeDocumentReader {
         return cellFormats.indices.filter { index ->
             val id = cellFormats[index]
             id in EXCEL_BUILTIN_DATE_FORMATS || formats[id]?.let { code ->
-                val lower = code.lowercase(Locale.ROOT)
-                ('y' in lower && ('m' in lower || 'd' in lower)) || 'h' in lower
+                // Strip quoted literals ("hrs", "kWh") and backslash-escaped chars before checking date/time tokens.
+                val stripped = code.replace(Regex(""""[^"]*""""), "").replace(Regex("""\\."""), "").lowercase(Locale.ROOT)
+                ('y' in stripped && ('m' in stripped || 'd' in stripped)) || 'h' in stripped
             } ?: false
         }.toSet()
     }
@@ -798,10 +799,12 @@ object OfficeDocumentReader {
         if (isDate && value.isFinite() && value in -693_593.0..2_958_465.0) {
             // Excel epoch 1899-12-30 already accounts for the 1900 leap bug.
             val days = value.toLong()
-            val seconds = ((value - days) * 86400).toLong()
-            val date = java.time.LocalDate.of(1899, 12, 30).plusDays(days)
-            return if (seconds == 0L) date.toString()
-            else date.atTime(java.time.LocalTime.ofSecondOfDay(seconds.coerceIn(0, 86399))).toString().replace('T', ' ')
+            val seconds = kotlin.math.round((value - days) * 86400.0).toLong()
+            val carryDays = if (seconds >= 86400L) 1L else 0L
+            val normalizedSec = if (seconds >= 86400L) 0L else seconds.coerceIn(0, 86399)
+            val date = java.time.LocalDate.of(1899, 12, 30).plusDays(days + carryDays)
+            return if (normalizedSec == 0L) date.toString()
+            else date.atTime(java.time.LocalTime.ofSecondOfDay(normalizedSec)).toString().replace('T', ' ')
         }
         return if (value == kotlin.math.floor(value) && kotlin.math.abs(value) < 1e15) {
             value.toLong().toString()

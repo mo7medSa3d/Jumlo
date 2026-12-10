@@ -336,23 +336,28 @@ internal fun VisualDocumentEditor(
                             val x1 = rect.right * size.width
                             val y1 = rect.bottom * size.height
                             val rectSize = androidx.compose.ui.geometry.Size(x1 - x0, y1 - y0)
-                            val shade = Color.Black.copy(alpha = .48f)
-                            drawRect(shade, size = androidx.compose.ui.geometry.Size(size.width, y0))
-                            drawRect(shade, Offset(0f, y1), androidx.compose.ui.geometry.Size(size.width, size.height - y1))
-                            drawRect(shade, Offset(0f, y0), androidx.compose.ui.geometry.Size(x0, y1 - y0))
-                            drawRect(shade, Offset(x1, y0), androidx.compose.ui.geometry.Size(size.width - x1, y1 - y0))
-                            for (i in 1..2) {
-                                val position = i / 3f
-                                drawLine(
-                                    Color.White.copy(alpha = .5f),
-                                    Offset(x0 + (x1 - x0) * position, y0),
-                                    Offset(x0 + (x1 - x0) * position, y1), 1.dp.toPx()
-                                )
-                                drawLine(
-                                    Color.White.copy(alpha = .5f),
-                                    Offset(x0, y0 + (y1 - y0) * position),
-                                    Offset(x1, y0 + (y1 - y0) * position), 1.dp.toPx()
-                                )
+                            if (tool == "pdf_privacy_redact") {
+                                val fillColor = if (draft.flag1) Color.White.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.88f)
+                                drawRect(fillColor, Offset(x0, y0), rectSize)
+                            } else {
+                                val shade = Color.Black.copy(alpha = .48f)
+                                drawRect(shade, size = androidx.compose.ui.geometry.Size(size.width, y0))
+                                drawRect(shade, Offset(0f, y1), androidx.compose.ui.geometry.Size(size.width, size.height - y1))
+                                drawRect(shade, Offset(0f, y0), androidx.compose.ui.geometry.Size(x0, y1 - y0))
+                                drawRect(shade, Offset(x1, y0), androidx.compose.ui.geometry.Size(size.width - x1, y1 - y0))
+                                for (i in 1..2) {
+                                    val position = i / 3f
+                                    drawLine(
+                                        Color.White.copy(alpha = .5f),
+                                        Offset(x0 + (x1 - x0) * position, y0),
+                                        Offset(x0 + (x1 - x0) * position, y1), 1.dp.toPx()
+                                    )
+                                    drawLine(
+                                        Color.White.copy(alpha = .5f),
+                                        Offset(x0, y0 + (y1 - y0) * position),
+                                        Offset(x1, y0 + (y1 - y0) * position), 1.dp.toPx()
+                                    )
+                                }
                             }
                             drawRect(colors.primary, Offset(x0, y0), rectSize, style = cropStroke)
                             snapGuide?.let { guide ->

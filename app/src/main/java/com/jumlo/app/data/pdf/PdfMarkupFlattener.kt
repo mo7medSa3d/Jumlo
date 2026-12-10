@@ -269,8 +269,9 @@ object PdfMarkupFlattener {
         }
         val maxWidthPx = ((fw * 0.65f) * scale).toInt().coerceIn(120, 2400)
         val measuredWidth = text.lines().maxOfOrNull { ceil(paint.measureText(it)).toInt() } ?: 120
-        val widthPx = (measuredWidth + 16).coerceIn(32, maxWidthPx)
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
+        val innerWidthPx = measuredWidth.coerceIn(16, (maxWidthPx - 16).coerceAtLeast(16))
+        val widthPx = innerWidthPx + 16
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, innerWidthPx)
             .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(true)
@@ -282,8 +283,11 @@ object PdfMarkupFlattener {
             canvas.translate(8f, 6f)
             layout.draw(canvas)
             val img = LosslessFactory.createFromImage(doc, bitmap)
-            val wPt = (widthPx / scale).coerceAtMost(fw * 0.9f)
-            val hPt = (heightPx / scale).coerceAtMost(fh * 0.5f)
+            val rawW = widthPx / scale
+            val rawH = heightPx / scale
+            val fitScale = minOf(1f, (fw * 0.9f) / rawW.coerceAtLeast(1f), (fh * 0.5f) / rawH.coerceAtLeast(1f))
+            val wPt = rawW * fitScale
+            val hPt = rawH * fitScale
             cs.drawImage(img, tx, (ty - hPt).coerceAtLeast(0f), wPt, hPt)
         } finally {
             bitmap.recycle()

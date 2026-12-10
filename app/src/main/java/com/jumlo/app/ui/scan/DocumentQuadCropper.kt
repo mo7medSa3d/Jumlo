@@ -641,7 +641,7 @@ internal fun InteractiveDocumentCropDialog(
                     ComposeCanvas(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(bmp, busy) {
+                            .pointerInput(bmp, busy, imgLeft, imgTop, imgW, imgH) {
                                 if (busy) return@pointerInput
                                 val touchSlopPx = 56.dp.toPx()
                                 detectDragGestures(

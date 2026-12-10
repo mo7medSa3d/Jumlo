@@ -81,7 +81,7 @@ private val SINGLE_PDF_EDITOR_TOOLS = setOf("pdf_04", "pdf_05", "pdf_06")
 private val GEOMETRY_EDITOR_TOOLS = setOf("img_03","img_04","pdf_crop","pdf_privacy_redact")
 private val TRANSFORMED_IMAGE_TOOLS = setOf("img_02","img_join")
 private val VISUAL_IMAGE_SETTINGS_TOOLS = setOf("pdf_compress","pdf_07","pdf_long_image","pdf_02")
-private val PRIMARY_FIELDS_TOOLS = setOf("file_07","file_encrypted_zip","file_batch_rename","pdf_protect","pdf_nup","pdf_privacy_redact")
+private val PRIMARY_FIELDS_TOOLS = setOf("file_07","file_08","file_encrypted_zip","file_batch_rename","pdf_protect","pdf_nup","pdf_privacy_redact")
 private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
 
 /** Retains the original public call shape, including positional and trailing-lambda callers. */
@@ -100,7 +100,20 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
     val tool=form.toolId
     val processingPresets by vm.processingPresets.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val allOutputs by vm.outputs.collectAsStateWithLifecycle()
     val proEntitlement by vm.proEntitlement.collectAsStateWithLifecycle()
+    val inputSpec = remember(tool, form.watermarkUseImage, form.flag1) { ToolInputPolicy.resolve(tool, form) }
+    val recentCompatible = remember(allOutputs, inputSpec, settings.outputFolderIds, settings.lockedFolderIds, settings.fileFolders) {
+        val foldersById = settings.fileFolders.associateBy { it.id }
+        allOutputs.filter { out ->
+            if (com.jumlo.app.ui.files.isOutputLockedByVault(out.id, settings, foldersById)) return@filter false
+            val m = out.mimeType
+            inputSpec.mimeTypes.any { allowed ->
+                allowed == "*/*" || allowed.equals(m, ignoreCase = true) ||
+                    (allowed.endsWith("/*") && m.startsWith(allowed.removeSuffix("*"), ignoreCase = true))
+            }
+        }.take(6)
+    }
     val isProTool = com.jumlo.app.data.billing.ProFeaturePolicy.isProTool(tool)
     val proQuotaLeft = com.jumlo.app.data.billing.ProFeaturePolicy.remainingFreeTrials(settings.proTrialsUsed)
     val proAllowed = com.jumlo.app.data.billing.ProFeaturePolicy.canRunTool(tool, proEntitlement.isPro, settings.proTrialsUsed)
@@ -219,7 +232,6 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
         (tool!="file_batch_rename" || proposedNames!=null) &&
         (tool!="pdf_signature" || form.signaturePlacements.isNotEmpty()) &&
         (if(download) urls.isNotBlank() else queue.size>=minimum)
-    val inputSpec = remember(tool, form.watermarkUseImage, form.flag1) { ToolInputPolicy.resolve(tool, form) }
     Column(Modifier.fillMaxSize().imePadding()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 680.dp
@@ -273,6 +285,59 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                                 if (inputSpec.kind == ToolInputKind.IMAGES) onImport else onPhotos,
                                 Modifier.fillMaxWidth()
                             )
+                        }
+                    }
+                    if (recentCompatible.isNotEmpty()) {
+                        item(key = "recent-compatible-strip", contentType = "recent-pick") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.workspace_recent_pick_title),
+                                    style = QuietTheme.typography.metadataStrong,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(recentCompatible, key = { "recent-pick:${it.id}" }, contentType = { "recent-pick-card" }) { rec ->
+                                        Surface(
+                                            onClick = { if (!busy) vm.attachRecentOutput(rec) },
+                                            enabled = !busy,
+                                            shape = QuietTheme.shapes.card,
+                                            color = QuietTheme.pillars.cardSurface,
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, QuietTheme.pillars.cardBorder),
+                                            modifier = Modifier.width(196.dp).testTag("workspace.recent.${rec.id}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                NeonOutputPreview(rec, Modifier.size(44.dp))
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        text = rec.displayName,
+                                                        style = QuietTheme.typography.metadataStrong,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = formatBytes(rec.sizeBytes),
+                                                        style = QuietTheme.typography.metadata,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 } else {
@@ -336,7 +401,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 if(tool == "img_01" && preview!=null && !inputMismatch) item(key="encoded-image-preview",contentType="encoded-preview") {
                     EncodedImagePreviewPanel(vm,preview.id,form)
                 }
-                if(tool.startsWith("img_") || tool in VISUAL_IMAGE_SETTINGS_TOOLS) {
+                if(queue.isNotEmpty() && (tool.startsWith("img_") || tool in VISUAL_IMAGE_SETTINGS_TOOLS)) {
                     item(key="visual-intuitive-controls",contentType="settings") {
                         VisualImageSettings(form,vm::updateForm)
                     }
@@ -346,12 +411,22 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 }
                 // Background PDF compression pre-calculation disabled to avoid CPU drain; user controls strength directly (1-100).
                 if(tool=="pdf_ocr" && queue.size==1 && !inputMismatch) item(key="ocr-result-panel",contentType="ocr-panel") {
-                    OcrWorkspacePanel(vm,queue.single().id,onExecute,ready,selectedScript=form.text1.ifBlank { "AUTO" },onSelectScript={ s -> vm.updateForm { it.copy(text1 = s) } })
+                    OcrWorkspacePanel(
+                        vm = vm,
+                        sourceId = queue.single().id,
+                        onExport = onExecute,
+                        exportEnabled = ready,
+                        selectedScript = form.text1.ifBlank { "AUTO" },
+                        onSelectScript = { s -> vm.updateForm { it.copy(text1 = s) } },
+                        proAllowed = proAllowed,
+                        onOpenPro = onOpenPro,
+                        onTrialConsumed = { if (!proEntitlement.isPro) vm.recordProTrialUse() }
+                    )
                 }
                 if(tool=="office_to_pdf" && queue.isNotEmpty() && !inputMismatch) item(key="office-scope-note",contentType="notice") {
                     Text(stringResource(R.string.rebuild_office_note), style=QuietTheme.typography.metadata, color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if(tool in PRIMARY_FIELDS_TOOLS) item(key="primary-tool-settings",contentType="settings") {
+                if(queue.isNotEmpty() && tool in PRIMARY_FIELDS_TOOLS) item(key="primary-tool-settings",contentType="settings") {
                     WorkspaceFields(form,vm::updateForm)
                 }
                 if(queue.isNotEmpty()) item(key="input-count",contentType="metadata") {
@@ -428,7 +503,24 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 Column(Modifier.fillMaxWidth()) {
                     HorizontalDivider(thickness=1.dp, color=QuietTheme.pillars.cardBorder.copy(alpha=0.7f))
                     Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (isProTool && !proEntitlement.isPro && onOpenPro != null) {
+                        val blockingHintRes = if (!ready && !busy && queue.isNotEmpty() && !inputMismatch && settingsError == null) {
+                            when {
+                                !countValid && tool == "pdf_signature" -> R.string.workspace_hint_signature_required
+                                !countValid && minimum >= 2 -> R.string.workspace_hint_need_two_sources
+                                (tool == "pdf_protect" || tool == "file_encrypted_zip") && form.secret1.isEmpty() -> R.string.workspace_hint_password_required
+                                tool == "pdf_05" && form.flag2 && form.pages.isBlank() -> R.string.workspace_hint_split_pages_required
+                                else -> null
+                            }
+                        } else null
+                        blockingHintRes?.let { hintRes ->
+                            Text(
+                                text = stringResource(hintRes),
+                                style = QuietTheme.typography.metadata,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                        }
+                        if (com.jumlo.app.data.billing.ProFeaturePolicy.ENFORCE_PRO_PAYWALL && isProTool && !proEntitlement.isPro && onOpenPro != null) {
                             val pillars = QuietTheme.pillars
                             Surface(
                                 onClick = onOpenPro,
@@ -806,8 +898,6 @@ internal fun passwordStrength(value:String):Int = when {
 @Composable private fun WorkspaceFields(f:WorkspaceDraft,edit:((WorkspaceDraft)->WorkspaceDraft)->Unit) {
     QuietCard {
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Field(stringResource(R.string.ui_custom_output_name),f.outputName,{value->edit {it.copy(outputName=value)}})
-            Text(stringResource(R.string.ui_output_name_auto),style=QuietTheme.typography.metadata)
             if(f.toolId.startsWith("img_")) {
                 Options(stringResource(R.string.field_output_format),listOf("JPEG","PNG","WEBP"),f.format) { value->edit {it.copy(format=value)} }
                 if(f.format!="PNG") InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(f.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
@@ -878,7 +968,7 @@ internal fun passwordStrength(value:String):Int = when {
                             }
                         }
                     }
-                    val defaultDpi = if(f.toolId=="pdf_long_image") 300 else 144
+                    val defaultDpi = if(f.toolId=="pdf_long_image") 300 else 200
                     val defaultQ = if(f.toolId=="pdf_long_image") 100 else 85
                     InteractiveIntSlider(stringResource(R.string.field_dpi),draftNumber(f.dpi,defaultDpi),36,600,defaultDpi) {v->edit {it.copy(dpi=v.toString())}}
                     Options(stringResource(R.string.field_output_format),listOf("PNG","JPEG"),f.format) {v->edit {it.copy(format=v)}}
@@ -895,7 +985,10 @@ internal fun passwordStrength(value:String):Int = when {
                     Field(stringResource(R.string.s10_zip_optional_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true)
                     Text(stringResource(R.string.interactive_zip_note),style=QuietTheme.typography.metadata)
                 }
-                "file_08" -> Text(stringResource(R.string.field_zip_extract_note),style=QuietTheme.typography.metadata)
+                "file_08" -> {
+                    Field(stringResource(R.string.s10_zip_optional_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true)
+                    Text(stringResource(R.string.field_zip_extract_note),style=QuietTheme.typography.metadata)
+                }
                 "pdf_03" -> { Text(stringResource(R.string.field_merge_note),style=QuietTheme.typography.metadata) }
                 "pdf_05" -> {
                     val extractSingle = f.text4 == "EXTRACT_SINGLE"
@@ -1033,6 +1126,11 @@ internal fun passwordStrength(value:String):Int = when {
                         }
                     }
                 }
+            }
+            if (f.toolId !in setOf("file_08", "file_batch_rename")) {
+                HorizontalDivider(color = QuietTheme.pillars.cardBorder.copy(alpha = 0.6f))
+                Field(stringResource(R.string.ui_custom_output_name), f.outputName, { value -> edit { it.copy(outputName = value) } })
+                Text(stringResource(R.string.ui_output_name_auto), style = QuietTheme.typography.metadata)
             }
         }
     }

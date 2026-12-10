@@ -105,7 +105,9 @@ class SubjectSegmentationEngine @Inject constructor(
             currentCoroutineContext().ensureActive()
 
             // Portrait / hair secondary model fusion at bounded inference resolution.
-            if (hasPortraitFace) {
+            // In SOFT_HAIR mode also probe portrait model when face detector misses profiles/sunglasses/hijabs,
+            // guarded by foreground overlap so non-portrait objects (products, bottles, cars) are untouched.
+            if (hasPortraitFace || normalizedPrecision == PRECISION_SOFT_HAIR) {
                 val portraitMask = try {
                     portraitSegmenter.segmentMask(inferBitmap)
                 } catch (cancel: CancellationException) {
@@ -113,7 +115,9 @@ class SubjectSegmentationEngine @Inject constructor(
                 } catch (_: Exception) {
                     null
                 }
-                if (portraitMask != null && portraitMask.size >= inferTotal) {
+                if (portraitMask != null && portraitMask.size >= inferTotal &&
+                    (hasPortraitFace || primaryConfidence == null || portraitOverlapsPrimary(primaryConfidence!!, portraitMask, inferTotal))
+                ) {
                     primaryConfidence = mergePortraitConfidence(
                         primary = primaryConfidence,
                         portrait = portraitMask,
@@ -190,7 +194,7 @@ class SubjectSegmentationEngine @Inject constructor(
                 }
 
                 val baseCut = if (trimTransparent && (trimBounds.width() < outW || trimBounds.height() < outH)) {
-                    val pad = max(4, min(outW, outH) / 50)
+                    val pad = if (isStudioEffect) max(8, min(outW, outH) / 14) else max(4, min(outW, outH) / 50)
                     val left = (trimBounds.left - pad).coerceAtLeast(0)
                     val top = (trimBounds.top - pad).coerceAtLeast(0)
                     val right = (trimBounds.right + pad).coerceAtMost(outW - 1)
@@ -527,29 +531,50 @@ class SubjectSegmentationEngine @Inject constructor(
                 scaled.getPixels(rawPx, 0, sw, 0, 0, sw, sh)
                 if (scaled !== cutout) scaled.recycle()
 
+                // O(W*H) 2-pass Chamfer 3-4 distance transform (scales radial distance by 3) — 100x faster than O(W*H*r^2).
                 val r = max(3, min(sw, sh) / 44)
-                val rSq = r * r
-                val innerSq = max(1, (r - 1) * (r - 1))
-                val outlineAlpha = IntArray(sw * sh)
+                val infDist = (r + 4) * 3
+                val dist = IntArray(sw * sh) { i ->
+                    if (((rawPx[i] ushr 24) and 0xFF) >= 110) 0 else infDist
+                }
                 for (y in 0 until sh) {
                     val row = y * sw
+                    val prevRow = row - sw
                     for (x in 0 until sw) {
-                        if (((rawPx[row + x] ushr 24) and 0xFF) >= 110) {
-                            val y0 = max(0, y - r); val y1 = min(sh - 1, y + r)
-                            val x0 = max(0, x - r); val x1 = min(sw - 1, x + r)
-                            for (ny in y0..y1) {
-                                val dy = ny - y
-                                val nRow = ny * sw
-                                for (nx in x0..x1) {
-                                    val dx = nx - x
-                                    val dSq = dx * dx + dy * dy
-                                    if (dSq <= rSq) {
-                                        val edge = if (dSq <= innerSq) 255 else 210
-                                        if (edge > outlineAlpha[nRow + nx]) outlineAlpha[nRow + nx] = edge
-                                    }
-                                }
-                            }
+                        var d = dist[row + x]
+                        if (d == 0) continue
+                        if (x > 0) d = min(d, dist[row + x - 1] + 3)
+                        if (y > 0) {
+                            d = min(d, dist[prevRow + x] + 3)
+                            if (x > 0) d = min(d, dist[prevRow + x - 1] + 4)
+                            if (x + 1 < sw) d = min(d, dist[prevRow + x + 1] + 4)
                         }
+                        dist[row + x] = d
+                    }
+                }
+                for (y in sh - 1 downTo 0) {
+                    val row = y * sw
+                    val nextRow = row + sw
+                    for (x in sw - 1 downTo 0) {
+                        var d = dist[row + x]
+                        if (d == 0) continue
+                        if (x + 1 < sw) d = min(d, dist[row + x + 1] + 3)
+                        if (y + 1 < sh) {
+                            d = min(d, dist[nextRow + x] + 3)
+                            if (x > 0) d = min(d, dist[nextRow + x - 1] + 4)
+                            if (x + 1 < sw) d = min(d, dist[nextRow + x + 1] + 4)
+                        }
+                        dist[row + x] = d
+                    }
+                }
+                val rScaled = r * 3
+                val innerScaled = max(1, (r - 1) * 3)
+                val outlineAlpha = IntArray(sw * sh) { i ->
+                    val d = dist[i]
+                    when {
+                        d <= innerScaled -> 255
+                        d <= rScaled -> 210
+                        else -> 0
                     }
                 }
 
@@ -609,6 +634,21 @@ class SubjectSegmentationEngine @Inject constructor(
             return false
         }
 
+        private fun portraitOverlapsPrimary(primary: FloatArray, portrait: FloatArray, total: Int): Boolean {
+            var inter = 0
+            var union = 0
+            val step = max(1, total / 8192)
+            var i = 0
+            while (i < total) {
+                val p1 = primary[i] >= 0.45f
+                val p2 = portrait[i] >= 0.45f
+                if (p1 && p2) inter++
+                if (p1 || p2) union++
+                i += step
+            }
+            return union > 0 && inter.toFloat() / union >= 0.42f
+        }
+
         private fun mergePortraitConfidence(
             primary: FloatArray?,
             portrait: FloatArray,
@@ -645,9 +685,9 @@ class SubjectSegmentationEngine @Inject constructor(
         }
 
         private fun thresholdBoundsFor(precisionMode: String): Pair<Float, Float> = when (precisionMode) {
-            PRECISION_STRICT -> 0.46f to 0.78f
-            PRECISION_SOFT_HAIR -> 0.12f to 0.76f
-            else -> 0.26f to 0.85f
+            PRECISION_STRICT -> 0.54f to 0.82f
+            PRECISION_SOFT_HAIR -> 0.06f to 0.72f
+            else -> 0.28f to 0.84f
         }
 
         private fun mapConfidenceToAlpha(c: Float, confLow: Float, confHigh: Float, precisionMode: String): Int {
@@ -662,11 +702,15 @@ class SubjectSegmentationEngine @Inject constructor(
                     (s * s * (3f - 2f * s)).coerceIn(0f, 1f)
                 }
                 // Gentle hair-preserving feather curve for SOFT_HAIR.
-                PRECISION_SOFT_HAIR -> kotlin.math.sqrt(t.toDouble()).toFloat().coerceIn(0f, 1f) * 0.35f + t * 0.65f
+                PRECISION_SOFT_HAIR -> kotlin.math.sqrt(t.toDouble()).toFloat().coerceIn(0f, 1f) * 0.42f + t * 0.58f
                 else -> t * t * (3f - 2f * t)
             }
             val a = (curved * 255f).roundToInt().coerceIn(0, 255)
-            return if (precisionMode == PRECISION_STRICT && a < 28) 0 else a
+            return when {
+                precisionMode == PRECISION_STRICT && a < 40 -> 0
+                precisionMode == PRECISION_STRICT && a > 232 -> 255
+                else -> a
+            }
         }
 
         /**
@@ -740,87 +784,100 @@ class SubjectSegmentationEngine @Inject constructor(
 
             when (precisionMode) {
                 PRECISION_STRICT -> {
-                    // 1. Morphological inward erosion on transition pixels to eliminate blurred halo borders.
-                    val erodeR = if (isTinyTestGrid) 0 else max(1, minDim / 360)
+                    // 1. True separable inward morphological erosion across ALL foreground pixels (including 0.95..1.00)
+                    // so ML Kit's outer halo / boundary overhang is shaved inward.
+                    val erodeR = if (isTinyTestGrid) 0 else max(2, minDim / 170)
                     if (erodeR > 0) {
-                        val eroded = work.copyOf()
+                        val horiz = FloatArray(total)
                         for (y in 0 until height) {
                             val row = y * width
                             for (x in 0 until width) {
-                                val idx = row + x
-                                val c = work[idx]
-                                if (c in 0.04f..0.94f) {
-                                    var minN = c
-                                    val y0 = max(0, y - erodeR); val y1 = min(height - 1, y + erodeR)
+                                var m = work[row + x]
+                                if (m >= 0.05f) {
                                     val x0 = max(0, x - erodeR); val x1 = min(width - 1, x + erodeR)
-                                    for (ny in y0..y1) {
-                                        val nr = ny * width
-                                        for (nx in x0..x1) {
-                                            val nv = work[nr + nx]
-                                            if (nv < minN) minN = nv
-                                        }
+                                    for (nx in x0..x1) {
+                                        val v = work[row + nx]
+                                        if (v < m) m = v
                                     }
-                                    eroded[idx] = c * 0.40f + minN * 0.60f
                                 }
+                                horiz[row + x] = m
                             }
                         }
-                        System.arraycopy(eroded, 0, work, 0, total)
+                        val eroded = FloatArray(total)
+                        for (y in 0 until height) {
+                            val y0 = max(0, y - erodeR); val y1 = min(height - 1, y + erodeR)
+                            val row = y * width
+                            for (x in 0 until width) {
+                                var m = horiz[row + x]
+                                if (m >= 0.05f) {
+                                    for (ny in y0..y1) {
+                                        val v = horiz[ny * width + x]
+                                        if (v < m) m = v
+                                    }
+                                }
+                                eroded[row + x] = m
+                            }
+                        }
+                        for (i in 0 until total) {
+                            work[i] = work[i] * 0.18f + eroded[i] * 0.82f
+                        }
                     }
 
-                    // 2. Color-similarity background rejection on border fringe pixels (drops desk/floor shadows & background spill).
+                    // 2. Aggressive RGB background-color rejection on border & pocket pixels.
                     if (!isTinyTestGrid) {
-                        val colorR = max(4, minDim / 96)
+                        val colorR = max(6, minDim / 64)
                         val colorStep = max(1, colorR / 3)
                         for (y in 0 until height) {
                             val row = y * width
                             for (x in 0 until width) {
                                 val idx = row + x
                                 val c = work[idx]
-                                if (c !in 0.08f..0.84f) continue
+                                if (c !in 0.06f..0.94f) continue
                                 val px = pixels[idx]
                                 val r0 = (px ushr 16) and 0xFF
                                 val g0 = (px ushr 8) and 0xFF
                                 val b0 = px and 0xFF
 
                                 val (fgAvg, bgAvg) = sampleLocalFgBg(
-                                    pixels, work, width, height, x, y, colorR, colorStep, fgFloor = 0.88f, bgCeil = 0.08f
+                                    pixels, work, width, height, x, y, colorR, colorStep, fgFloor = 0.90f, bgCeil = 0.08f
                                 )
                                 if (fgAvg != -1 && bgAvg != -1) {
                                     val dFg = colorDistSq(r0, g0, b0, fgAvg)
                                     val dBg = colorDistSq(r0, g0, b0, bgAvg)
                                     val sepSq = colorDistSq((fgAvg ushr 16) and 0xFF, (fgAvg ushr 8) and 0xFF, fgAvg and 0xFF, bgAvg)
-                                    if (sepSq > 900 && dBg * 1.25f < dFg && c < 0.72f) {
-                                        work[idx] = (c * 0.25f).coerceAtMost(0.20f)
+                                    if (sepSq > 550 && dBg * 1.18f < dFg && c < 0.88f) {
+                                        work[idx] = 0f
                                     }
                                 }
                             }
                         }
                     }
+                    return refineEdgeBandWithColor(pixels, work, width, height)
                 }
 
                 PRECISION_SOFT_HAIR -> {
-                    // Closed-form local Foreground-Background projection matting in dilated hair/fur collar.
-                    val searchR = if (isTinyTestGrid) 2 else max(6, minDim / 72)
+                    // Snap coarse edges first, then run closed-form RGB color-line matting in the hair/fur collar.
+                    val smoothed = refineEdgeBandWithColor(pixels, work, width, height)
+                    val searchR = if (isTinyTestGrid) 2 else max(10, minDim / 48)
                     val step = max(1, searchR / 3)
                     val bandMap = BooleanArray(total)
                     if (!isTinyTestGrid) {
-                        val dilateR = max(4, minDim / 100)
-                        // Identify outer transition collar adjacent to solid foreground cores (c >= 0.42f).
+                        val dilateR = max(6, minDim / 64)
                         for (y in 0 until height) {
                             val row = y * width
                             for (x in 0 until width) {
                                 val idx = row + x
-                                val c = confidence[idx]
-                                if (c in 0.03f..0.92f) {
+                                val c = smoothed[idx]
+                                if (c in 0.02f..0.94f) {
                                     bandMap[idx] = true
-                                } else if (c < 0.03f) {
+                                } else if (c < 0.02f) {
                                     var nearSubject = false
                                     val y0 = max(0, y - dilateR); val y1 = min(height - 1, y + dilateR)
                                     val x0 = max(0, x - dilateR); val x1 = min(width - 1, x + dilateR)
                                     outer@ for (ny in y0..y1 step max(1, dilateR / 2)) {
                                         val nr = ny * width
                                         for (nx in x0..x1 step max(1, dilateR / 2)) {
-                                            if (confidence[nr + nx] >= 0.46f) {
+                                            if (smoothed[nr + nx] >= 0.44f) {
                                                 nearSubject = true
                                                 break@outer
                                             }
@@ -830,19 +887,19 @@ class SubjectSegmentationEngine @Inject constructor(
                                 }
                             }
                         }
-                        val matted = work.copyOf()
+                        val matted = smoothed.copyOf()
                         for (y in 0 until height) {
                             val row = y * width
                             for (x in 0 until width) {
                                 val idx = row + x
                                 if (!bandMap[idx]) continue
-                                val c = work[idx]
+                                val c = smoothed[idx]
                                 val px = pixels[idx]
                                 val r0 = (px ushr 16) and 0xFF
                                 val g0 = (px ushr 8) and 0xFF
                                 val b0 = px and 0xFF
                                 val (fgAvg, bgAvg) = sampleLocalFgBg(
-                                    pixels, work, width, height, x, y, searchR, step, fgFloor = 0.86f, bgCeil = 0.06f
+                                    pixels, smoothed, width, height, x, y, searchR, step, fgFloor = 0.86f, bgCeil = 0.06f
                                 )
                                 if (fgAvg != -1 && bgAvg != -1) {
                                     val fr = (fgAvg ushr 16) and 0xFF
@@ -855,35 +912,34 @@ class SubjectSegmentationEngine @Inject constructor(
                                     val vy = (fg - bg).toFloat()
                                     val vz = (fb - bb).toFloat()
                                     val normSq = vx * vx + vy * vy + vz * vz
-                                    if (normSq >= 784f) { // Separation >= 28 RGB units
+                                    if (normSq >= 625f) {
                                         val dot = (r0 - br) * vx + (g0 - bg) * vy + (b0 - bb) * vz
                                         val alphaProj = (dot / normSq).coerceIn(0f, 1f)
                                         matted[idx] = when {
-                                            // Fine hair wisps sitting over pure background
-                                            c < 0.14f && alphaProj > 0.24f -> (alphaProj * 0.72f).coerceIn(0f, 0.82f)
-                                            // Pure background pockets hiding inside hair gaps
-                                            alphaProj < 0.08f && c < 0.55f -> (c * 0.35f).coerceIn(0f, 0.20f)
-                                            else -> (0.40f * c + 0.60f * alphaProj).coerceIn(0f, 1f)
+                                            c < 0.16f && alphaProj > 0.20f -> (alphaProj * 0.78f).coerceIn(0f, 0.86f)
+                                            alphaProj < 0.08f && c < 0.58f -> (c * 0.25f).coerceIn(0f, 0.14f)
+                                            else -> (0.35f * c + 0.65f * alphaProj).coerceIn(0f, 1f)
                                         }
                                     }
                                 }
                             }
                         }
-                        System.arraycopy(matted, 0, work, 0, total)
+                        return matted
                     }
+                    return smoothed
                 }
 
                 else -> {
-                    // BALANCED: light background shadow damping on larger images without touching edge fidelity.
+                    // BALANCED: moderate background shadow damping without over-eroding subject.
                     if (!isTinyTestGrid) {
-                        val colorR = max(3, minDim / 120)
+                        val colorR = max(4, minDim / 100)
                         val step = max(1, colorR / 2)
                         for (y in 0 until height) {
                             val row = y * width
                             for (x in 0 until width) {
                                 val idx = row + x
                                 val c = work[idx]
-                                if (c !in 0.10f..0.48f) continue
+                                if (c !in 0.08f..0.56f) continue
                                 val px = pixels[idx]
                                 val r0 = (px ushr 16) and 0xFF
                                 val g0 = (px ushr 8) and 0xFF
@@ -894,16 +950,16 @@ class SubjectSegmentationEngine @Inject constructor(
                                 if (fgAvg != -1 && bgAvg != -1) {
                                     val dFg = colorDistSq(r0, g0, b0, fgAvg)
                                     val dBg = colorDistSq(r0, g0, b0, bgAvg)
-                                    if (dBg * 1.45f < dFg) {
-                                        work[idx] = (c * 0.45f).coerceIn(0f, 1f)
+                                    if (dBg * 1.38f < dFg) {
+                                        work[idx] = (c * 0.35f).coerceIn(0f, 1f)
                                     }
                                 }
                             }
                         }
                     }
+                    return refineEdgeBandWithColor(pixels, work, width, height)
                 }
             }
-            return refineEdgeBandWithColor(pixels, work, width, height)
         }
 
         /**
@@ -922,14 +978,14 @@ class SubjectSegmentationEngine @Inject constructor(
             if (total < 16) return confidence
             val out = confidence.copyOf()
             val coreThresh = when (precisionMode) {
-                PRECISION_STRICT -> 0.68f
-                PRECISION_SOFT_HAIR -> 0.48f
-                else -> 0.58f
+                PRECISION_STRICT -> 0.74f
+                PRECISION_SOFT_HAIR -> 0.46f
+                else -> 0.60f
             }
             val ratioToMain = when (precisionMode) {
-                PRECISION_STRICT -> 0.16f
+                PRECISION_STRICT -> 0.22f
                 PRECISION_SOFT_HAIR -> 0.03f
-                else -> 0.07f
+                else -> 0.08f
             }
             val minIsland = max(4, min(max(36, total / 800), total / 300))
 
@@ -973,14 +1029,14 @@ class SubjectSegmentationEngine @Inject constructor(
 
             // Propagate skirt allowance strictly outward from accepted core components over pixels > skirtFloor.
             val skirtFloor = when (precisionMode) {
-                PRECISION_STRICT -> 0.42f
-                PRECISION_SOFT_HAIR -> 0.06f
-                else -> 0.22f
+                PRECISION_STRICT -> 0.48f
+                PRECISION_SOFT_HAIR -> 0.04f
+                else -> 0.24f
             }
             val maxSkirtSteps = when {
                 w < 16 || h < 16 -> 3
-                precisionMode == PRECISION_STRICT -> max(3, min(w, h) / 140)
-                precisionMode == PRECISION_SOFT_HAIR -> max(14, min(w, h) / 45)
+                precisionMode == PRECISION_STRICT -> max(2, min(w, h) / 180)
+                precisionMode == PRECISION_SOFT_HAIR -> max(16, min(w, h) / 40)
                 else -> max(7, min(w, h) / 85)
             }
             val allowed = BooleanArray(total)
@@ -1174,9 +1230,9 @@ class SubjectSegmentationEngine @Inject constructor(
                     val p11 = stage.confidence[iRow1 + ix1]
                     val pBilinear = ((p00 + (p10 - p00) * wx) * (1f - wy) + (p01 + (p11 - p01) * wx) * wy).coerceIn(0f, 1f)
 
-                    val conf = if (pBilinear <= 0.015f) {
+                    val conf = if (pBilinear <= 0.008f || (precisionMode == PRECISION_STRICT && pBilinear <= 0.15f)) {
                         0f
-                    } else if (pBilinear >= 0.96f) {
+                    } else if (pBilinear >= 0.992f) {
                         1f
                     } else if (sameGrid) {
                         pBilinear
@@ -1189,10 +1245,12 @@ class SubjectSegmentationEngine @Inject constructor(
                         val gb = (b00 + (b10 - b00) * wx) * (1f - wy) + (b01 + (b11 - b01) * wx) * wy
                         val lumHi = (0.299f * r0 + 0.587f * g0 + 0.114f * b0) / 255f
                         val q = (ga * lumHi + gb).coerceIn(0f, 1f)
-                        (0.76f * q + 0.24f * pBilinear).coerceIn(0f, 1f)
+                        val guidedWeight = if (precisionMode == PRECISION_STRICT) 0.55f else 0.76f
+                        (guidedWeight * q + (1f - guidedWeight) * pBilinear).coerceIn(0f, 1f)
                     }
 
-                    val alpha = mapConfidenceToAlpha(conf, confLow, confHigh, precisionMode)
+                    val rawAlpha = mapConfidenceToAlpha(conf, confLow, confHigh, precisionMode)
+                    val alpha = if (srcA < 255) (rawAlpha * srcA + 127) / 255 else rawAlpha
                     if (alpha == 0) {
                         rowBuf[x] = solidBackdropColor ?: 0
                         continue

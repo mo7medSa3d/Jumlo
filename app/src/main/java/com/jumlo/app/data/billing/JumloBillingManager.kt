@@ -2,6 +2,8 @@ package com.jumlo.app.data.billing
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.android.billingclient.api.*
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,6 +32,7 @@ data class ProEntitlement(
     val isLifetime: Boolean = false,
     val lifetimePrice: String? = null,
     val annualPrice: String? = null,
+    val annualFreeTrialDays: Int? = null,
     val status: BillingUiStatus = BillingUiStatus.IDLE,
     val statusCode: Int? = null
 )
@@ -42,7 +46,26 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
         private const val PREFS_NAME = "jumlo_billing_cache"
         private const val KEY_LIFETIME = "cached_lifetime"
         private const val KEY_ANNUAL = "cached_annual"
+        private const val MAX_RECONNECT_ATTEMPTS = 3
+
+        fun manageSubscriptionUrl(packageName: String, sku: String = SKU_ANNUAL): String =
+            "https://play.google.com/store/account/subscriptions?sku=$sku&package=$packageName"
+
+        internal fun parseIsoPeriodDays(iso: String): Int? {
+            val clean = iso.trim().uppercase()
+            val match = Regex("^P(\\d+)([DWM])$").matchEntire(clean) ?: return null
+            val amount = match.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: return null
+            return when (match.groupValues[2]) {
+                "D" -> amount
+                "W" -> amount * 7
+                "M" -> amount * 30
+                else -> null
+            }
+        }
     }
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val reconnectAttempts = AtomicInteger(0)
 
     private val cachePrefs by lazy {
         runCatching { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }.getOrNull()
@@ -69,7 +92,12 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
 
     private val client: BillingClient = BillingClient.newBuilder(context)
         .setListener(this)
-        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+        .enablePendingPurchases(
+            PendingPurchasesParams.newBuilder()
+                .enableOneTimeProducts()
+                .enablePrepaidPlans()
+                .build()
+        )
         .build()
 
     fun clearStatusMessage() {
@@ -79,8 +107,18 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
         }
     }
 
+    /** Quietly sync purchases on Activity resume (pending payments, promo codes, renewals). */
+    fun refreshOnResume() {
+        if (client.isReady) {
+            restorePurchases(userInitiated = false)
+        } else if (!connecting.get()) {
+            connect()
+        }
+    }
+
     fun connect() {
         if (client.isReady) {
+            reconnectAttempts.set(0)
             _entitlement.update { it.copy(status = BillingUiStatus.READY, statusCode = null) }
             queryProducts()
             restorePurchases(userInitiated = false)
@@ -93,6 +131,7 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
                 override fun onBillingSetupFinished(result: BillingResult) {
                     connecting.set(false)
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                        reconnectAttempts.set(0)
                         _entitlement.update { it.copy(status = BillingUiStatus.READY, statusCode = null) }
                         queryProducts()
                         restorePurchases(userInitiated = false)
@@ -103,6 +142,11 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
 
                 override fun onBillingServiceDisconnected() {
                     connecting.set(false)
+                    val attempt = reconnectAttempts.incrementAndGet()
+                    if (attempt <= MAX_RECONNECT_ATTEMPTS) {
+                        val delayMs = (1000L shl (attempt - 1)).coerceAtMost(8000L)
+                        runCatching { mainHandler.postDelayed({ connect() }, delayMs) }
+                    }
                 }
             })
         }.onFailure {
@@ -130,8 +174,10 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
                 val item = list.firstOrNull() ?: return@queryProductDetailsAsync
                 productDetailsMap[SKU_ANNUAL] = item
                 val preferredOffer = selectBestAnnualOffer(item)
-                val price = preferredOffer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
-                _entitlement.update { it.copy(annualPrice = price) }
+                val phases = preferredOffer?.pricingPhases?.pricingPhaseList.orEmpty()
+                val price = phases.lastOrNull()?.formattedPrice
+                val freeTrialDays = phases.firstOrNull { it.priceAmountMicros == 0L }?.billingPeriod?.let(::parseIsoPeriodDays)
+                _entitlement.update { it.copy(annualPrice = price, annualFreeTrialDays = freeTrialDays) }
             }
         }
     }
@@ -255,18 +301,30 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
         }
         publishEntitlement(pending = hasPending)
         for ((token, grantsLifetime, grantsAnnual) in pendingAcks) {
-            val ack = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
-            client.acknowledgePurchase(ack) { ackRes ->
-                if (ackRes.responseCode == BillingClient.BillingResponseCode.OK) {
-                    synchronized(entitlementLock) {
-                        if (grantsLifetime) hasLifetime = true
-                        if (grantsAnnual) hasAnnual = true
-                    }
-                    publishEntitlement(pending = false)
-                }
-            }
+            acknowledgeWithRetry(token, grantsLifetime, grantsAnnual, retriesLeft = 1)
         }
         return foundLifetime || foundAnnual || pendingAcks.isNotEmpty()
+    }
+
+    private fun acknowledgeWithRetry(token: String, grantsLifetime: Boolean, grantsAnnual: Boolean, retriesLeft: Int) {
+        val ack = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
+        client.acknowledgePurchase(ack) { ackRes ->
+            if (ackRes.responseCode == BillingClient.BillingResponseCode.OK) {
+                synchronized(entitlementLock) {
+                    if (grantsLifetime) hasLifetime = true
+                    if (grantsAnnual) hasAnnual = true
+                }
+                publishEntitlement(pending = false)
+            } else if (retriesLeft > 0) {
+                runCatching {
+                    mainHandler.postDelayed({
+                        acknowledgeWithRetry(token, grantsLifetime, grantsAnnual, retriesLeft - 1)
+                    }, 1500L)
+                }
+            } else {
+                _entitlement.update { it.copy(status = BillingUiStatus.UNAVAILABLE, statusCode = ackRes.responseCode) }
+            }
+        }
     }
 
     private fun publishEntitlement(pending: Boolean = false) {

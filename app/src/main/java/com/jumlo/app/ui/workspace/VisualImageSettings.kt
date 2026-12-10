@@ -42,7 +42,12 @@ private val EDGE_PRESETS = listOf(640,1280,1920,2560,4096)
 private val FIT_STRATEGIES = listOf("FIT" to R.string.ui_fit_contain,"FILL" to R.string.ui_fit_cover,"PAD" to R.string.ui_fit_pad,"STRETCH" to R.string.ui_fit_stretch)
 private val JOIN_LAYOUTS = listOf("GRID2" to R.string.ui_layout_grid2,"HSTRIP" to R.string.ui_layout_hstrip,"VSTRIP" to R.string.ui_layout_vstrip)
 private val PDF_IMAGE_FORMATS = listOf("PNG" to R.string.interactive_png,"JPEG" to R.string.interactive_jpeg)
-private val DPI_PRESETS = listOf(72,144,300,600)
+private val DPI_PRESETS = listOf(72,144,200,300,600)
+private val PDF_COMPRESS_PRESETS = listOf(
+    Triple("BEST", R.string.visual_compress_best, 220 to 85),
+    Triple("BALANCED", R.string.visual_compress_balanced, 150 to 65),
+    Triple("SMALL", R.string.visual_compress_small, 96 to 38)
+)
 private val PAPER_MODES = listOf("AUTO" to R.string.visual_auto,"A4" to R.string.visual_a4,"LETTER" to R.string.visual_letter,"CUSTOM" to R.string.jumlo_custom_paper)
 
 internal fun PdfCompressionPolicy.Preset.labelRes(): Int = when(this) {
@@ -124,8 +129,25 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
             }
             // img_watermark opacity is already controlled in VisualWatermarkEditor.
             if(tool=="pdf_compress") {
-                val quality = draft.quality.toIntOrNull() ?: 52
+                val quality = draft.quality.toIntOrNull() ?: 65
                 val strength = (((95 - quality.coerceIn(8, 95)) * 99.0 / 87.0).toInt() + 1).coerceIn(1, 100)
+                val activePresetKey = when {
+                    quality >= 78 -> "BEST"
+                    quality >= 50 -> "BALANCED"
+                    else -> "SMALL"
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PDF_COMPRESS_PRESETS, key = { it.first }, contentType = { "compress-preset" }) { (key, labelRes, dpiAndQ) ->
+                        FilterChip(
+                            selected = activePresetKey == key,
+                            onClick = { edit { it.copy(num1 = dpiAndQ.first.toString(), quality = dpiAndQ.second.toString(), num2 = "") } },
+                            shape = QuietTheme.shapes.pill,
+                            border = null,
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            label = { Text(stringResource(labelRes), style = QuietTheme.typography.metadataStrong) }
+                        )
+                    }
+                }
                 InteractiveIntSlider(
                     stringResource(R.string.field_compress_slider, strength),
                     strength,
@@ -152,9 +174,10 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                         edit { it.copy(flag1 = v) }
                     }
                 }
+                val defaultDpi = if (tool == "pdf_long_image") 300 else 200
                 PresetChoices(stringResource(R.string.field_output_format),PDF_IMAGE_FORMATS,draft.format) {v->edit {it.copy(format=v, flag1=if(v=="JPEG") false else it.flag1)}}
-                InteractiveIntSlider(stringResource(R.string.field_dpi),draftNumber(draft.dpi,if(tool=="pdf_long_image") 300 else 144),36,600,if(tool=="pdf_long_image") 300 else 144) {v->edit {it.copy(dpi=v.toString())}}
-                ChoiceValues(DPI_PRESETS,draftNumber(draft.dpi,if(tool=="pdf_long_image") 300 else 144),{"$it DPI"}) {v->edit {it.copy(dpi=v.toString())}}
+                InteractiveIntSlider(stringResource(R.string.field_dpi),draftNumber(draft.dpi,defaultDpi),36,600,defaultDpi) {v->edit {it.copy(dpi=v.toString())}}
+                ChoiceValues(DPI_PRESETS,draftNumber(draft.dpi,defaultDpi),{"$it DPI"}) {v->edit {it.copy(dpi=v.toString())}}
                 InteractiveToggle(stringResource(R.string.field_grayscale),draft.grayscale) {v->edit {it.copy(grayscale=v)}}
             }
             if(tool=="pdf_02") VisualChoiceCards(PAPER_MODES,draft.paperMode,paper=true) {v->edit {it.copy(paperMode=v)}}
@@ -178,7 +201,7 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                 val formats = if (tool == "img_bg_remove" && draft.text1.ifBlank { "TRANSPARENT" } in setOf("TRANSPARENT", "STICKER")) ALPHA_IMAGE_FORMATS else IMAGE_OUTPUT_FORMATS
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     items(formats,key={it},contentType={"format-chip"}) {format ->
-                        FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,onClick={edit {it.copy(format=format)}},label={Text(format)})
+                        FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={edit {it.copy(format=format)}},label={Text(format)})
                     }
                 }
             }
@@ -192,7 +215,7 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
 @Composable
 private fun ChoiceValues(values:List<Int>,selected:Int,label:(Int)->String,onSelect:(Int)->Unit) {
     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(values,key={it},contentType={"value-chip"}) {value->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,onClick={onSelect(value)},label={Text(label(value))})}
+        items(values,key={it},contentType={"value-chip"}) {value->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={onSelect(value)},label={Text(label(value))})}
     }
 }
 
@@ -200,7 +223,7 @@ private fun ChoiceValues(values:List<Int>,selected:Int,label:(Int)->String,onSel
 internal fun PresetChoices(label:String,values:List<Pair<String,Int>>,selected:String,onSelect:(String)->Unit) {
     Text(label,style=QuietTheme.typography.metadataStrong,modifier=Modifier.semantics { heading() })
     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(values,key={it.first},contentType={"preset-chip"}) {(value,labelId)->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,onClick={onSelect(value)},label={Text(stringResource(labelId))})}
+        items(values,key={it.first},contentType={"preset-chip"}) {(value,labelId)->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={onSelect(value)},label={Text(stringResource(labelId))})}
     }
 }
 

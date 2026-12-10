@@ -20,29 +20,20 @@ object IdCardA4Composer {
     private const val CARD_MAX_W = 242.65f
     private const val CARD_MAX_H = 153.01f
 
-    private fun ensureLandscape(src: Bitmap): Bitmap {
-        require(!src.isRecycled) { "BITMAP_RECYCLED" }
-        if (src.width >= src.height) return src
-        val m = Matrix().apply { postRotate(90f) }
-        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
-    }
-
     private fun encodeCard(doc: PDDocument, source: Bitmap, filter: ScanFilter): PDImageXObject {
         require(!source.isRecycled) { "BITMAP_RECYCLED" }
-        val land = ensureLandscape(source)
         val maxEdge = 1800
-        val scaled = if (maxOf(land.width, land.height) > maxEdge) {
-            val ratio = maxEdge.toFloat() / maxOf(land.width, land.height)
-            Bitmap.createScaledBitmap(land, (land.width * ratio).toInt().coerceAtLeast(1), (land.height * ratio).toInt().coerceAtLeast(1), true)
-        } else land
+        val scaled = if (maxOf(source.width, source.height) > maxEdge) {
+            val ratio = maxEdge.toFloat() / maxOf(source.width, source.height)
+            Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true)
+        } else source
         var clean: Bitmap? = null
         try {
             clean = DocumentFilterEngine.apply(scaled, filter)
             return JPEGFactory.createFromImage(doc, clean, 0.94f)
         } finally {
             if (clean != null && clean !== scaled) clean.recycle()
-            if (scaled !== land) scaled.recycle()
-            if (land !== source) land.recycle()
+            if (scaled !== source) scaled.recycle()
         }
     }
 

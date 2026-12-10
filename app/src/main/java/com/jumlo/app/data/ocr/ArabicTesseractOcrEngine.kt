@@ -124,6 +124,12 @@ class ArabicTesseractOcrEngine @Inject constructor(
         }
     }
 
+    fun hasLocalArabicModel(): Boolean {
+        val target = File(File(context.filesDir, "tesseract/tessdata"), "ara.traineddata")
+        if (isValidTrainedData(target, MIN_ARA_BYTES)) return true
+        return runCatching { context.assets.open("tessdata/ara.traineddata").use { true } }.getOrDefault(false)
+    }
+
     fun close() {
         synchronized(apiLock) { releaseApiLocked() }
     }

@@ -28,9 +28,22 @@ fun OutputDetailsDialog(
     onDismiss: () -> Unit
 ) {
     val category = StoragePaths.category(output.mimeType)
+    val localizedCategory = stringResource(
+        when (category) {
+            "Video" -> R.string.redesign_filter_video
+            "Audio" -> R.string.redesign_filter_audio
+            "Images" -> R.string.redesign_filter_images
+            "PDF" -> R.string.redesign_pdf_type
+            else -> R.string.redesign_filter_documents
+        }
+    )
     val ext = output.displayName.substringAfterLast('.', "").uppercase()
         .takeIf { it.isNotEmpty() && it.length <= 6 }
-    val formatLabel = if (ext != null && !ext.equals(category, ignoreCase = true)) "$category · $ext" else (ext ?: category)
+    val formatLabel = if (ext != null && !ext.equals(localizedCategory, ignoreCase = true) && !ext.equals(category, ignoreCase = true)) {
+        "$localizedCategory · $ext"
+    } else {
+        ext ?: localizedCategory
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -60,11 +73,12 @@ fun OutputDetailsDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                val appLabel = stringResource(R.string.app_name)
                 val savedDescription = if (output.publicUri.isNullOrBlank()) {
                     stringResource(R.string.output_saved_privately)
                 } else {
                     val folder = buildString {
-                        append("Jumlo / ").append(category)
+                        append(appLabel).append(" / ").append(localizedCategory)
                         output.metadata.subfolder?.takeIf { it.isNotBlank() }?.let { append(" / ").append(it) }
                     }
                     stringResource(R.string.output_saved_location, folder)

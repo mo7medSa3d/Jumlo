@@ -142,7 +142,7 @@ fun StorageScreen(
                     }
                 }
             }
-            if (outputs.isNotEmpty()) item("by-type") {
+            if (outputsTotal > 0L) item("by-type") {
                 NeonPanel {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
@@ -177,7 +177,7 @@ fun StorageScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = QuietTheme.shapes.button
                 ) {
-                    Text(stringResource(R.string.files_state_refresh_folder))
+                    Text(stringResource(R.string.storage_refresh))
                 }
             }
         }

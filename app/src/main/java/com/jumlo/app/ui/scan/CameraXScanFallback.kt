@@ -483,27 +483,34 @@ internal fun CameraXScanFallback(
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
                                 runCatching {
+                                    fun writeAtomic(target: File, bmp: Bitmap) {
+                                        val tmp = File(target.parentFile, "${target.name}.tmp")
+                                        try {
+                                            FileOutputStream(tmp).use { out ->
+                                                check(bmp.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                out.fd.sync()
+                                            }
+                                            if (!tmp.renameTo(target)) {
+                                                tmp.copyTo(target, overwrite = true)
+                                                tmp.delete()
+                                            }
+                                        } catch (t: Throwable) {
+                                            tmp.delete()
+                                            throw t
+                                        }
+                                    }
                                     val pageFile = File(targetPath)
                                     val origFile = File("$targetPath.orig")
                                     val targetFilter = pageFilters[targetPath] ?: ScanFilter.ORIGINAL
                                     if (targetFilter == ScanFilter.ORIGINAL) {
+                                        writeAtomic(pageFile, warped)
                                         origFile.delete()
-                                        FileOutputStream(pageFile).use { out ->
-                                            check(warped.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                            out.fd.sync()
-                                        }
                                     } else {
                                         // Update uncropped orig source too so subsequent filter toggles preserve the crop.
-                                        FileOutputStream(origFile).use { out ->
-                                            check(warped.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                            out.fd.sync()
-                                        }
+                                        writeAtomic(origFile, warped)
                                         val enhanced = DocumentFilterEngine.apply(warped, targetFilter)
                                         try {
-                                            FileOutputStream(pageFile).use { out ->
-                                                check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                                out.fd.sync()
-                                            }
+                                            writeAtomic(pageFile, enhanced)
                                         } finally {
                                             if (enhanced !== warped && !enhanced.isRecycled) enhanced.recycle()
                                         }
@@ -595,7 +602,6 @@ internal fun CameraXScanFallback(
                 fun applyReviewFilter(nextFilter: ScanFilter) {
                     if (busy || externalBusy || currentFilter == nextFilter) return
                     haptics.selectionToggle()
-                    pageFilters = pageFilters + (path to nextFilter)
                     busy = true
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) {
@@ -609,9 +615,19 @@ internal fun CameraXScanFallback(
                                     BitmapTransforms.decodeSampled(origFile, scanDecodeBudget, maxEdge = 2800).use { rawDecoded ->
                                         val enhanced = DocumentFilterEngine.apply(rawDecoded.bitmap, nextFilter)
                                         try {
-                                            FileOutputStream(pageFile).use { out ->
-                                                check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                                out.fd.sync()
+                                            val tmp = File(pageFile.parentFile, "${pageFile.name}.tmp")
+                                            try {
+                                                FileOutputStream(tmp).use { out ->
+                                                    check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                    out.fd.sync()
+                                                }
+                                                if (!tmp.renameTo(pageFile)) {
+                                                    tmp.copyTo(pageFile, overwrite = true)
+                                                    tmp.delete()
+                                                }
+                                            } catch (t: Throwable) {
+                                                tmp.delete()
+                                                throw t
                                             }
                                         } finally {
                                             if (enhanced !== rawDecoded.bitmap && !enhanced.isRecycled) enhanced.recycle()
@@ -621,7 +637,11 @@ internal fun CameraXScanFallback(
                             }.isSuccess
                         }
                         busy = false
-                        if (!ok) error = true
+                        if (ok) {
+                            pageFilters = pageFilters + (path to nextFilter)
+                        } else {
+                            error = true
+                        }
                         reviewEditEpoch++
                     }
                 }
@@ -707,34 +727,41 @@ internal fun CameraXScanFallback(
                                                 val pageFile = File(path)
                                                 val origFile = File("$path.orig")
                                                 val srcToRotate = origFile.takeIf { it.isFile } ?: pageFile
-                                                BitmapTransforms.decodeSampled(srcToRotate, scanDecodeBudget, maxEdge = 3200).use { d ->
+                                                val rotated = BitmapTransforms.decodeSampled(srcToRotate, scanDecodeBudget, maxEdge = 3200).use { d ->
                                                     val m = android.graphics.Matrix().apply { postRotate(90f) }
-                                                    val rotated = Bitmap.createBitmap(d.bitmap, 0, 0, d.bitmap.width, d.bitmap.height, m, true)
+                                                    Bitmap.createBitmap(d.bitmap, 0, 0, d.bitmap.width, d.bitmap.height, m, true)
+                                                }
+                                                fun writeAtomic(target: File, bmp: Bitmap) {
+                                                    val tmp = File(target.parentFile, "${target.name}.tmp")
                                                     try {
-                                                        if (currentFilter == ScanFilter.ORIGINAL) {
-                                                            origFile.delete()
-                                                            FileOutputStream(pageFile).use { out ->
-                                                                check(rotated.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                                                out.fd.sync()
-                                                            }
-                                                        } else {
-                                                            FileOutputStream(origFile).use { out ->
-                                                                check(rotated.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                                                out.fd.sync()
-                                                            }
-                                                            val enhanced = DocumentFilterEngine.apply(rotated, currentFilter)
-                                                            try {
-                                                                FileOutputStream(pageFile).use { out ->
-                                                                    check(enhanced.compress(Bitmap.CompressFormat.JPEG, 96, out))
-                                                                    out.fd.sync()
-                                                                }
-                                                            } finally {
-                                                                if (enhanced !== rotated && !enhanced.isRecycled) enhanced.recycle()
-                                                            }
+                                                        FileOutputStream(tmp).use { out ->
+                                                            check(bmp.compress(Bitmap.CompressFormat.JPEG, 96, out))
+                                                            out.fd.sync()
                                                         }
-                                                    } finally {
-                                                        if (!rotated.isRecycled) rotated.recycle()
+                                                        if (!tmp.renameTo(target)) {
+                                                            tmp.copyTo(target, overwrite = true)
+                                                            tmp.delete()
+                                                        }
+                                                    } catch (t: Throwable) {
+                                                        tmp.delete()
+                                                        throw t
                                                     }
+                                                }
+                                                try {
+                                                    if (currentFilter == ScanFilter.ORIGINAL) {
+                                                        writeAtomic(pageFile, rotated)
+                                                        origFile.delete()
+                                                    } else {
+                                                        writeAtomic(origFile, rotated)
+                                                        val enhanced = DocumentFilterEngine.apply(rotated, currentFilter)
+                                                        try {
+                                                            writeAtomic(pageFile, enhanced)
+                                                        } finally {
+                                                            if (enhanced !== rotated && !enhanced.isRecycled) enhanced.recycle()
+                                                        }
+                                                    }
+                                                } finally {
+                                                    if (!rotated.isRecycled) rotated.recycle()
                                                 }
                                             }.isSuccess
                                         }

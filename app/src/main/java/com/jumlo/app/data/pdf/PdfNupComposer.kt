@@ -70,6 +70,8 @@ object PdfNupComposer {
                                 val effW = (if (rot == 90 || rot == 270) box.height else box.width).coerceAtLeast(1f)
                                 val effH = (if (rot == 90 || rot == 270) box.width else box.height).coerceAtLeast(1f)
                                 val form = layer.importPageAsForm(src, idx)
+                                // LayerUtility bakes /Rotate and cropBox translation into form.matrix; reset so our explicit transform never double-rotates or double-offsets.
+                                form.setMatrix(com.tom_roush.harmony.awt.geom.AffineTransform())
                                 val c = slot % cols
                                 val r = slot / cols
                                 val ox = margin + c * (cellW + colGap)

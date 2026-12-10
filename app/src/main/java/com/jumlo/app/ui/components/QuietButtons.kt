@@ -186,6 +186,7 @@ fun QuietSearchBar(
 ) {
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val clearCd = stringResource(R.string.action_reset)
     Surface(
         modifier = modifier
@@ -226,6 +227,7 @@ fun QuietSearchBar(
                         onValueChange = onQueryChange,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focusManager.clearFocus() }),
                         textStyle = QuietTheme.typography.body.copy(color = colors.onSurface, textDirection = TextDirection.Content),
                         cursorBrush = SolidColor(colors.primary),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder }

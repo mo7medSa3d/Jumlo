@@ -518,11 +518,10 @@ object PdfBoxBackend {
     }
 
     fun split(source: File, groups: List<PageGroup>, destinations: List<File>, checkCancellation: () -> Unit = {}): List<File> {
-        val pageCount = PDDocument.load(source, "", MemoryUsageSetting.setupTempFileOnly()).use { it.numberOfPages }
         require(groups.isNotEmpty() && groups.size == destinations.size) { "INVALID_SPLIT_GROUPS" }
         return groups.mapIndexed { index, group ->
             checkCancellation()
-            require(group.first >= 0 && group.count > 0 && group.first.toLong() + group.count <= pageCount) { "INVALID_SPLIT_GROUP" }
+            require(group.first >= 0 && group.count > 0) { "INVALID_SPLIT_GROUP" }
             assemble(source, destinations[index], (group.first until group.first + group.count).map { it to 0 }, checkCancellation)
             destinations[index]
         }

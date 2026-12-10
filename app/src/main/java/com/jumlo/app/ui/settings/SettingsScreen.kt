@@ -103,10 +103,11 @@ fun SettingsScreen(
         storage.outputs + storage.partials + storage.temporary + storage.trash
     }
     var panel by rememberSaveable { mutableStateOf<String?>(null) }
+    val reduceMotion = com.jumlo.app.ui.theme.LocalReducedMotion.current
     LaunchedEffect(resetToRootEpoch) {
         if (resetToRootEpoch > 0) {
             panel = null
-            listState.animateScrollToItem(0)
+            if (reduceMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
         }
     }
     LaunchedEffect(Unit) { viewModel.refreshStorage() }
@@ -115,7 +116,7 @@ fun SettingsScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().testTag("settings.screen"),
-            contentPadding = PaddingValues(start = if (wide) 24.dp else 20.dp, end = if (wide) 24.dp else 20.dp, top = 8.dp, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            contentPadding = PaddingValues(start = if (wide) 24.dp else 20.dp, end = if (wide) 24.dp else 20.dp, top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item("pro-banner", contentType = "pro") {
@@ -204,8 +205,18 @@ fun SettingsScreen(
                             iconStyle = settingsIconStyleFor("text-size", dark),
                             grouped = true
                         )
-                        PreferenceGroupDivider()
+                    } else {
+                        PreferenceRow(
+                            title = stringResource(R.string.pref_pro_gold_theme),
+                            summary = stringResource(R.string.pro_badge_short),
+                            icon = Icons.Rounded.AutoAwesome,
+                            onClick = { proSheetOpen = true },
+                            modifier = Modifier.testTag("settings.proGold"),
+                            iconStyle = settingsIconStyleFor("text-size", dark),
+                            grouped = true
+                        )
                     }
+                    PreferenceGroupDivider()
                     PreferenceRow(
                         stringResource(R.string.pref_theme),
                         themeLabel(settings.themeMode),
@@ -314,6 +325,7 @@ fun SettingsScreen(
     if (proSheetOpen) {
         com.jumlo.app.ui.pro.JumloProSheet(
             entitlement = proEntitlement,
+            trialsRemaining = com.jumlo.app.data.billing.ProFeaturePolicy.remainingFreeTrials(settings.proTrialsUsed),
             onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
             onRestore = { viewModel.restoreProPurchases() },
             onRetryConnect = { viewModel.connectBilling() },

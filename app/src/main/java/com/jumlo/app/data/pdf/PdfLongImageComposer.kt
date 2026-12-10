@@ -212,10 +212,26 @@ object PdfLongImageComposer {
 
     private fun findSinglePageImage(page: PDPage): SinglePageImage? {
         if (!page.annotations.isNullOrEmpty()) return null
+        val media = page.mediaBox
+        val crop = page.cropBox
+        if (media != null && crop != null && (
+                kotlin.math.abs(crop.lowerLeftX - media.lowerLeftX) > 1f ||
+                kotlin.math.abs(crop.lowerLeftY - media.lowerLeftY) > 1f ||
+                kotlin.math.abs(crop.width - media.width) > 1f ||
+                kotlin.math.abs(crop.height - media.height) > 1f
+            )
+        ) return null
         val resources = page.resources ?: return null
         if (resources.fontNames?.iterator()?.hasNext() == true) return null
         val xNames = resources.xObjectNames?.toList().orEmpty()
         if (xNames.size != 1) return null
+        // If the page draws vector paths (e.g. pen/highlighter/checkmarks), rasterize instead of extracting raw image.
+        val hasVectorPaint = runCatching {
+            val bytes = page.contents?.use { it.readBytes() } ?: return@runCatching false
+            val stream = String(bytes, Charsets.ISO_8859_1)
+            Regex("""(?:^|\s)(?:S|s|f|F|f\*|B|B\*|b|b\*)(?:\s|$)""").containsMatchIn(stream)
+        }.getOrDefault(true)
+        if (hasVectorPaint) return null
         val name = xNames.single()
         val img = runCatching { resources.getXObject(name) }.getOrNull() as? PDImageXObject ?: return null
         if (img.isStencil || img.width <= 0 || img.height <= 0) return null

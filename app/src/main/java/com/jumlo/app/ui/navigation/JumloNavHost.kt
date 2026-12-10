@@ -543,41 +543,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                 }
             }) {
                 Column(Modifier.fillMaxSize()) {
-                    val shellTab = MainDockTabs.firstOrNull { it.route == shellRoute } ?: tab
-                    if(root) QuietRootTopBar(
-                        title=if(shellRoute=="home") stringResource(R.string.app_name)
-                            else if(settings.language.isRtl) shellTab.labelAr else shellTab.labelEn,
-                        titleContent=if(shellRoute=="home") {{ JumloWordmark() }} else null,
-                        onSettingsClick={navigateTab(DockTab.SETTINGS)},showSettings=false,
-                        trailingContent=if(shellRoute=="home") {{
-                            val pillars = QuietTheme.pillars
-                            Box(
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                                contentAlignment = androidx.compose.ui.Alignment.Center
-                            ) {
-                                Surface(
-                                    onClick = { appHaptics.actionClick(); viewModel.connectBilling(); proSheetOpen = true },
-                                    shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = if (proEntitlement.isPro) pillars.proPrimary else pillars.proContainer,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.55f)),
-                                    shadowElevation = 1.dp,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .pressFeedback()
-                                        .testTag("home.pro")
-                                ) {
-                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        androidx.compose.foundation.Image(
-                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pro_crown_glyph),
-                                            contentDescription = stringResource(R.string.pro_title),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }} else null
-                    ) else if(shellRoute!="viewer" && shellRoute!="scan") QuietWorkspaceTopBar(
+                    if (!root && shellRoute != "viewer" && shellRoute != "scan") QuietWorkspaceTopBar(
                         title=when(shellRoute) {
                             "workspace" -> headerTool?.let {title(it,settings.language)} ?: stringResource(R.string.workspace_title)
                             "activity" -> stringResource(R.string.activity_title)
@@ -867,6 +833,21 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                                 }
                                             }
                                         },
+                                        onIdCardPdfReady = { file ->
+                                            scanPublishing = true
+                                            viewModel.publishScannedPdf(file, onFinished = { scanPublishing = false }) { output ->
+                                                if (navController.currentBackStackEntry?.id == entryId &&
+                                                    navController.currentDestination?.hasRoute<ScanRoute>() == true
+                                                ) {
+                                                    latestHaptics.downloadComplete()
+                                                    if (!proEntitlement.isPro) viewModel.recordProTrialUse()
+                                                    scannedOutputIds = listOf(output.id)
+                                                }
+                                            }
+                                        },
+                                        canUseIdCard = com.jumlo.app.data.billing.ProFeaturePolicy.canRunTool("scan_id_card", proEntitlement.isPro, settings.proTrialsUsed),
+                                        showIdCardProBadge = !proEntitlement.isPro,
+                                        onRequirePro = { viewModel.connectBilling(); proSheetOpen = true },
                                         onBack = ::goBack,
                                         initialMode = scanInitialMode,
                                         onBackInterceptChange = onBackIntercept
@@ -889,10 +870,11 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                         viewModel.connectBilling()
                                         proSheetOpen = true
                                     } else {
-                                        if (!proEntitlement.isPro && com.jumlo.app.data.billing.ProFeaturePolicy.isProTool(form.toolId)) {
-                                            viewModel.recordProTrialUse()
+                                        val isProToolRun = !proEntitlement.isPro && com.jumlo.app.data.billing.ProFeaturePolicy.isProTool(form.toolId)
+                                        viewModel.submit { queuedJobId ->
+                                            if (isProToolRun) viewModel.recordProTrialUse()
+                                            openCompletedJob(queuedJobId)
                                         }
-                                        viewModel.submit {openCompletedJob(it)}
                                     }
                                 }
                             }

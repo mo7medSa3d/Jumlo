@@ -403,6 +403,7 @@ data class MediaUiState(
                 handles+=requireNotNull(assignedHandle)
                 val job=jobs.enqueue(request)
                 enqueued=true
+                submissions.clear()
                 lastSignature=signature;lastJob=job
                 onQueued(job)
             } catch(cancel:CancellationException) { throw cancel }

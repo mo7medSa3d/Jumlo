@@ -886,10 +886,15 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     fun toggleFolderLock(folderId:String) = savePreference { preferences.toggleFolderLock(folderId) }
     val proEntitlement = billing.entitlement
     fun connectBilling() = billing.connect()
+    fun refreshBillingOnResume() = billing.refreshOnResume()
     fun clearBillingStatus() = billing.clearStatusMessage()
     fun launchProPurchase(activity:android.app.Activity,sku:String): Boolean = billing.launchPurchase(activity, sku)
     fun restoreProPurchases() { billing.restorePurchases(userInitiated = true) }
-    fun recordProTrialUse() = savePreference { preferences.incrementProTrialsUsed() }
+    fun recordProTrialUse() {
+        if (com.jumlo.app.data.billing.ProFeaturePolicy.FREE_PRO_TRIAL_USES > 0) {
+            savePreference { preferences.incrementProTrialsUsed() }
+        }
+    }
     fun setProGoldThemeEnabled(enabled: Boolean) = savePreference { preferences.setProGoldThemeEnabled(enabled) }
 
     /** Reuse an immutable imported source in an operation that actually accepts its MIME type. */
@@ -940,6 +945,29 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
      * Original output bytes and records are never mutated. A failed multi-file handoff rolls back
      * only copies created by this call. The underlying source files are rechecked by SHA-256.
      */
+    /** Attaches a verified recent Jumlo output directly into the current workspace queue without reopening SAF. */
+    fun attachRecentOutput(record: OutputRecord) {
+        val receivingSession = _sessionEpoch.value
+        operationScope.launch {
+            initialized.await()
+            beginBusy()
+            try {
+                val snapshot = withContext(Dispatchers.IO) {
+                    val verified = outputStore.find(record.jobId, record.itemKey)
+                    require(verified != null && verified.id == record.id && verified.sha256 == record.sha256 &&
+                        verified.mimeType == record.mimeType) { "OUTPUT_NOT_AVAILABLE" }
+                    sources.inspect(verified.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                if (receivingSession == _sessionEpoch.value) {
+                    addSource(snapshot.id, snapshot.displayName)
+                }
+                refreshStorage()
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (error: Exception) { notifyMessage(stableError(error)) }
+            finally { endBusy() }
+        }
+    }
+
     fun prepareOutputWorkflow(targetTool:String, chosen:List<OutputRecord>,onReady:()->Unit) {
         val captured=chosen.toList() // Freeze the actual selection before any suspension.
         operationScope.launch {
@@ -1084,6 +1112,7 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
                     download -> effectiveUrlText.toCharArray().let { chars -> try { secrets.putDownload(chars) } finally { chars.fill('\u0000') } }
                     state.toolId=="pdf_protect" -> (state.secret1+"\n"+state.secret2).toCharArray().let { chars -> try { secrets.put(chars) } finally { chars.fill('\u0000') } }
                     state.toolId=="file_encrypted_zip" -> state.secret1.toCharArray().let { chars -> try { secrets.put(chars) } finally { chars.fill('\u0000') } }
+                    (state.toolId=="file_07" || state.toolId=="file_08") && state.secret1.isNotBlank() -> state.secret1.toCharArray().let { chars -> try { secrets.put(chars) } finally { chars.fill('\u0000') } }
                     else -> null
                 }
                 val settings=state.executionSettings(newHandle)
@@ -1346,10 +1375,26 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
                 com.jumlo.app.data.pdf.PdfPageText.extract(document,page-1) { active.ensureActive() }
             } else ""
         }
-        if(embedded.isNotBlank()) embedded else {
-            val frame = BitmapWorkGate.run { previewSized(sourceId, page, 2400) }
-            try { ocr.recognize(frame.bitmap, script).also { active.ensureActive() } }
-            finally { frame.bitmap.recycle() }
+        if (embedded.isNotBlank()) embedded else {
+            val bitmap = BitmapWorkGate.run {
+                sources.withSeekable(sourceId, UUID.randomUUID().toString()) { file ->
+                    val isPdf = file.inputStream().use { stream ->
+                        val signature = ByteArray(5)
+                        stream.read(signature) == 5 && String(signature, Charsets.US_ASCII) == "%PDF-"
+                    }
+                    if (isPdf) {
+                        com.jumlo.app.data.pdf.PdfPageRasterizer(file) { active.ensureActive() }.use { raster ->
+                            raster.render(page - 1, 2400, minOf(budget.maxBitmapBytes / 2, 32L * 1024 * 1024))
+                        }
+                    } else {
+                        val decodeBudget = (com.jumlo.app.core.ImageWorkPolicy.effectiveBudget(budget.maxBitmapBytes) / 2)
+                            .coerceAtLeast(8L * 1024 * 1024)
+                        com.jumlo.app.data.processing.BitmapTransforms.decodeSampled(file, decodeBudget, 2560).bitmap
+                    }
+                }
+            }
+            try { ocr.recognize(bitmap, script).also { active.ensureActive() } }
+            finally { if (!bitmap.isRecycled) bitmap.recycle() }
         }
     }
 

@@ -31,6 +31,7 @@ import com.jumlo.app.R
     code=="OCR_ARABIC_MODEL_MISSING" -> R.string.msg_ocr_arabic_model_missing
     code=="OCR_MODEL_UNAVAILABLE" -> R.string.rebuild_ocr_model
     code=="OCR_NO_TEXT" -> R.string.rebuild_ocr_empty
+    code=="OCR_FAILED" -> R.string.msg_ocr_failed
     code=="OCR_TEXT_ONLY" -> R.string.rebuild_ocr_text_only
     code=="WORKER_START_FAILED" -> R.string.rebuild_worker_start
     code=="INVALID_SHARED_CONTENT" -> R.string.rebuild_invalid_share
@@ -110,6 +111,7 @@ import com.jumlo.app.R
     code=="LOW_MEMORY" -> R.string.msg_low_memory
     code in setOf("VAULT_UNAVAILABLE","VAULT_NO_BIOMETRIC") -> R.string.msg_vault_unavailable
     code=="VAULT_AUTH_FAILED" -> R.string.msg_vault_auth_failed
+    code=="FOLDER_LIMIT_REACHED" -> R.string.msg_folder_limit_reached
     code=="REDACT_REGION_REQUIRED" -> R.string.msg_redact_required
     code=="BUNDLE_INCOMPATIBLE_SELECTION" || code=="UNSUPPORTED_OUTPUT_WORKFLOW" -> R.string.files_workflow_incompatible
     code=="OUTPUT_NOT_AVAILABLE" || code=="PUBLICATION_INTEGRITY_ERROR" -> R.string.files_workflow_missing
@@ -144,10 +146,11 @@ import com.jumlo.app.R
     code=="ANIMATED_IMAGE_UNSUPPORTED" -> R.string.msg_animated_image_unsupported
     code=="BG_REMOVE_MODEL_UNAVAILABLE" -> R.string.msg_bg_remove_model_unavailable
     code=="BG_REMOVE_NO_SUBJECT" -> R.string.msg_bg_remove_no_subject
+    code=="BG_REMOVE_CANCELLED" -> R.string.action_cancel
     code in setOf("MALFORMED_IMAGE","IMAGE_DECODE_FAILED","IMAGE_ENCODE_FAILED","IMAGE_VERIFY_FAILED") -> R.string.msg_image_corrupt
     code in setOf("EMPTY_PDF","PDF_VERIFY_FAILED","INVALID_PDF_PAGE_GEOMETRY") -> R.string.msg_pdf_corrupt
     code=="ONE_PDF_REQUIRED" || code=="ONE_ZIP_REQUIRED" || code=="ONE_SOURCE_REQUIRED" -> R.string.msg_one_file
-    code in setOf("NO_SOURCES","ONE_OR_TWO_PDFS_REQUIRED","TWO_SOURCES_REQUIRED","TWO_PDFS_REQUIRED","TWO_IMAGES_REQUIRED","PDF_MERGE_NEEDS_TWO_FILES","PDF_AND_SIGNATURE_IMAGE_REQUIRED","AT_LEAST_ONE_PAGE_REQUIRED") -> R.string.msg_choose_files
+    code in setOf("NO_SOURCES","ONE_OR_TWO_PDFS_REQUIRED","TWO_SOURCES_REQUIRED","TWO_PDFS_REQUIRED","TWO_IMAGES_REQUIRED","PDF_MERGE_NEEDS_TWO_FILES","PDF_AND_IMAGE_REQUIRED","PDF_AND_SIGNATURE_IMAGE_REQUIRED","AT_LEAST_ONE_PAGE_REQUIRED") -> R.string.msg_choose_files
     code=="NO_FOLDER_SELECTED" -> R.string.msg_choose_folder
     code in setOf("ACCESS_LOST","PERSISTABLE_GRANT_REQUIRED","CONTENT_URI_REQUIRED","OUTPUT_MISSING","SOURCE_NOT_FOUND","DESTINATION_ACCESS_LOST") -> R.string.msg_access_lost
     code=="DESTINATION_EXISTS" -> R.string.files_rename_exists

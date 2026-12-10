@@ -300,9 +300,9 @@
     <string name="pro_hero_headline">Studio Without Limits</string>
     <string name="pro_hero_subheadline">Full AI document tools, private Vault &amp; Royal Gold look.</string>
     <string name="pro_best_value">Best Value</string>
-    <string name="pro_benefit_offline">AI cutouts, Arabic OCR &amp; ID Card studio</string>
-    <string name="pro_benefit_ocr">Word &amp; PPTX export, signing &amp; redaction</string>
-    <string name="pro_benefit_vault">Biometric-locked private Vault folders</string>
+    <string name="pro_benefit_offline">AI cutouts, Arabic OCR &amp; ID Card A4</string>
+    <string name="pro_benefit_ocr">Office↔PDF suite, signing, lock, redact &amp; watermarks</string>
+    <string name="pro_benefit_vault">Unlimited biometric Vault folders &amp; batch rename</string>
     <string name="pro_legal_privacy">Privacy Policy</string>
     <string name="pro_legal_terms">Terms of Service</string>
     <string name="pro_terms_body">Jumlo Pro unlocks all features via Google Play Billing. Annual plans renew automatically unless canceled at least 24 hours before renewal in Google Play. Lifetime is a one-time purchase.</string>
@@ -390,7 +390,7 @@
     <string name="onboarding_showcase_scan">Auto-crop pages, ID cards on A4, and crystal-clear ink enhancement.</string>
     <string name="onboarding_showcase_ai">Remove backgrounds with hair precision, studio shadows &amp; sticker edges.</string>
     <string name="onboarding_showcase_vault">Arabic &amp; multi-language OCR, biometric vault &amp; zero cloud uploads.</string>
-    <string name="onboarding_trial_badge">Includes 3 free Pro runs · No account needed</string>
+    <string name="onboarding_trial_badge">100% On-device · No account needed</string>
     <string name="result_next_compress">Compress</string>
     <string name="result_next_sign">Sign</string>
     <string name="result_next_protect">Protect</string>
@@ -418,4 +418,22 @@
     <string name="home_featured_bg_sub">AI studio cutout</string>
     <string name="home_quick_actions_title">Quick Actions</string>
     <string name="pro_filter_chip">Pro Tools</string>
+    <string name="pro_manage_subscription">Manage Subscription</string>
+    <string name="pro_active_lifetime">Lifetime Plan · Yours forever</string>
+    <string name="pro_active_annual">Annual Plan · Active on Google Play</string>
+    <string name="home_quick_sign">Sign PDF</string>
+    <string name="pro_price_per_year">%1$s / yr</string>
+    <string name="pro_annual_renewal_note">Renews yearly via Google Play unless canceled at least 24h before renewal.</string>
+    <string name="storage_refresh">Refresh storage</string>
+    <string name="workspace_hint_need_two_sources">Add at least 2 files to continue.</string>
+    <string name="workspace_hint_password_required">Enter a password to continue.</string>
+    <string name="workspace_hint_signature_required">Draw or choose a signature first.</string>
+    <string name="workspace_hint_split_pages_required">Enter page numbers to split by.</string>
+    <string name="msg_folder_limit_reached">Maximum of 64 folders reached. Delete an unused folder first.</string>
+    <string name="workspace_recent_pick_title">Or pick from your recent files</string>
+    <string name="media_empty_guide_title">Paste a link to inspect formats</string>
+    <string name="media_empty_guide_body">Supports videos, audio, and direct file links with instant quality selection.</string>
+    <string name="pro_free_trial_badge">%1$d-Day Free</string>
+    <string name="pro_annual_free_trial_subtitle">%1$d-day free trial via Google Play · Cancel anytime</string>
+    <string name="msg_ocr_failed">Could not read text clearly from this file. Try sharper lighting or select the document language.</string>
 </resources>

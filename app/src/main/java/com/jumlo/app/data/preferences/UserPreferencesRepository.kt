@@ -257,7 +257,8 @@ class UserPreferencesRepository @Inject constructor(
             val old = runCatching {
                 Json.decodeFromString<List<FileFolder>>(prefs[Keys.FILE_FOLDERS] ?: "[]")
             }.getOrDefault(emptyList())
-            val next = (old + created).distinctBy { it.id }.takeLast(64)
+            require(old.size < 64) { "FOLDER_LIMIT_REACHED" }
+            val next = (old + created).distinctBy { it.id }
             prefs[Keys.FILE_FOLDERS] = Json.encodeToString(next)
         }
         return created
@@ -289,7 +290,16 @@ class UserPreferencesRepository @Inject constructor(
             val oldMap = runCatching {
                 Json.decodeFromString<Map<String, String>>(prefs[Keys.OUTPUT_FOLDER_IDS] ?: "{}")
             }.getOrDefault(emptyMap())
-            prefs[Keys.OUTPUT_FOLDER_IDS] = Json.encodeToString(oldMap.filterValues { it != folderId })
+            val updatedMap = buildMap<String, String> {
+                oldMap.forEach { (outId, fId) ->
+                    if (fId == folderId) {
+                        if (deletedParent != null) put(outId, deletedParent)
+                    } else {
+                        put(outId, fId)
+                    }
+                }
+            }
+            prefs[Keys.OUTPUT_FOLDER_IDS] = Json.encodeToString(updatedMap)
             prefs[Keys.LOCKED_FOLDER_IDS]?.let { prefs[Keys.LOCKED_FOLDER_IDS] = it - folderId }
         }
     }

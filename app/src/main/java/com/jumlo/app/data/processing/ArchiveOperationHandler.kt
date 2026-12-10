@@ -6,6 +6,7 @@ import com.jumlo.app.core.*
 import com.jumlo.app.data.files.EncryptedZip
 import com.jumlo.app.data.files.EncryptedZipEntrySource
 import com.jumlo.app.data.jobs.*
+import com.jumlo.app.data.source.EphemeralSecretStore
 import com.jumlo.app.model.*
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
@@ -21,7 +22,11 @@ import java.util.UUID
 import javax.inject.Inject
 
 /** All input bytes come from the immutable intake store; no display-name fallback. */
-class ArchiveOperationHandler @Inject constructor(@ApplicationContext private val app:Context):OperationHandler {
+class ArchiveOperationHandler @Inject constructor(
+    @ApplicationContext private val app:Context,
+    private val secrets: EphemeralSecretStore
+):OperationHandler {
+    constructor(app: Context) : this(app, EphemeralSecretStore())
     private val lenientJson = Json { ignoreUnknownKeys = true }
 
     override suspend fun execute(request:JobRequest,context:ExecutionContext):List<ItemOutcome> = withContext(Dispatchers.IO) {
@@ -40,17 +45,21 @@ class ArchiveOperationHandler @Inject constructor(@ApplicationContext private va
     private suspend fun create(job:JobRequest,ctx:ExecutionContext):List<ItemOutcome> {
         ctx.outputs.find(job.id,"archive")?.let { return listOf(ItemOutcome("archive",ItemStatus.CREATED,it.id)) }
         val settings=lenientJson.decodeFromString<ArchiveSettings>(job.settingsJson)
-        val rawPassword = runCatching {
-            lenientJson.parseToJsonElement(job.settingsJson).jsonObject["password"]?.jsonPrimitive?.contentOrNull
-        }.getOrNull()?.takeIf { it.isNotBlank() }
+        val secretChars: CharArray? = if (settings.secretHandle.isNotBlank()) {
+            secrets.copy(settings.secretHandle) ?: throw OperationFailure("SECRET_EXPIRED")
+        } else {
+            runCatching {
+                lenientJson.parseToJsonElement(job.settingsJson).jsonObject["password"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()?.takeIf { it.isNotBlank() }?.toCharArray()
+        }
         val display = if(settings.displayName.endsWith(".zip",true)) settings.displayName else "${settings.displayName}.zip"
         val ticket=ctx.outputs.reserve(job.id,"archive",SafeNames.basename(display),"application/zip")
         // An interrupted process may leave this job's private .part file. It is
         // not a completed archive and must not prevent a safe restart.
         if(ticket.stageFile.exists()) require(ticket.stageFile.delete()) { "OUTPUT_STAGE_CLEANUP_FAILED" }
         val archiveLimits = limits(ctx,app.filesDir)
-        if (rawPassword != null) {
-            val password = rawPassword.toCharArray()
+        if (secretChars != null && secretChars.isNotEmpty()) {
+            val password = secretChars
             val tempSourcesDir = File(ticket.stageFile.parentFile, "zip-inputs-${UUID.randomUUID()}").apply { mkdirs() }
             var stagedBytes = 0L
             try {
@@ -123,18 +132,31 @@ class ArchiveOperationHandler @Inject constructor(@ApplicationContext private va
     }
     private suspend fun extract(job:JobRequest,ctx:ExecutionContext):List<ItemOutcome> {
         require(job.sourceIds.size==1) { "ONE_ZIP_REQUIRED" }
+        val settings=runCatching { lenientJson.decodeFromString<ArchiveSettings>(job.settingsJson) }.getOrDefault(ArchiveSettings())
+        val secretChars: CharArray? = if (settings.secretHandle.isNotBlank()) {
+            secrets.copy(settings.secretHandle) ?: throw OperationFailure("SECRET_EXPIRED")
+        } else null
         val sourceRef=runCatching { ctx.sources.get(job.sourceIds.single()) }.getOrNull()
         val archiveFolder=sourceRef?.displayName?.let { AutoOutputName.cleanBaseName(it,"Extracted") }
         val directory=File(app.cacheDir,"extract/${job.id}/${UUID.randomUUID()}")
         val outcomes=mutableListOf<ItemOutcome>()
         try {
             ctx.sources.withSeekable(job.sourceIds.single(),job.id) { source ->
-                val entries=ArchiveCore.extract(source,directory,limits(ctx,app.cacheDir,minOf(ctx.budget.maxOutputFiles,ctx.budget.maxArchiveEntries))) {
-                    ctx.checkCancellation()
-                    if(app.cacheDir.usableSpace<ctx.budget.minFreeBytes) throw OperationFailure("DISK_BUDGET_EXCEEDED")
+                val archiveLimits = limits(ctx,app.cacheDir,minOf(ctx.budget.maxOutputFiles,ctx.budget.maxArchiveEntries))
+                val entries=if (secretChars != null && secretChars.isNotEmpty()) {
+                    EncryptedZip.extract(source, directory, secretChars, archiveLimits) {
+                        ctx.checkCancellation()
+                        if(app.cacheDir.usableSpace<ctx.budget.minFreeBytes) throw OperationFailure("DISK_BUDGET_EXCEEDED")
+                    }
+                } else {
+                    ArchiveCore.extract(source,directory,archiveLimits) {
+                        ctx.checkCancellation()
+                        if(app.cacheDir.usableSpace<ctx.budget.minFreeBytes) throw OperationFailure("DISK_BUDGET_EXCEEDED")
+                    }
                 }
                 require(entries.isNotEmpty()) { "ARCHIVE_HAS_NO_FILES" }
                 ResourceBudgetPolicy.requireOutputCount(entries.size, ctx.budget.maxOutputFiles)
+                val usedDisplayNames = mutableSetOf<String>()
                 for ((index, file) in entries.withIndex()) {
                     ctx.checkCancellation()
                     val rel=file.relativeTo(directory).invariantSeparatorsPath
@@ -143,7 +165,9 @@ class ArchiveOperationHandler @Inject constructor(@ApplicationContext private va
                     if(existing!=null) outcomes+=ItemOutcome(key,ItemStatus.CREATED,existing.id)
                     else try {
                         val mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "application/octet-stream"
-                        val ticket=ctx.outputs.reserve(job.id,key,SafeNames.basename(file.name),mime)
+                        val uniqueName = SafeNames.unique(usedDisplayNames, SafeNames.basename(file.name))
+                        usedDisplayNames += uniqueName.lowercase(Locale.ROOT)
+                        val ticket=ctx.outputs.reserve(job.id,key,uniqueName,mime)
                         val record=try {
                             file.inputStream().use { input -> FileOutputStream(ticket.stageFile).use { output ->
                                 val buffer=ByteArray(64*1024)
@@ -161,7 +185,10 @@ class ArchiveOperationHandler @Inject constructor(@ApplicationContext private va
                     ctx.report(JobProgress(JobStage.RUNNING,(index+1).toLong(),entries.size.toLong()))
                 }
             }
-        } finally { directory.deleteRecursively() }
+        } finally {
+            secretChars?.fill('\u0000')
+            directory.deleteRecursively()
+        }
         return outcomes
     }
 }

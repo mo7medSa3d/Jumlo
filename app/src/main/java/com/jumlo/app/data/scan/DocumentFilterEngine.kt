@@ -72,11 +72,11 @@ object DocumentFilterEngine {
             val bgG = smoothDilatedChannel(smallG, bw, bh, radius)
             val bgB = smoothDilatedChannel(smallB, bw, bh, radius)
 
-            // Compute 3x3 luminance map for ink-edge sharpening in CRISP_BW, CLEAN_DOCUMENT, and MAGIC_COLOR.
+            // Compute compact 1-byte/px luminance map for 3x3 ink-edge sharpening (saves 75% peak RAM vs IntArray).
             val origLum = if (w >= 8 && h >= 8) {
-                IntArray(w * h) { i ->
+                ByteArray(w * h) { i ->
                     val c = pixels[i]
-                    (((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
+                    ((((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8).toByte()
                 }
             } else null
 
@@ -110,8 +110,13 @@ object DocumentFilterEngine {
                     val ng = (g0 * 255 / localPaperG).coerceIn(0, 255)
                     val nb = (b0 * 255 / localPaperB).coerceIn(0, 255)
                     val inkDetail = if (origLum != null && x in 1 until w - 1 && y in 1 until h - 1) {
-                        val avg4 = (origLum[idx - 1] + origLum[idx + 1] + origLum[idx - w] + origLum[idx + w]) shr 2
-                        origLum[idx] - avg4
+                        val avg4 = (
+                            (origLum[idx - 1].toInt() and 0xFF) +
+                            (origLum[idx + 1].toInt() and 0xFF) +
+                            (origLum[idx - w].toInt() and 0xFF) +
+                            (origLum[idx + w].toInt() and 0xFF)
+                        ) shr 2
+                        (origLum[idx].toInt() and 0xFF) - avg4
                     } else 0
 
                     val fr: Int

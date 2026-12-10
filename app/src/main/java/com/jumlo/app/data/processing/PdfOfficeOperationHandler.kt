@@ -107,7 +107,7 @@ class PdfOfficeOperationHandler @Inject constructor(private val ocr: MlKitOcrEng
                                         }
                                     } finally { bitmap.recycle() }
                                 }
-                                if (text.isBlank) emptyPages++
+                                if (text.isBlank && pageJpeg == null) emptyPages++
                             progress(index)
                             text.copy(pageImageJpeg = pageJpeg, imageWidthPt = imgW, imageHeightPt = imgH)
                         }, ::check)

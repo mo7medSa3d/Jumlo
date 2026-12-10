@@ -89,6 +89,7 @@ import kotlin.math.roundToInt
                 if (resize != null) {
                     val outcome = context.sources.withSeekable(id, request.id) { file ->
                         val originalSize = file.length()
+                        val inspected = runCatching { BitmapTransforms.inspect(file) }.getOrNull()
                         // Reserve half the budget for the output bitmap so source never starves target.
                         val decodeBudget = (effectiveBudget / 2L).coerceAtLeast(4L * 1024 * 1024)
                         val staged = java.io.File.createTempFile("resize-stage-", ".tmp", file.parentFile)
@@ -96,15 +97,17 @@ import kotlin.math.roundToInt
                         try {
                             val (expectedW, expectedH, actualDims) = decodeForWork(file, decodeBudget, maxEdge = formatMaxEdge).use { decoded ->
                                 val src = decoded.bitmap
+                                val origW = inspected?.normalizedWidth?.takeIf { it > 0 } ?: src.width
+                                val origH = inspected?.normalizedHeight?.takeIf { it > 0 } ?: src.height
                                 var transformed: Bitmap? = null
                                 try {
                                     val fitMode = FitMode.valueOf(resize.fit)
                                     val allowUpscale = ImageResizePolicy.allowsUpscaling(resize.percentage, resize.longestEdge, resize.allowUpscaling)
                                     val requested = ImageResizePolicy.targetDimensions(
-                                        src.width, src.height,
+                                        origW, origH,
                                         resize.percentage, resize.longestEdge, resize.width, resize.height
                                     )
-                                    val expected = ImageGeometry.resolve(src.width, src.height, requested.first, requested.second, fitMode, allowUpscale)
+                                    val expected = ImageGeometry.resolve(origW, origH, requested.first, requested.second, fitMode, allowUpscale)
                                     val available = (effectiveBudget - src.allocationByteCount.toLong()).coerceAtLeast(4L * 1024 * 1024)
                                     val pixelCap = minOf(ImageWorkPolicy.MAX_PIXELS, available / 4L, Int.MAX_VALUE / 4L).coerceAtLeast(1L)
                                     val fitsExact = maxOf(expected.width, expected.height) <= formatMaxEdge &&
@@ -332,11 +335,12 @@ import kotlin.math.roundToInt
                         val name=resolveOutputFileName(settings.output,source.displayName,produced,producedCount)
                         produced++
                         outcomes+=publishBytes(key,name,BitmapTransforms.mime(settings.output.format),source.sizeBytes){ stage ->
-                            context.sources.withSeekable(id,request.id){ f -> decodeForWork(f, effectiveBudget / 2).use{ d ->
+                            val sourceBudget = (effectiveBudget * 40L / 100L).coerceAtLeast(4L * 1024 * 1024)
+                            context.sources.withSeekable(id,request.id){ f -> decodeForWork(f, sourceBudget).use{ d ->
                                 val marked=if(logoId!=null){
                                     var r:Bitmap?=null
                                     context.sources.withSeekable(logoId,request.id){ lf ->
-                                        val remaining=(effectiveBudget - d.bitmap.allocationByteCount.toLong() - ImageWorkPolicy.bytes(d.bitmap.width,d.bitmap.height)).coerceAtLeast(4L * 1024 * 1024)
+                                        val remaining=(effectiveBudget - d.bitmap.allocationByteCount.toLong() - ImageWorkPolicy.bytes(d.bitmap.width,d.bitmap.height)).coerceAtLeast(1L)
                                         BitmapTransforms.decodeSampled(lf,remaining,1600).use{ ld ->
                                             r=BitmapExtras.watermark(d.bitmap,ld.bitmap,settings,effectiveBudget)
                                         }
