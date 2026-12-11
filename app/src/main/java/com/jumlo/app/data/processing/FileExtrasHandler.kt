@@ -152,7 +152,7 @@ import javax.inject.Singleton
                     // inspector) cannot open AES ZIP method 99 on all runtimes.
                     val rec = try {
                         context.outputs.publish(ticket) {
-                            OutputMetadata(entryCount = request.sourceIds.size, originalSizeBytes = stagedBytes.takeIf { it > 0L })
+                            OutputMetadata(entryCount = request.sourceIds.size, originalSizeBytes = stagedBytes.takeIf { it > 0L }, isCompressionResult = true)
                         }
                     } catch (t: Throwable) { ticket.stageFile.delete(); throw t }
                     listOf(ItemOutcome(itemKey, ItemStatus.CREATED, rec.id))

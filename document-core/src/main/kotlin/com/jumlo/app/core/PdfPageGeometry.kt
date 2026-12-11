@@ -174,6 +174,44 @@ object PdfCompressionPolicy {
     /** True when the candidate meets the requested budget. A budget of 0 means "no budget". */
     fun meetsTarget(bytes: Long, targetBytes: Long): Boolean = targetBytes <= 0L || bytes <= targetBytes
 
+    enum class TargetPreset(val reductionPercent: Int) {
+        LIGHT(30),
+        BALANCED(50),
+        STRONG(70),
+        EXTREME(90)
+    }
+
+    fun clampReductionPercent(percent: Int): Int {
+        val clamped = percent.coerceIn(10, 90)
+        return (((clamped - 10 + 2) / 5) * 5 + 10).coerceIn(10, 90)
+    }
+
+    fun targetBytesForReduction(originalBytes: Long, reductionPercent: Int): Long {
+        if (originalBytes <= 0L) return 0L
+        val keepFraction = (100 - reductionPercent.coerceIn(10, 95)) / 100.0
+        return (originalBytes * keepFraction).toLong().coerceAtLeast(1024L)
+    }
+
+    fun initialDpiForReduction(reductionPercent: Int): Int = when {
+        reductionPercent <= 30 -> 220
+        reductionPercent <= 50 -> 150
+        reductionPercent <= 70 -> 110
+        else -> 72
+    }
+
+    fun initialQualityForReduction(reductionPercent: Int): Int = when {
+        reductionPercent <= 30 -> 82
+        reductionPercent <= 50 -> 68
+        reductionPercent <= 70 -> 48
+        else -> 28
+    }
+
+    fun isWithinTolerance(originalBytes: Long, outputBytes: Long, targetReductionPercent: Int, tolerancePoints: Int = 5): Boolean {
+        if (originalBytes <= 0L || outputBytes <= 0L || outputBytes >= originalBytes) return false
+        val achievedPct = (originalBytes - outputBytes) * 100.0 / originalBytes
+        return achievedPct >= (targetReductionPercent - tolerancePoints).coerceAtLeast(1)
+    }
+
     /**
      * The slider positions, from "smallest file" to "best quality".
      * Each step is a (dpi, quality) pair, so the slider and the presets agree.

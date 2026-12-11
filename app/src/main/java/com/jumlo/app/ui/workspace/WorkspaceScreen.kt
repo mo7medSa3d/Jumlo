@@ -77,7 +77,7 @@ private val VISUAL_PAGE_SELECTION_TOOLS = setOf("pdf_04","pdf_05","pdf_06","pdf_
 private val PDF_OVERLAY_TOOLS = setOf("pdf_signature","pdf_stamp")
 private val MULTI_SOURCE_MINIMUM_TOOLS = setOf("pdf_03","pdf_signature","img_join")
 private val ZIP_MIME_TYPES = setOf("application/zip","application/x-zip-compressed")
-private val PRESET_SUPPORTED_TOOLS = setOf("pdf_compress","pdf_02","pdf_07","pdf_stamp","img_01","img_02","img_04","img_watermark")
+private val PRESET_SUPPORTED_TOOLS = setOf("pdf_02","pdf_07","pdf_stamp","img_01","img_02","img_04","img_watermark")
 private val DEDICATED_PREVIEW_TOOLS = setOf("img_01","img_03","img_02","img_04","img_join","img_watermark","pdf_crop","pdf_signature","pdf_stamp","pdf_02","pdf_ocr")
 private val SINGLE_PDF_EDITOR_TOOLS = setOf("pdf_04", "pdf_05", "pdf_06")
 private val GEOMETRY_EDITOR_TOOLS = setOf("img_03","img_04","pdf_crop","pdf_privacy_redact")
@@ -234,6 +234,16 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
         (tool!="file_batch_rename" || proposedNames!=null) &&
         (tool!="pdf_signature" || form.signaturePlacements.isNotEmpty()) &&
         (if(download) urls.isNotBlank() else queue.size>=minimum)
+    val compressionAnalysis by produceState<com.jumlo.app.data.pdf.PdfCompressionAnalysis?>(
+        initialValue = null,
+        key1 = tool,
+        key2 = queue.firstOrNull()?.id
+    ) {
+        val srcId = queue.firstOrNull()?.id
+        value = if (tool == "pdf_compress" && srcId != null) {
+            vm.analyzePdfCompression(srcId)
+        } else null
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 680.dp
@@ -423,7 +433,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 }
                 if(queue.isNotEmpty() && (tool.startsWith("img_") || tool in VISUAL_IMAGE_SETTINGS_TOOLS)) {
                     item(key="visual-intuitive-controls",contentType="settings") {
-                        VisualImageSettings(form,vm::updateForm)
+                        VisualImageSettings(form, vm::updateForm, pdfAnalysis = compressionAnalysis)
                     }
                 }
                 if(tool=="pdf_02" && preview!=null) item(key="paper-preview",contentType="paper-preview") {

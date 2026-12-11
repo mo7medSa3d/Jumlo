@@ -30,4 +30,20 @@
     <string name="visual_edit_undo">تراجع</string>
     <string name="visual_edit_redo">إعادة</string>
     <string name="visual_edit_saved_percent">وفرت %1$d%%</string>
+    <string name="pdf_compress_reduce_by">تقليل الحجم بنسبة %1$d%%</string>
+    <string name="pdf_compress_preset_light">خفيف · 30%</string>
+    <string name="pdf_compress_preset_balanced">متوازن · 50%</string>
+    <string name="pdf_compress_preset_strong">قوي · 70%</string>
+    <string name="pdf_compress_preset_extreme">أقصى ضغط · 90%</string>
+    <string name="pdf_compress_target_size">الحجم المستهدف (اختياري)</string>
+    <string name="pdf_compress_target_hint">مثل 500 أو 2.5</string>
+    <string name="pdf_compress_analysis_title">تحليل الملف · %1$s</string>
+    <string name="pdf_compress_breakdown">الصور %1$s · النصوص %2$s · الخطوط %3$s · البيانات %4$s</string>
+    <string name="pdf_compress_est_ceiling">أقصى تقليل متوقع: %1$d%% (حتى %2$d%% بتحويل الصفحات)</string>
+    <string name="pdf_compress_raster_toggle">أقصى ضغط (تحويل الصفحات لصور)</string>
+    <string name="pdf_compress_raster_warn">يحوّل الصفحات إلى صور مضغوطة. لن يكون النص قابلًا للتحديد.</string>
+    <string name="pdf_compress_ocr_toggle">الاحتفاظ بطبقة نص للبحث (OCR)</string>
+    <string name="pdf_compress_unreachable_hint">يمكن تقليل هذا الملف بنحو %1$d%% فقط دون تحويل الصفحات لصور. هل تريد تصغيره أكثر؟</string>
+    <string name="pdf_compress_enable_raster">تفعيل تحويل الصفحات</string>
+    <string name="pdf_compress_already_optimized">محسّن بالفعل</string>
 </resources>

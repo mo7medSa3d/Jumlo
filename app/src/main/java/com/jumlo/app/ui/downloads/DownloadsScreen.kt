@@ -37,6 +37,7 @@ import com.jumlo.app.ui.AppViewModel
 import com.jumlo.app.ui.components.*
 import com.jumlo.app.model.*
 import com.jumlo.app.data.jobs.CapabilityRegistry
+import kotlin.math.roundToInt
 
 @Composable fun DownloadsScreen(vm:AppViewModel,onTool:(UtilityTool)->Unit,onJob:(String)->Unit) {
     val haptics=rememberAppHaptics()
@@ -330,13 +331,14 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
         if(completedOutputsReady) {
             item("completion-hero") {
                 val primary = availableOutputs.first()
-                val nextChips = remember(primary.mimeType) {
+                val sourceToolId = focusJob?.request?.toolId
+                val nextChips = remember(primary.mimeType, sourceToolId) {
                     when {
-                        primary.mimeType == "application/pdf" -> listOf(
-                            "pdf_compress" to R.string.result_next_compress,
-                            "pdf_signature" to R.string.result_next_sign,
-                            "pdf_protect" to R.string.result_next_protect
-                        )
+                        primary.mimeType == "application/pdf" -> buildList {
+                            if (sourceToolId != "pdf_compress") add("pdf_compress" to R.string.result_next_compress)
+                            add("pdf_signature" to R.string.result_next_sign)
+                            add("pdf_protect" to R.string.result_next_protect)
+                        }
                         primary.mimeType.startsWith("image/") -> listOf(
                             "img_bg_remove" to R.string.result_next_bg,
                             "pdf_02" to R.string.result_next_pdf
@@ -344,14 +346,41 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
                         else -> emptyList()
                     }
                 }
-                CompletedResultCard(
-                    outputs = availableOutputs,
-                    onOpen = { onOpen(primary) },
-                    onShare = { onShare(primary) },
-                    onNewRun = onNewRun,
-                    quickFollowUps = if (onQuickTool != null) nextChips else emptyList(),
-                    onQuickFollowUp = if (onQuickTool != null) ({ nextId -> onQuickTool(primary, nextId) }) else null
-                )
+                val partialCode = focusJob?.outcomes?.firstOrNull { it.errorCode?.startsWith("PDF_PARTIAL_TARGET:") == true }?.errorCode
+                val partialPct = partialCode?.substringAfter("PDF_PARTIAL_TARGET:")?.toIntOrNull()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (partialPct != null) {
+                        Surface(
+                            shape = QuietTheme.shapes.innerPanel,
+                            color = QuietTheme.pillars.warningContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    stringResource(R.string.pdf_compress_unreachable_hint, partialPct),
+                                    style = QuietTheme.typography.metadata,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (onQuickTool != null) {
+                                    TextButton(
+                                        onClick = { onQuickTool(primary, "pdf_compress") },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(stringResource(R.string.pdf_compress_enable_raster))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    CompletedResultCard(
+                        outputs = availableOutputs,
+                        onOpen = { onOpen(primary) },
+                        onShare = { onShare(primary) },
+                        onNewRun = onNewRun,
+                        quickFollowUps = if (onQuickTool != null) nextChips else emptyList(),
+                        onQuickFollowUp = if (onQuickTool != null) ({ nextId -> onQuickTool(primary, nextId) }) else null
+                    )
+                }
             }
         } else if(completedOutputsPending) {
             item("completion-finalizing") {
@@ -454,8 +483,8 @@ internal fun CompletedResultCard(
         "$sizeSummary · ${stringResource(R.string.s10_saved_location_default)}"
     } else sizeSummary
     val origBytes = primary.metadata.originalSizeBytes
-    val savedPct = if (outputs.size == 1 && origBytes != null && origBytes > primary.sizeBytes && origBytes > 0L) {
-        (((origBytes - primary.sizeBytes).toDouble() * 100.0) / origBytes).toInt().coerceIn(1, 99)
+    val savedPct = if (outputs.size == 1 && primary.metadata.isCompressionResult && origBytes != null && origBytes > primary.sizeBytes && origBytes > 0L) {
+        (((origBytes - primary.sizeBytes).toDouble() * 100.0) / origBytes).roundToInt().coerceIn(1, 99)
     } else null
     CompletedResultCard(
         title = if (outputs.size > 1) stringResource(R.string.s10_files_saved_count, outputs.size)

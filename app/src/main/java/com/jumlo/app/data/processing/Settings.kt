@@ -24,7 +24,15 @@ import kotlinx.serialization.Serializable
 @Serializable data class PdfExtractSettings(val displayName:String="Extracted.pdf", val pages:String="1")
 @Serializable data class PdfCropOverride(val page:Int, val left:Double, val top:Double, val right:Double, val bottom:Double)
 @Serializable data class PdfCropSettings(val displayName:String="Cropped.pdf", val pages:String="all", val left:Double=0.0, val top:Double=0.0, val right:Double=1.0, val bottom:Double=1.0, val overrides:List<PdfCropOverride> = emptyList())
-@Serializable data class PdfCompressSettings(val displayName:String="Compressed.pdf", val maxDpi:Int=150, val jpegQuality:Int=80, val targetBytes:Long=0L)
+@Serializable data class PdfCompressSettings(
+    val displayName:String="Compressed.pdf",
+    val maxDpi:Int=150,
+    val jpegQuality:Int=68,
+    val targetBytes:Long=0L,
+    val targetReductionPercent:Int=50,
+    val allowRasterizeFallback:Boolean=false,
+    val keepOcrLayer:Boolean=false
+)
 @Serializable data class PdfStampSettings(val displayName:String="Stamped.pdf", val text:String="", val pageNumbers:Boolean=false, val pages:String="all", val centerX:Double=0.5, val centerY:Double=0.5, val fontSizePt:Int=42, val opacityPercent:Int=28, val rotationDegrees:Int=-35, val tiled:Boolean=false, val colorHex:String="#64748B", val fontFamily:String="sans", val useImage:Boolean=false, val imageScale:Double=1.0)
 @Serializable data class PdfSignaturePlacement(val id:String="", val page:Int=1, val left:Double=0.6, val top:Double=0.75, val right:Double=0.95, val bottom:Double=0.95, val rotationDegrees:Float=0f)
 @Serializable data class PdfSignatureSettings(val displayName:String="Signed.pdf", val page:Int=1, val left:Double=0.6, val top:Double=0.75, val right:Double=0.95, val bottom:Double=0.95, val rotationDegrees:Float=0f, val placements:List<PdfSignaturePlacement> = emptyList())

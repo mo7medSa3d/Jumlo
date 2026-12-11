@@ -283,28 +283,54 @@ import kotlin.math.roundToInt
                 context.outputs.find(request.id,key)?.let{ return listOf(ItemOutcome(key,ItemStatus.CREATED,it.id)) }
                 val ticket=context.outputs.reserve(request.id,key,name("Compressed.pdf"),"application/pdf")
                 try {
+                    val settings = lenientJson.decodeFromString<PdfCompressSettings>(request.settingsJson.ifBlank { "{}" })
                     var originalSize=0L
-                    var skippedImages=0
+                    var runResult: com.jumlo.app.data.pdf.PdfCompressionRunner.Result? = null
                     context.sources.withSeekable(request.sourceIds.single(),request.id){ src ->
                         originalSize=src.length()
-                        val reqDpi = s.optInt("maxDpi", 150)
-                        val reqQuality = s.optInt("jpegQuality", 80)
-                        val explicitTarget = s.optLong("targetBytes", 0L)
-                        val strengthPct = (((95 - reqQuality.coerceIn(8, 95)) * 99.0 / 87.0).toInt() + 1).coerceIn(1, 100)
-                        // Best Quality / low strength (< 45%) honors user DPI/quality without aggressive 96 DPI fallback.
-                        val autoTarget = when {
-                            explicitTarget > 0L -> explicitTarget
-                            strengthPct >= 45 -> (src.length() * (100 - strengthPct).coerceIn(1, 95) / 100.0).toLong().coerceAtLeast(8_192L)
-                            else -> 0L
-                        }
-                        skippedImages=compressPdfGuaranteedSmaller(src,ticket.stageFile,reqDpi,reqQuality,autoTarget,context)
+                        val sha = runCatching { src.inputStream().use { Hashing.sha256(it) } }.getOrNull()
+                        val sessionPw = com.jumlo.app.data.pdf.SessionPdfPasswordCache.getAny(request.sourceIds.single(), sha)
+                        val reductionPct = PdfCompressionPolicy.clampReductionPercent(settings.targetReductionPercent)
+                        val reqDpi = settings.maxDpi.coerceIn(36, 600)
+                        val reqQuality = settings.jpegQuality.coerceIn(8, 100)
+                        runResult = compressPdfGuaranteedSmaller(
+                            source = src,
+                            out = ticket.stageFile,
+                            requestedDpi = reqDpi,
+                            requestedQuality = reqQuality,
+                            targetBytes = settings.targetBytes,
+                            targetReductionPercent = if (settings.targetBytes > 0L) null else reductionPct,
+                            allowRasterizeFallback = settings.allowRasterizeFallback,
+                            password = sessionPw,
+                            context = context
+                        )
                     }
-                    // Only measured output bytes decide whether compression saved space.
-                    // An already-optimal document stays UNCHANGED even when some images
-                    // could not be recompressed; never call that a partial reduction.
-                    val verdict=PdfCompressionResultPolicy.classify(originalSize,ticket.stageFile.length(),skippedImages)
-                    val record=context.outputs.publish(ticket){ context.outputs.inspect(it,"application/pdf",originalSizeBytes=originalSize) }
-                    listOf(ItemOutcome(key,if(verdict.smaller) ItemStatus.CREATED else ItemStatus.UNCHANGED,record.id,verdict.notice))
+                    val res = requireNotNull(runResult)
+                    val targetBudget = if (settings.targetBytes > 0L) settings.targetBytes
+                        else PdfCompressionPolicy.targetBytesForReduction(originalSize, PdfCompressionPolicy.clampReductionPercent(settings.targetReductionPercent))
+                    val verdict = PdfCompressionResultPolicy.classifyDetailed(
+                        originalBytes = originalSize,
+                        outputBytes = ticket.stageFile.length(),
+                        skippedImages = res.skippedImages,
+                        targetBytes = targetBudget,
+                        usedRasterFallback = res.usedRasterFallback,
+                        maxNonRasterBytes = res.maxNonRasterBytes
+                    )
+                    val record=context.outputs.publish(ticket){
+                        context.outputs.inspect(
+                            it,
+                            "application/pdf",
+                            originalSizeBytes = originalSize,
+                            isCompressionResult = true,
+                            compressionSummary = res.actionSummary.takeIf { s -> s.isNotBlank() }
+                        )
+                    }
+                    val outcomeCode = when {
+                        !verdict.smaller -> "PDF_NOT_COMPRESSIBLE"
+                        !verdict.reachedTarget && !settings.allowRasterizeFallback -> "PDF_PARTIAL_TARGET:${verdict.achievedPercent}"
+                        else -> verdict.notice
+                    }
+                    listOf(ItemOutcome(key,if(verdict.smaller) ItemStatus.CREATED else ItemStatus.UNCHANGED,record.id,outcomeCode))
                 } catch(t:Throwable) { ticket.stageFile.delete(); throw t }
             }
             "stamp" -> {
@@ -420,6 +446,12 @@ import kotlin.math.roundToInt
                                 }
                             } finally { openPw.fill('\u0000') }
                         }
+                    }.also { outcomes ->
+                        val createdId = outcomes.firstOrNull()?.outputId
+                        val sessionPw = user.ifEmpty { owner }
+                        if (!remove && createdId != null && sessionPw.isNotEmpty()) {
+                            com.jumlo.app.data.pdf.SessionPdfPasswordCache.remember(createdId, sessionPw)
+                        }
                     }
                 } finally { rawChars.fill('\u0000') }
             }
@@ -438,14 +470,31 @@ import kotlin.math.roundToInt
      * lost a page. Returns how many images could not be re-encoded.
      */
     private suspend fun compressPdfGuaranteedSmaller(
-        source: File, out: File, requestedDpi: Int, requestedQuality: Int, targetBytes: Long,
+        source: File,
+        out: File,
+        requestedDpi: Int,
+        requestedQuality: Int,
+        targetBytes: Long,
+        targetReductionPercent: Int?,
+        allowRasterizeFallback: Boolean,
+        password: String?,
         context: ExecutionContext
-    ): Int = PdfCompressionRunner.compress(source, out, requestedDpi, requestedQuality,
+    ): com.jumlo.app.data.pdf.PdfCompressionRunner.Result = com.jumlo.app.data.pdf.PdfCompressionRunner.compress(
+        source = source,
+        destination = out,
+        dpi = requestedDpi,
+        quality = requestedQuality,
         codec = AndroidImageCodec(context.budget.maxBitmapBytes),
-        maxWorkingBytes = context.budget.maxBitmapBytes, targetBytes = targetBytes,
+        maxWorkingBytes = context.budget.maxBitmapBytes,
+        targetBytes = targetBytes,
         minFreeBytes = context.budget.minFreeBytes,
         onProgress = { completed, total -> runBlocking { context.report(JobProgress(JobStage.RUNNING, completed, total)) } },
-        checkCancel = context.checkCancellation).skippedImages
+        checkCancel = context.checkCancellation,
+        password = password,
+        targetReductionPercent = targetReductionPercent,
+        allowRasterizeFallback = allowRasterizeFallback,
+        pageRasterizer = if (allowRasterizeFallback) context.outputs.pdfPageRasterizer() else null
+    )
 
     private suspend fun seekAll(context:ExecutionContext,request:JobRequest,ids:List<String>,block:suspend (List<File>)->Unit){ suspend fun rec(i:Int,acc:MutableList<File>){ if(i>=ids.size){ block(acc.toList()); return }; context.sources.withSeekable(ids[i],request.id){ f -> acc.add(f); rec(i+1,acc); acc.removeAt(acc.lastIndex) } }; rec(0,mutableListOf()) }
     private suspend fun singleDoc(request:JobRequest,context:ExecutionContext,s:JSONObject,display:String,block:(com.tom_roush.pdfbox.pdmodel.PDDocument,File)->Unit):List<ItemOutcome>{

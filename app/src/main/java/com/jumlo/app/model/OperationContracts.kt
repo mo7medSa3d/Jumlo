@@ -17,7 +17,9 @@ import java.io.File
     val height:Int?=null,
     val entryCount:Int?=null,
     val originalSizeBytes:Long?=null,
-    val subfolder:String?=null
+    val subfolder:String?=null,
+    val isCompressionResult:Boolean=false,
+    val compressionSummary:String?=null
 )
 data class OutputTicket(val jobId:String,val itemKey:String,val stageFile:File,val displayName:String,val mimeType:String)
 @Immutable @Serializable data class OutputRecord(val id:String,val jobId:String,val itemKey:String,val uri:String,val displayName:String,val mimeType:String,val sizeBytes:Long,val sha256:String,val metadata:OutputMetadata,val createdAtEpochMs:Long,val publicUri:String?=null,val publicSaveError:String?=null)

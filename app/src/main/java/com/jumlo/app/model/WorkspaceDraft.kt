@@ -68,7 +68,23 @@ import kotlinx.serialization.json.Json
                 }
                 Json.encodeToString(com.jumlo.app.data.processing.PdfCropSettings(SafeNames.basename(outputName),pages.ifBlank{"all"},fraction(cropLeft),fraction(cropTop),fraction(cropRight),fraction(cropBottom),cropOverrides))
             }
-            "pdf_compress" -> Json.encodeToString(com.jumlo.app.data.processing.PdfCompressSettings(SafeNames.basename(outputName),number(num1.ifBlank{"150"},36,600),number(quality,1,100),if(num2.isBlank()||normalizeDigits(num2)=="0") 0L else number(num2,1,4096).toLong()*1024L*1024L))
+            "pdf_compress" -> {
+                val pct = com.jumlo.app.core.PdfCompressionPolicy.clampReductionPercent(text1.toIntOrNull() ?: 50)
+                val dpiVal = com.jumlo.app.core.PdfCompressionPolicy.initialDpiForReduction(pct)
+                val qVal = com.jumlo.app.core.PdfCompressionPolicy.initialQualityForReduction(pct)
+                val parsedTarget = parseTargetSizeBytes(num2, text2)
+                Json.encodeToString(
+                    com.jumlo.app.data.processing.PdfCompressSettings(
+                        displayName = SafeNames.basename(outputName),
+                        maxDpi = dpiVal,
+                        jpegQuality = qVal,
+                        targetBytes = parsedTarget,
+                        targetReductionPercent = pct,
+                        allowRasterizeFallback = flag1,
+                        keepOcrLayer = flag2
+                    )
+                )
+            }
             "pdf_stamp" -> {
                 require(text1.isNotBlank() || flag1 || watermarkUseImage) { "STAMP_CONTENT_REQUIRED" }
                 val style = com.jumlo.app.core.PdfWatermarkStyle(
@@ -137,11 +153,19 @@ import kotlinx.serialization.json.Json
     }
     companion object {
         fun normalizeDigits(text:String):String=text.trim().map { c -> when(c) { in '\u0660'..'\u0669' -> '0'+(c-'\u0660');in '\u06f0'..'\u06f9' -> '0'+(c-'\u06f0');'\u066b' -> '.';else->c } }.joinToString("")
+        fun parseTargetSizeBytes(raw: String, unit: String): Long {
+            val cleaned = normalizeDigits(raw).replace(",", ".").trim()
+            if (cleaned.isEmpty() || cleaned == "0" || cleaned == "0.0") return 0L
+            val num = cleaned.toDoubleOrNull() ?: return 0L
+            if (!num.isFinite() || num <= 0.0) return 0L
+            val mult = if (unit.equals("KB", ignoreCase = true)) 1024.0 else 1024.0 * 1024.0
+            return (num * mult).toLong().coerceIn(1024L, 4L * 1024L * 1024L * 1024L)
+        }
         fun forTool(id:String,sources:List<String>)=WorkspaceDraft(toolId=id,sourceIds=sources,outputName=when(id) { "pdf_to_docx"->"Document.docx";"pdf_to_pptx"->"Document.pptx";"pdf_ocr"->"Extracted.txt";"pdf_02"->"Images.pdf";"pdf_03"->"Merged.pdf";"pdf_04"->"Organized.pdf";"pdf_05"->"Split.pdf";"pdf_06"->"Extracted.pdf";"pdf_long_image"->"Long.png";"pdf_crop","pdf_compress","pdf_stamp","pdf_signature","pdf_protect","pdf_nup","pdf_privacy_redact","office_to_pdf"->"Document.pdf";"file_07","file_08","file_encrypted_zip"->"Archive.zip";else->"download.bin" },format=if(id=="pdf_07" || id=="pdf_long_image" || id=="img_bg_remove") "PNG" else "JPEG",prefix=when(id) { "img_02"->"resized_";"img_03"->"cropped_";"img_04"->"compressed_";"img_bg_remove"->"nobg_";else->"converted_" },dpi=if(id=="pdf_long_image") "300" else "200",quality=when(id) { "img_04"->"75"; "pdf_long_image","img_bg_remove"->"95".takeIf { id == "img_bg_remove" } ?: "100"; else->"85" },flag1=id=="pdf_long_image").let { initial ->
             when(id) {
                 "pdf_signature" -> initial.copy(cropLeft="0.6",cropTop="0.75",cropRight="0.95",cropBottom="0.95")
                 "pdf_privacy_redact" -> initial.copy(cropLeft="0.15",cropTop="0.40",cropRight="0.85",cropBottom="0.52",pages="1")
-                "pdf_compress" -> initial.copy(num1="180",quality="75")
+                "pdf_compress" -> initial.copy(num1="150",quality="68",text1="50",text2="MB",num2="",flag1=false,flag2=false)
                 "img_bg_remove" -> initial.copy(text1="TRANSPARENT", text2="BALANCED")
                 "file_batch_rename" -> initial.copy(renameDate=java.time.LocalDate.now().toString())
                 else -> initial

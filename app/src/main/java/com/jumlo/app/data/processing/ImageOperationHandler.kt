@@ -198,7 +198,7 @@ import kotlin.math.roundToInt
                                 } else {
                                     encodeWithOomRetry(bmp, ticket.stageFile, output, effectiveBudget, context.checkCancellation)
                                 }
-                                context.outputs.publish(ticket) { context.outputs.inspect(it,ticket.mimeType,originalSizeBytes=originalSize) }
+                                context.outputs.publish(ticket) { context.outputs.inspect(it,ticket.mimeType,originalSizeBytes=originalSize,isCompressionResult=(request.toolId=="img_04")) }
                             }
                         }
                     } } catch(t:Throwable) { ticket.stageFile.delete(); throw t }

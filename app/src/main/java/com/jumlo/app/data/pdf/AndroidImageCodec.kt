@@ -6,17 +6,21 @@ import com.jumlo.app.core.ImageWorkPolicy
 import java.io.ByteArrayOutputStream
 
 /**
- * The Android side of the image seam: `BitmapFactory` in, a scaled JPEG out.
- *
- * The decode is budgeted. A 2550x3300 scan is 33.6 MB as ARGB_8888, which does
- * not fit a small heap, so the image is decoded with a sample size that brings it
- * inside [maxBitmapBytes] before it is scaled and re-encoded. The sample size is
- * taken from the image header, so the full-resolution bitmap is never the thing
- * that gets allocated.
+ * Android bitmap codec: decodes sampled JPEG/BMP/PNG bytes within [maxBitmapBytes],
+ * scales down cleanly without enlarging, and encodes JPEG output.
  */
 class AndroidImageCodec(private val maxBitmapBytes: Long) : PdfImageCodec {
 
-    override fun recode(source: ByteArray, maxWidth: Int, maxHeight: Int, quality: Int): RecodedImage? {
+    override fun recode(source: ByteArray, maxWidth: Int, maxHeight: Int, quality: Int): RecodedImage? =
+        recode(source, maxWidth, maxHeight, quality, preferGrayscale = false)
+
+    override fun recode(
+        source: ByteArray,
+        maxWidth: Int,
+        maxHeight: Int,
+        quality: Int,
+        preferGrayscale: Boolean
+    ): RecodedImage? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(source, 0, source.size, bounds)
         val sourceWidth = bounds.outWidth
@@ -41,20 +45,25 @@ class AndroidImageCodec(private val maxBitmapBytes: Long) : PdfImageCodec {
             val targetHeight = maxOf(1, (decoded.height * scale).toInt())
             val scaling = targetWidth < decoded.width || targetHeight < decoded.height
             require(decoded.allocationByteCount.toLong() <= maxBitmapBytes) { "IMAGE_MEMORY_BUDGET_EXCEEDED" }
-            ImageWorkPolicy.requireFits(targetWidth, targetHeight,
-                if (scaling) decoded.allocationByteCount.toLong() else 0L, maxBitmapBytes)
+            ImageWorkPolicy.requireFits(
+                targetWidth,
+                targetHeight,
+                if (scaling) decoded.allocationByteCount.toLong() else 0L,
+                maxBitmapBytes
+            )
             val work = if (scaling) {
                 Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true)
             } else {
                 decoded
             }
             try {
+                if (preferGrayscale && work.width * work.height <= 4_500_000) {
+                    desaturateInPlace(work)
+                }
                 val out = ByteArrayOutputStream()
-                // Honor the caller's quality up to 100: the old 95 cap silently
-                // downgraded an explicit maximum-quality choice.
                 if (!work.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(10, 100), out)) return null
                 if (out.size() <= 0) return null
-                return RecodedImage(targetWidth, targetHeight, out.toByteArray())
+                return RecodedImage(targetWidth, targetHeight, out.toByteArray(), isGrayscale = preferGrayscale)
             } finally {
                 if (work !== decoded && !work.isRecycled) work.recycle()
             }
@@ -63,8 +72,25 @@ class AndroidImageCodec(private val maxBitmapBytes: Long) : PdfImageCodec {
         }
     }
 
-    /** Decode only the pixels needed by the target, accounting for both resident
-     * source and resized output rather than checking each allocation in isolation. */
+    private fun desaturateInPlace(bitmap: Bitmap) {
+        if (!bitmap.isMutable) return
+        val w = bitmap.width
+        val h = bitmap.height
+        val row = IntArray(w)
+        for (y in 0 until h) {
+            bitmap.getPixels(row, 0, w, 0, y, w, 1)
+            for (x in 0 until w) {
+                val p = row[x]
+                val r = (p ushr 16) and 0xFF
+                val g = (p ushr 8) and 0xFF
+                val b = p and 0xFF
+                val luma = (77 * r + 150 * g + 29 * b) ushr 8
+                row[x] = (0xFF shl 24) or (luma shl 16) or (luma shl 8) or luma
+            }
+            bitmap.setPixels(row, 0, w, 0, y, w, 1)
+        }
+    }
+
     private fun sampleSize(width: Int, height: Int, maxWidth: Int, maxHeight: Int): Int {
         val scale = minOf(1.0, maxWidth.toDouble() / width, maxHeight.toDouble() / height)
         val requestedW = maxOf(1, (width * scale).toInt())

@@ -205,7 +205,7 @@ class DownloadOperationHandler @Inject constructor(
                             val output = try {
                                 compressDownloadedPdf(partial, ticket.stageFile, maxDpi, quality, context)
                                 context.outputs.publish(ticket) { file ->
-                                    context.outputs.inspect(file, "application/pdf", originalSizeBytes = result.bytes)
+                                    context.outputs.inspect(file, "application/pdf", originalSizeBytes = result.bytes, isCompressionResult = true)
                                 }
                             } catch (t: Throwable) { ticket.stageFile.delete(); throw t }
                             partial.delete()
@@ -328,7 +328,7 @@ class DownloadOperationHandler @Inject constructor(
                                 val output=try {
                                     moveSafely(source, ticket.stageFile)
                                     context.outputs.publish(ticket) { file ->
-                                        context.outputs.inspect(file,ticket.mimeType,originalSizeBytes=result.bytes)
+                                        context.outputs.inspect(file,ticket.mimeType,originalSizeBytes=result.bytes,isCompressionResult=choice.useCompressed)
                                     }
                                 } catch (t: Throwable) { ticket.stageFile.delete(); throw t }
                                 partial.delete()
@@ -354,7 +354,7 @@ class DownloadOperationHandler @Inject constructor(
                                     }
                                 }
                                 context.outputs.publish(ticket) { file ->
-                                    context.outputs.inspect(file, "application/pdf", originalSizeBytes = result.bytes)
+                                    context.outputs.inspect(file, "application/pdf", originalSizeBytes = result.bytes, isCompressionResult = true)
                                 }
                             } catch (t: Throwable) { ticket.stageFile.delete(); throw t }
                             partial.delete()

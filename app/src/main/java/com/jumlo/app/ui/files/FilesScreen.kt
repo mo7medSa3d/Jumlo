@@ -1014,8 +1014,8 @@ import com.jumlo.app.model.*
                                         overflow=TextOverflow.Ellipsis
                                     )
                                     val originalBytes=output.metadata.originalSizeBytes
-                                    val savedPercent=if(originalBytes!=null && originalBytes>output.sizeBytes && originalBytes>0L)
-                                        (((originalBytes-output.sizeBytes).toDouble()*100.0)/originalBytes).toInt().coerceIn(0,99)
+                                    val savedPercent=if(output.metadata.isCompressionResult && originalBytes!=null && originalBytes>output.sizeBytes && originalBytes>0L)
+                                        (((originalBytes-output.sizeBytes).toDouble()*100.0)/originalBytes).toInt().coerceIn(1,99)
                                         else null
                                     Text(
                                         if(savedPercent!=null)

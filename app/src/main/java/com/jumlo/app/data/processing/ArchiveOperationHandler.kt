@@ -93,7 +93,7 @@ class ArchiveOperationHandler @Inject constructor(
                 }
                 ctx.report(JobProgress(JobStage.FINALIZING, job.sourceIds.size.toLong(), job.sourceIds.size.toLong()))
                 val record = ctx.outputs.publish(ticket) {
-                    OutputMetadata(entryCount = job.sourceIds.size, originalSizeBytes = stagedBytes.takeIf { it > 0L })
+                    OutputMetadata(entryCount = job.sourceIds.size, originalSizeBytes = stagedBytes.takeIf { it > 0L }, isCompressionResult = true)
                 }
                 return listOf(ItemOutcome("archive", ItemStatus.CREATED, record.id))
             } catch (t: Throwable) {

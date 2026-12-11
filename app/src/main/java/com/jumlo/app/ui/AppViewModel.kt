@@ -1423,6 +1423,26 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
         catch(_:Exception) { null }
     }
 
+    /** Object-level pre-compression breakdown and honest non-raster / raster limits. */
+    suspend fun analyzePdfCompression(sourceId: String): com.jumlo.app.data.pdf.PdfCompressionAnalysis? =
+        withContext(Dispatchers.IO) {
+            try {
+                sources.withSeekable(sourceId, UUID.randomUUID().toString()) { file ->
+                    val sha = runCatching { file.inputStream().use { Hashing.sha256(it) } }.getOrNull()
+                    val pw = com.jumlo.app.data.pdf.SessionPdfPasswordCache.getAny(sourceId, sha)
+                    com.jumlo.app.data.pdf.PdfCompressionAnalyzer.analyze(
+                        source = file,
+                        password = pw,
+                        scratchDir = app.cacheDir
+                    )
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                null
+            }
+        }
+
     /** Uses the publication compressor on a private candidate; callers show loading and cancel stale settings. */
     suspend fun measuredCompression(sourceId:String,dpi:Int,quality:Int,targetBytes:Long=0L):CompressionProfile? =
         withContext(Dispatchers.IO) {

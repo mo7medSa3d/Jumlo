@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,11 +17,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jumlo.app.R
 import com.jumlo.app.core.PdfCompressionPolicy
+import com.jumlo.app.data.pdf.PdfCompressionAnalysis
 import com.jumlo.app.model.WorkspaceDraft
 import com.jumlo.app.ui.components.AdvancedOptionsSection
+import com.jumlo.app.ui.components.formatBytes
 import com.jumlo.app.ui.theme.QuietTheme
 
 private val IMAGE_OUTPUT_FORMATS = listOf("JPEG","PNG","WEBP")
@@ -32,9 +36,10 @@ private val JOIN_LAYOUTS = listOf("GRID2" to R.string.ui_layout_grid2,"HSTRIP" t
 private val PDF_IMAGE_FORMATS = listOf("PNG" to R.string.interactive_png,"JPEG" to R.string.interactive_jpeg)
 private val DPI_PRESETS = listOf(72,144,200,300,600)
 private val PDF_COMPRESS_PRESETS = listOf(
-    Triple("BEST", R.string.visual_compress_best, 220 to 85),
-    Triple("BALANCED", R.string.visual_compress_balanced, 150 to 65),
-    Triple("SMALL", R.string.visual_compress_small, 96 to 38)
+    30 to R.string.pdf_compress_preset_light,
+    50 to R.string.pdf_compress_preset_balanced,
+    70 to R.string.pdf_compress_preset_strong,
+    90 to R.string.pdf_compress_preset_extreme
 )
 private val PAPER_MODES = listOf("AUTO" to R.string.visual_auto,"A4" to R.string.visual_a4,"LETTER" to R.string.visual_letter,"CUSTOM" to R.string.jumlo_custom_paper)
 
@@ -46,8 +51,13 @@ internal fun PdfCompressionPolicy.Preset.labelRes(): Int = when(this) {
 }
 
 /** Primary controls write the same validated draft consumed by the worker. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->WorkspaceDraft)->Unit) {
+internal fun VisualImageSettings(
+    draft: WorkspaceDraft,
+    edit: ((WorkspaceDraft) -> WorkspaceDraft) -> Unit,
+    pdfAnalysis: PdfCompressionAnalysis? = null
+) {
     val tool=draft.toolId
     // Remove Background is intentionally a one-action transparent PNG tool with zero extra settings.
     if(tool == "img_bg_remove" || (!tool.startsWith("img_") && tool !in VISUAL_PDF_TOOLS)) return
@@ -125,18 +135,56 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
             }
             // img_watermark opacity is already controlled in VisualWatermarkEditor.
             if(tool=="pdf_compress") {
-                val quality = draft.quality.toIntOrNull() ?: 65
-                val strength = (((95 - quality.coerceIn(8, 95)) * 99.0 / 87.0).toInt() + 1).coerceIn(1, 100)
-                val activePresetKey = when {
-                    quality >= 78 -> "BEST"
-                    quality >= 50 -> "BALANCED"
-                    else -> "SMALL"
+                val targetPct = PdfCompressionPolicy.clampReductionPercent(draft.text1.toIntOrNull() ?: 50)
+                val targetUnit = if (draft.text2.equals("KB", ignoreCase = true)) "KB" else "MB"
+                if (pdfAnalysis != null) {
+                    Surface(
+                        shape = QuietTheme.shapes.innerPanel,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                stringResource(R.string.pdf_compress_analysis_title, formatBytes(pdfAnalysis.fileBytes)),
+                                style = QuietTheme.typography.metadataStrong,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.pdf_compress_breakdown,
+                                    formatBytes(pdfAnalysis.imageBytes),
+                                    formatBytes(pdfAnalysis.contentStreamBytes + pdfAnalysis.otherBytes),
+                                    formatBytes(pdfAnalysis.fontBytes),
+                                    formatBytes(pdfAnalysis.metadataBytes)
+                                ),
+                                style = QuietTheme.typography.metadata,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.pdf_compress_est_ceiling,
+                                    pdfAnalysis.maxNonRasterReductionPercent,
+                                    pdfAnalysis.maxRasterReductionPercent
+                                ),
+                                style = QuietTheme.typography.metadata,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PDF_COMPRESS_PRESETS, key = { it.first }, contentType = { "compress-preset" }) { (key, labelRes, dpiAndQ) ->
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PDF_COMPRESS_PRESETS.forEach { (pct, labelRes) ->
                         FilterChip(
-                            selected = activePresetKey == key,
-                            onClick = { edit { it.copy(num1 = dpiAndQ.first.toString(), quality = dpiAndQ.second.toString(), num2 = "") } },
+                            selected = targetPct == pct && draft.num2.isBlank(),
+                            onClick = {
+                                val d = PdfCompressionPolicy.initialDpiForReduction(pct)
+                                val q = PdfCompressionPolicy.initialQualityForReduction(pct)
+                                edit { it.copy(text1 = pct.toString(), num1 = d.toString(), quality = q.toString(), num2 = "") }
+                            },
                             shape = QuietTheme.shapes.pill,
                             border = null,
                             modifier = Modifier.heightIn(min = 48.dp),
@@ -144,19 +192,79 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                         )
                     }
                 }
-                AdvancedOptionsSection {
-                    InteractiveIntSlider(
-                        stringResource(R.string.field_compress_slider, strength),
-                        strength,
-                        1,
-                        100,
-                        50
-                    ) { v ->
-                        val targetDpi = (300 - ((v - 1) * 264.0 / 99.0)).toInt().coerceIn(36, 300)
-                        val targetQuality = (95 - ((v - 1) * 87.0 / 99.0)).toInt().coerceIn(8, 95)
-                        edit { it.copy(num1 = targetDpi.toString(), quality = targetQuality.toString(), num2 = "") }
+                InteractiveIntSlider(
+                    stringResource(R.string.pdf_compress_reduce_by, targetPct),
+                    targetPct,
+                    10,
+                    90,
+                    50
+                ) { v ->
+                    val stepped = PdfCompressionPolicy.clampReductionPercent(v)
+                    val targetDpi = PdfCompressionPolicy.initialDpiForReduction(stepped)
+                    val targetQuality = PdfCompressionPolicy.initialQualityForReduction(stepped)
+                    edit { it.copy(text1 = stepped.toString(), num1 = targetDpi.toString(), quality = targetQuality.toString(), num2 = "") }
+                }
+                if (pdfAnalysis != null && targetPct > pdfAnalysis.maxNonRasterReductionPercent + 5 && !draft.flag1) {
+                    Surface(
+                        shape = QuietTheme.shapes.innerPanel,
+                        color = QuietTheme.pillars.warningContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                stringResource(R.string.pdf_compress_unreachable_hint, pdfAnalysis.maxNonRasterReductionPercent),
+                                style = QuietTheme.typography.metadata,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            TextButton(
+                                onClick = { edit { it.copy(flag1 = true) } },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(stringResource(R.string.pdf_compress_enable_raster))
+                            }
+                        }
                     }
-                    Text(stringResource(R.string.field_compress_note), style = QuietTheme.typography.metadata)
+                }
+                AdvancedOptionsSection {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = draft.num2,
+                            onValueChange = { raw -> edit { it.copy(num2 = raw.filter { ch -> ch.isDigit() || ch == '.' }) } },
+                            label = { Text(stringResource(R.string.pdf_compress_target_size)) },
+                            placeholder = { Text(stringResource(R.string.pdf_compress_target_hint)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("KB", "MB").forEach { unit ->
+                                FilterChip(
+                                    selected = targetUnit == unit,
+                                    onClick = { edit { it.copy(text2 = unit) } },
+                                    shape = QuietTheme.shapes.pill,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    label = { Text(unit, style = QuietTheme.typography.metadataStrong) }
+                                )
+                            }
+                        }
+                    }
+                    InteractiveToggle(stringResource(R.string.pdf_compress_raster_toggle), draft.flag1) { v ->
+                        edit { it.copy(flag1 = v, flag2 = if (!v) false else it.flag2) }
+                    }
+                    Text(
+                        stringResource(R.string.pdf_compress_raster_warn),
+                        style = QuietTheme.typography.metadata,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (draft.flag1) {
+                        InteractiveToggle(stringResource(R.string.pdf_compress_ocr_toggle), draft.flag2) { v ->
+                            edit { it.copy(flag2 = v) }
+                        }
+                    }
                 }
             }
             if(tool=="pdf_07" || tool=="pdf_long_image") {

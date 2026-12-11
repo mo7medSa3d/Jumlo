@@ -46,13 +46,16 @@ fun formatBytes(value:Long?):String {
 fun formatOutputSizeSummary(output: OutputRecord): String {
     val before = output.metadata.originalSizeBytes
     val after = output.sizeBytes
-    val sizePart = if (before != null && before > 0L && before != after) {
-        val exactSaved = if (before > after) (before - after).toDouble() * 100.0 / before else 0.0
-        val savedPct = exactSaved.roundToInt().coerceIn(0, 99)
-        if (savedPct > 0)
-            stringResource(R.string.ui_size_before_after, formatBytes(before), formatBytes(after), savedPct)
-        else
-            stringResource(R.string.visual_actual_output_size, formatBytes(before), formatBytes(after))
+    val sizePart = if (output.metadata.isCompressionResult && before != null && before > 0L) {
+        if (before > after) {
+            val savedPct = ((before - after).toDouble() * 100.0 / before).roundToInt().coerceIn(0, 99)
+            if (savedPct > 0)
+                stringResource(R.string.ui_size_before_after, formatBytes(before), formatBytes(after), savedPct)
+            else
+                stringResource(R.string.pdf_compress_already_optimized) + " · " + formatBytes(after)
+        } else {
+            stringResource(R.string.pdf_compress_already_optimized) + " · " + formatBytes(after)
+        }
     } else formatBytes(after)
     val folderPart = output.metadata.subfolder?.takeIf { it.isNotBlank() }?.let {
         " · " + stringResource(R.string.ui_saved_subfolder, it)

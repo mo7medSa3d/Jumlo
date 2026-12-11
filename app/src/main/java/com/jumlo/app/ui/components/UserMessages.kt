@@ -121,7 +121,8 @@ import com.jumlo.app.R
     code=="TOO_MANY_OUTPUTS" || code=="TOO_MANY_DOWNLOAD_URLS" -> R.string.files_workflow_limit
     code=="MEDIA_BATCH_ANALYSIS_REQUIRED" -> R.string.msg_media_batch_single
     code=="BUNDLE_DUPLICATE_ITEM" -> R.string.files_workflow_duplicates
-    code=="PDF_NOT_COMPRESSIBLE" -> R.string.msg_pdf_not_compressible
+    code=="PDF_NOT_COMPRESSIBLE" -> R.string.pdf_compress_already_optimized
+    code.startsWith("PDF_PARTIAL_TARGET:") -> R.string.msg_pdf_compression_partial
     code=="PDF_IMAGE_COMPRESSION_PARTIAL" -> R.string.msg_pdf_compression_partial
     code=="PDF_IMAGE_COMPRESSION_FAILED" -> R.string.msg_pdf_compression_failed
     code=="PDF_ENCRYPTED" -> R.string.msg_pdf_encrypted

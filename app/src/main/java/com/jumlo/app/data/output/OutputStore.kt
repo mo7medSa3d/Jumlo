@@ -265,7 +265,7 @@ import javax.inject.Singleton
     suspend fun refreshTrash():List<OutputRecord> = withContext(Dispatchers.IO) { mutations.withLock {
         recoverTrash();refreshTrashUnlocked()
     } }
-    suspend fun inspect(file:File,mime:String,originalSizeBytes:Long?=null,subfolder:String?=null):OutputMetadata=withContext(Dispatchers.IO) {
+    suspend fun inspect(file:File,mime:String,originalSizeBytes:Long?=null,subfolder:String?=null,isCompressionResult:Boolean=false,compressionSummary:String?=null):OutputMetadata=withContext(Dispatchers.IO) {
         require(file.isFile) { "OUTPUT_MISSING" }
         val coroutine = currentCoroutineContext()
         when {
@@ -273,17 +273,63 @@ import javax.inject.Singleton
                 val renderer = PdfRendererFactory.open(fd, context.cacheDir) { coroutine.ensureActive() }
                 renderer.use { r ->
                     require(r.pageCount>0) { "EMPTY_PDF" }
-                    OutputMetadata(pageCount=r.pageCount,originalSizeBytes=originalSizeBytes,subfolder=subfolder)
+                    OutputMetadata(pageCount=r.pageCount,originalSizeBytes=originalSizeBytes,subfolder=subfolder,isCompressionResult=isCompressionResult,compressionSummary=compressionSummary)
                 }
             }
             mime.startsWith("image/") -> {
                 val options=BitmapFactory.Options().apply { inJustDecodeBounds=true }
                 BitmapFactory.decodeFile(file.path,options)
                 require(options.outWidth>0 && options.outHeight>0) { "IMAGE_VERIFY_FAILED" }
-                OutputMetadata(width=options.outWidth,height=options.outHeight,originalSizeBytes=originalSizeBytes,subfolder=subfolder)
+                OutputMetadata(width=options.outWidth,height=options.outHeight,originalSizeBytes=originalSizeBytes,subfolder=subfolder,isCompressionResult=isCompressionResult,compressionSummary=compressionSummary)
             }
-            mime=="application/zip" -> ZipFile(file).use { OutputMetadata(entryCount=it.size(),originalSizeBytes=originalSizeBytes,subfolder=subfolder) }
-            else -> OutputMetadata(originalSizeBytes=originalSizeBytes,subfolder=subfolder)
+            mime=="application/zip" -> ZipFile(file).use { OutputMetadata(entryCount=it.size(),originalSizeBytes=originalSizeBytes,subfolder=subfolder,isCompressionResult=isCompressionResult,compressionSummary=compressionSummary) }
+            else -> OutputMetadata(originalSizeBytes=originalSizeBytes,subfolder=subfolder,isCompressionResult=isCompressionResult,compressionSummary=compressionSummary)
         }
     }
+
+    internal fun pdfPageRasterizer(): com.jumlo.app.data.pdf.PdfCompressionRunner.PageRasterizer =
+        com.jumlo.app.data.pdf.PdfCompressionRunner.PageRasterizer { source, password, pageIndex, dpi, quality ->
+            val memLimit = 64L * 1024 * 1024
+            var renderFile = source
+            var decryptedTemp: File? = null
+            try {
+                if (!password.isNullOrEmpty()) {
+                    val tmp = File.createTempFile("raster-unlock-", ".pdf", context.cacheDir)
+                    com.tom_roush.pdfbox.pdmodel.PDDocument.load(source, password).use { doc ->
+                        doc.isAllSecurityToBeRemoved = true
+                        doc.save(tmp)
+                    }
+                    decryptedTemp = tmp
+                    renderFile = tmp
+                }
+                ParcelFileDescriptor.open(renderFile, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                    val renderer = PdfRendererFactory.open(fd, context.cacheDir)
+                    renderer.use { r ->
+                        if (pageIndex !in 0 until r.pageCount) return@PageRasterizer null
+                        r.openPage(pageIndex).use { page ->
+                            val w = ((page.width * dpi) / 72f).toInt().coerceIn(32, 2600)
+                            val h = ((page.height * dpi) / 72f).toInt().coerceIn(32, 3400)
+                            var scale = 1f
+                            while ((w * scale).toLong() * (h * scale).toLong() * 4L > memLimit && scale > 0.25f) {
+                                scale *= 0.8f
+                            }
+                            val bw = (w * scale).toInt().coerceAtLeast(16)
+                            val bh = (h * scale).toInt().coerceAtLeast(16)
+                            val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+                            try {
+                                bmp.eraseColor(android.graphics.Color.WHITE)
+                                page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                val baos = java.io.ByteArrayOutputStream()
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality.coerceIn(15, 95), baos)
+                                com.jumlo.app.data.pdf.RecodedImage(bw, bh, baos.toByteArray())
+                            } finally {
+                                if (!bmp.isRecycled) bmp.recycle()
+                            }
+                        }
+                    }
+                }
+            } finally {
+                decryptedTemp?.delete()
+            }
+        }
 }
