@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80">
+  <rect x="8" y="14" width="52" height="52" rx="12" fill="#0B2B26"/>
+  <path d="M22 24 H37 L46 33 V53 C46 55.2 44.2 57 42 57 H24 C21.8 57 20 55.2 20 53 V26 C20 24.9 20.9 24 22 24 Z" fill="#F6F5F0"/>
+  <path d="M37 24 V31 C37 32.1 37.9 33 39 33 H46 L37 24 Z" fill="#5EE0C2"/>
+  <circle cx="27" cy="39" r="2.3" fill="#C6361D"/>
+  <text x="74" y="52" font-family="Plus Jakarta Sans, sans-serif" font-weight="700" font-size="38" letter-spacing="-1.2" fill="#101A17">Jumlo</text>
+  <circle cx="194" cy="48" r="4.5" fill="#C6361D"/>
+</svg>

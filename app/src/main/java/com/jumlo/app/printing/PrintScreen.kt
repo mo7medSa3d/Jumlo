@@ -70,7 +70,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.BorderStroke
 import com.jumlo.app.R
+import com.jumlo.app.ui.components.AdvancedOptionsSection
 import com.jumlo.app.ui.components.QuietChip
 import com.jumlo.app.ui.components.QuietSwitch
 import com.jumlo.app.ui.theme.QuietTheme
@@ -101,9 +103,15 @@ import kotlin.math.roundToInt
     LaunchedEffect(lifecycle,viewModel) {lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {while(true) {viewModel.refreshJobs();delay(2000)}}}
     LaunchedEffect(state.error) {if(state.error!=null) haptics.error()}
     fun openServices() {haptics.actionClick();try {context.startActivity(Intent(Settings.ACTION_PRINT_SETTINGS));serviceError=false} catch(_:Exception) {serviceError=true}}
-    LazyColumn(modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    val pillars = QuietTheme.pillars
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val horizontalPad = when {
+        maxWidth >= 680.dp -> 24.dp
+        maxWidth < 360.dp -> 12.dp
+        else -> 16.dp
+    }
+    LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize().align(Alignment.TopCenter),contentPadding=PaddingValues(horizontal=horizontalPad,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item("header") {
-            Text(stringResource(R.string.print_subtitle),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 QuietChip(section==0,{section=0},stringResource(if(state.source==null) R.string.print_documents else R.string.print_setup))
                 QuietChip(section==1,{section=1},stringResource(R.string.print_history))
@@ -162,7 +170,7 @@ import kotlin.math.roundToInt
                     IconButton(onClick={haptics.actionClick();viewModel.open(null)},modifier=Modifier.size(48.dp)) {Icon(Icons.Rounded.Close,stringResource(R.string.print_close_document))}
                 }
             }
-            item("print-edit-history") {
+            if (state.canUndo || state.canRedo) item("print-edit-history") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick={haptics.actionClick();viewModel.undo()}, enabled=state.canUndo,
                         modifier=Modifier.heightIn(min=48.dp).weight(1f)) {
@@ -194,7 +202,7 @@ import kotlin.math.roundToInt
             val ordered=state.orderedPages
             val layout=state.layout
             val focusedPage=state.orderedPages.getOrNull(pageIndex)
-            if(ordered.isNotEmpty() && layout!=null) {
+            if(ordered.size > 1 && layout!=null) {
                 item("pages") {
                     PrintPageManager(
                         pages=ordered,
@@ -220,102 +228,140 @@ import kotlin.math.roundToInt
             if(focusedPage!=null && layout!=null) {
                 item("preview") {
                     PrintPreview(state.source!!,state.options,focusedPage,layout,viewModel) {margins->viewModel.edit(state.options.copy(margins=margins))}
-                    Text(stringResource(R.string.print_preview_hint),style=MaterialTheme.typography.bodySmall)
                 }
-            }
-            item("range") {
-                TextField(colors=com.jumlo.app.ui.workspace.borderlessFieldColors(),shape=MaterialTheme.shapes.large,value=state.options.range,onValueChange={viewModel.edit(state.options.copy(range=it))},label={Text(stringResource(R.string.print_range))},placeholder={Text(stringResource(R.string.print_range_example))},supportingText={Text(stringResource(if(state.rangeError) R.string.print_error_range else R.string.print_range_help))},isError=state.rangeError,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii))
-            }
-            item("paper") {
-                Text(stringResource(R.string.print_paper),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics { heading() })
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {PrintPaper.entries.forEach {paper ->QuietChip(state.options.paper==paper,{viewModel.edit(state.options.copy(paper=paper))},stringResource(paperString(paper)))}}
-                if(state.options.paper==PrintPaper.CUSTOM) Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    NumberField("customWidth",state.options.customWidthMm,state.numericDrafts["customWidth"],stringResource(R.string.print_width_mm),Modifier.weight(1f),viewModel::setNumericDraft)
-                    NumberField("customHeight",state.options.customHeightMm,state.numericDrafts["customHeight"],stringResource(R.string.print_height_mm),Modifier.weight(1f),viewModel::setNumericDraft)
-                }
-                if(state.options.paper==PrintPaper.SOURCE) Text(stringResource(R.string.print_source_size_help),style=MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {PrintOrientation.entries.forEach {orientation ->QuietChip(state.options.orientation==orientation,{viewModel.edit(state.options.copy(orientation=orientation))},stringResource(if(orientation==PrintOrientation.PORTRAIT) R.string.print_portrait else R.string.print_landscape))}}
-            }
-            item("scale") {
-                Text(stringResource(R.string.print_scaling),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics { heading() })
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {PrintScale.entries.forEach {scale->QuietChip(state.options.scale==scale,{viewModel.edit(state.options.copy(scale=scale))},stringResource(when(scale) {PrintScale.FIT->R.string.print_fit;PrintScale.FILL->R.string.print_fill;PrintScale.ACTUAL->R.string.print_actual}))}}
-                val label=stringResource(R.string.print_scale_percent,state.options.scalePercent)
-                Text(label)
-                var sliderEditing by remember {mutableStateOf(false)}
-                DisposableEffect(viewModel) { onDispose {
-                    if(sliderEditing) viewModel.endContinuousEdit("print-scale",false)
-                } }
-                Slider(value=state.options.scalePercent.toFloat(),onValueChange={
-                    if(!sliderEditing) {viewModel.beginContinuousEdit("print-scale");sliderEditing=true}
-                    viewModel.edit(state.options.copy(scalePercent=it.roundToInt()))
-                },valueRange=10f..400f,onValueChangeFinished={
-                    if(sliderEditing) {viewModel.endContinuousEdit("print-scale",true);sliderEditing=false}
-                    haptics.sliderTick()
-                },modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=label;stateDescription=label})
-                if(state.options.scale!=PrintScale.FIT || state.options.scalePercent>100) Text(stringResource(R.string.print_clipping_help),style=MaterialTheme.typography.bodySmall)
-                if(state.info?.image==true) {
-                    NumberField("imageDpi",state.options.imageDpi.toDouble(),state.numericDrafts["imageDpi"],stringResource(R.string.print_image_dpi),Modifier.fillMaxWidth(),viewModel::setNumericDraft)
-                    Text(stringResource(R.string.print_image_dpi_help),style=MaterialTheme.typography.bodySmall)
-                }
-            }
-            item("margins") {
-                Text(stringResource(R.string.print_margins),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics { heading() })
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {PrintMarginPreset.entries.forEach {preset->
-                    QuietChip(state.options.margins==preset.margins,{viewModel.edit(state.options.copy(margins=preset.margins))},stringResource(preset.label))}}
-                Text(stringResource(R.string.print_margins_help),style=MaterialTheme.typography.bodySmall)
-                val m=state.options.margins
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    NumberField("marginLeft",m.left*25.4/72,state.numericDrafts["marginLeft"],stringResource(R.string.print_left_mm),Modifier.weight(1f),viewModel::setNumericDraft)
-                    NumberField("marginRight",m.right*25.4/72,state.numericDrafts["marginRight"],stringResource(R.string.print_right_mm),Modifier.weight(1f),viewModel::setNumericDraft)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    NumberField("marginTop",m.top*25.4/72,state.numericDrafts["marginTop"],stringResource(R.string.print_top_mm),Modifier.weight(1f),viewModel::setNumericDraft)
-                    NumberField("marginBottom",m.bottom*25.4/72,state.numericDrafts["marginBottom"],stringResource(R.string.print_bottom_mm),Modifier.weight(1f),viewModel::setNumericDraft)
-                }
-            }
-            item("color") {
-                Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text(stringResource(R.string.print_grayscale),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                    QuietSwitch(state.options.grayscale,{viewModel.edit(state.options.copy(grayscale=it))},stringResource(R.string.print_grayscale))
-                }
-                Text(stringResource(if(state.options.grayscale) R.string.print_grayscale_help else R.string.print_color_help),style=MaterialTheme.typography.bodySmall)
-                Text(stringResource(R.string.print_duplex),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics { heading() })
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {PrintDuplex.entries.forEach {duplex ->QuietChip(state.options.duplex==duplex,{viewModel.edit(state.options.copy(duplex=duplex))},stringResource(when(duplex) {PrintDuplex.NONE->R.string.print_single_sided;PrintDuplex.LONG_EDGE->R.string.print_long_edge;PrintDuplex.SHORT_EDGE->R.string.print_short_edge}))}}
             }
             item("submit") {
-                Text(stringResource(R.string.print_system_options),style=MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick={haptics.toolExecute();context.activity()?.let {viewModel.submit(it)} ?: run {serviceError=true}},enabled=state.layout!=null && state.inputErrors.isEmpty() && !state.preparing && !state.inspecting && state.pages.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {Icon(Icons.Rounded.Print,null);Spacer(Modifier.width(8.dp));Text(stringResource(R.string.print_choose_printer))}
+                Button(
+                    onClick={haptics.toolExecute();context.activity()?.let {viewModel.submit(it)} ?: run {serviceError=true}},
+                    enabled=state.layout!=null && state.inputErrors.isEmpty() && !state.preparing && !state.inspecting && state.pages.isNotEmpty(),
+                    shape=QuietTheme.shapes.button,
+                    modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)
+                ) {
+                    Icon(Icons.Rounded.Print,null,Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.print_choose_printer))
+                }
                 if(state.preparing) {
                     Spacer(Modifier.height(8.dp))
-                    if(state.preparationTotal>0) {LinearProgressIndicator(progress={state.preparedPages.toFloat()/state.preparationTotal},modifier=Modifier.fillMaxWidth());Text(stringResource(R.string.print_preparing_pages,state.preparedPages,state.preparationTotal))}
-                    else {LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.print_preparing))}
+                    if(state.preparationTotal>0) {LinearProgressIndicator(progress={state.preparedPages.toFloat()/state.preparationTotal},modifier=Modifier.fillMaxWidth());Text(stringResource(R.string.print_preparing_pages,state.preparedPages,state.preparationTotal),style=QuietTheme.typography.metadata)}
+                    else {LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.print_preparing),style=QuietTheme.typography.metadata)}
                     TextButton(onClick={haptics.secondaryAction();viewModel.cancelPreparation()},modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.print_cancel_preparation))}
                 }
                 if(state.spoolingTotal>0) {
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress={state.spoolingPages.toFloat()/state.spoolingTotal},modifier=Modifier.fillMaxWidth())
-                    Text(stringResource(R.string.print_queue_sending,state.spoolingPages,state.spoolingTotal),style=MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.print_queue_sending,state.spoolingPages,state.spoolingTotal),style=QuietTheme.typography.metadata)
+                }
+            }
+            item("essentials-card") {
+                Surface(
+                    shape = QuietTheme.shapes.card,
+                    color = pillars.cardSurface,
+                    border = BorderStroke(1.dp, pillars.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (ordered.size > 1) {
+                            TextField(
+                                colors=com.jumlo.app.ui.workspace.borderlessFieldColors(),
+                                shape=QuietTheme.shapes.inputField,
+                                value=state.options.range,
+                                onValueChange={viewModel.edit(state.options.copy(range=it))},
+                                label={Text(stringResource(R.string.print_range))},
+                                placeholder={Text(stringResource(R.string.print_range_example))},
+                                supportingText=if(state.rangeError) {{Text(stringResource(R.string.print_error_range))}} else null,
+                                isError=state.rangeError,
+                                singleLine=true,
+                                modifier=Modifier.fillMaxWidth(),
+                                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii)
+                            )
+                        }
+                        Text(stringResource(R.string.print_paper),style=QuietTheme.typography.metadataStrong,color=MaterialTheme.colorScheme.onSurface,modifier=Modifier.semantics { heading() })
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            PrintPaper.entries.forEach {paper ->
+                                QuietChip(state.options.paper==paper,{viewModel.edit(state.options.copy(paper=paper))},stringResource(paperString(paper)))
+                            }
+                        }
+                        if(state.options.paper==PrintPaper.CUSTOM) Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            NumberField("customWidth",state.options.customWidthMm,state.numericDrafts["customWidth"],stringResource(R.string.print_width_mm),Modifier.weight(1f),viewModel::setNumericDraft)
+                            NumberField("customHeight",state.options.customHeightMm,state.numericDrafts["customHeight"],stringResource(R.string.print_height_mm),Modifier.weight(1f),viewModel::setNumericDraft)
+                        }
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            PrintOrientation.entries.forEach {orientation ->
+                                QuietChip(state.options.orientation==orientation,{viewModel.edit(state.options.copy(orientation=orientation))},stringResource(if(orientation==PrintOrientation.PORTRAIT) R.string.print_portrait else R.string.print_landscape))
+                            }
+                        }
+                        HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                        Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Text(stringResource(R.string.print_grayscale),Modifier.weight(1f),style=QuietTheme.typography.metadataStrong)
+                            QuietSwitch(state.options.grayscale,{viewModel.edit(state.options.copy(grayscale=it))},stringResource(R.string.print_grayscale))
+                        }
+                        HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                        Text(stringResource(R.string.print_duplex),style=QuietTheme.typography.metadataStrong,color=MaterialTheme.colorScheme.onSurface,modifier=Modifier.semantics { heading() })
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            PrintDuplex.entries.forEach {duplex ->
+                                QuietChip(state.options.duplex==duplex,{viewModel.edit(state.options.copy(duplex=duplex))},stringResource(when(duplex) {PrintDuplex.NONE->R.string.print_single_sided;PrintDuplex.LONG_EDGE->R.string.print_long_edge;PrintDuplex.SHORT_EDGE->R.string.print_short_edge}))
+                            }
+                        }
+                    }
+                }
+            }
+            item("advanced-options") {
+                AdvancedOptionsSection {
+                    Text(stringResource(R.string.print_scaling),style=QuietTheme.typography.metadataStrong,modifier=Modifier.semantics { heading() })
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        PrintScale.entries.forEach {scale->
+                            QuietChip(state.options.scale==scale,{viewModel.edit(state.options.copy(scale=scale))},stringResource(when(scale) {PrintScale.FIT->R.string.print_fit;PrintScale.FILL->R.string.print_fill;PrintScale.ACTUAL->R.string.print_actual}))
+                        }
+                    }
+                    val label=stringResource(R.string.print_scale_percent,state.options.scalePercent)
+                    Text(label,style=QuietTheme.typography.metadata,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    var sliderEditing by remember {mutableStateOf(false)}
+                    DisposableEffect(viewModel) { onDispose {
+                        if(sliderEditing) viewModel.endContinuousEdit("print-scale",false)
+                    } }
+                    Slider(value=state.options.scalePercent.toFloat(),onValueChange={
+                        if(!sliderEditing) {viewModel.beginContinuousEdit("print-scale");sliderEditing=true}
+                        viewModel.edit(state.options.copy(scalePercent=it.roundToInt()))
+                    },valueRange=10f..400f,onValueChangeFinished={
+                        if(sliderEditing) {viewModel.endContinuousEdit("print-scale",true);sliderEditing=false}
+                        haptics.sliderTick()
+                    },modifier=Modifier.heightIn(min=48.dp).semantics {contentDescription=label;stateDescription=label})
+                    if(state.info?.image==true && (state.options.scale==PrintScale.ACTUAL || state.options.paper==PrintPaper.SOURCE)) {
+                        NumberField("imageDpi",state.options.imageDpi.toDouble(),state.numericDrafts["imageDpi"],stringResource(R.string.print_image_dpi),Modifier.fillMaxWidth(),viewModel::setNumericDraft)
+                    }
+                    HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                    Text(stringResource(R.string.print_margins),style=QuietTheme.typography.metadataStrong,modifier=Modifier.semantics { heading() })
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        PrintMarginPreset.entries.forEach {preset->
+                            QuietChip(state.options.margins==preset.margins,{viewModel.edit(state.options.copy(margins=preset.margins))},stringResource(preset.label))
+                        }
+                    }
+                    val m=state.options.margins
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        NumberField("marginLeft",m.left*25.4/72,state.numericDrafts["marginLeft"],stringResource(R.string.print_left_mm),Modifier.weight(1f),viewModel::setNumericDraft)
+                        NumberField("marginRight",m.right*25.4/72,state.numericDrafts["marginRight"],stringResource(R.string.print_right_mm),Modifier.weight(1f),viewModel::setNumericDraft)
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        NumberField("marginTop",m.top*25.4/72,state.numericDrafts["marginTop"],stringResource(R.string.print_top_mm),Modifier.weight(1f),viewModel::setNumericDraft)
+                        NumberField("marginBottom",m.bottom*25.4/72,state.numericDrafts["marginBottom"],stringResource(R.string.print_bottom_mm),Modifier.weight(1f),viewModel::setNumericDraft)
+                    }
+                    HorizontalDivider(color = pillars.cardBorder.copy(alpha = 0.6f))
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Text(stringResource(R.string.print_presets),Modifier.weight(1f).semantics { heading() },style=QuietTheme.typography.metadataStrong)
+                        TextButton(onClick={haptics.actionClick();presetDialog=true},modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.print_save_preset))}
+                    }
+                    state.saved.presets.forEach { preset ->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick={haptics.selectionToggle();viewModel.applyPreset(preset)},modifier=Modifier.weight(1f).heightIn(min=48.dp)) {Text(preset.name)}
+                            IconButton(onClick={haptics.secondaryAction();viewModel.deletePreset(preset.name)},modifier=Modifier.size(48.dp)) {Icon(Icons.Rounded.Close,stringResource(R.string.print_delete_preset,preset.name))}
+                        }
+                    }
+                    TextButton(onClick=::openServices,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text(stringResource(R.string.print_services))}
                 }
             }
         }
-        if(section==0) {
-            item("presets-title") {Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text(stringResource(R.string.print_presets),Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleLarge)
-                TextButton(onClick={haptics.actionClick();presetDialog=true},modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.print_save_preset))}
-            }}
-            if(state.saved.presets.isEmpty()) item {Text(stringResource(R.string.print_presets_empty),style=MaterialTheme.typography.bodyMedium)}
-            items(state.saved.presets,key={"preset-${it.name}"}) {preset -> Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                FilledTonalButton(onClick={haptics.selectionToggle();viewModel.applyPreset(preset)},modifier=Modifier.weight(1f).heightIn(min=48.dp)) {Text(preset.name)}
-                IconButton(onClick={haptics.secondaryAction();viewModel.deletePreset(preset.name)},modifier=Modifier.size(48.dp)) {Icon(Icons.Rounded.Close,stringResource(R.string.print_delete_preset,preset.name))}
-            }}
-        }
-        item("services") {
-            HorizontalDivider()
-            TextButton(onClick=::openServices,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text(stringResource(R.string.print_services))}
-            Text(stringResource(R.string.print_services_help),style=MaterialTheme.typography.bodySmall)
-        }
+    }
     }
     if(presetDialog) {
         var name by rememberSaveable {mutableStateOf("")}
@@ -328,6 +374,7 @@ import kotlin.math.roundToInt
  * drag to reorder, rotate one page a quarter turn. The range string stays the single
  * source of truth, so the numeric field and the visual selection never disagree.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun PrintPageManager(
     pages: List<PrintPage>,
@@ -435,13 +482,18 @@ internal fun PrintPageManager(
                 )
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             QuietChip(false, { onRotate(focused) }, stringResource(R.string.print_rotate_page), enabled = focused in pages.indices)
             QuietChip(false, { onSelectAll() }, stringResource(R.string.print_select_all_pages))
             Text(
                 stringResource(R.string.print_page_selected_count, selected.size, pages.size),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
         }
     }
@@ -516,7 +568,7 @@ internal fun PrintPageTile(
                 .height(100.dp)
                 .padding(4.dp)
                 .clip(QuietTheme.shapes.badge)
-                .background(Color.White),
+                .background(QuietTheme.documents.paperSurface),
             contentAlignment = Alignment.Center
         ) {
             PrintTileImage(renderThumbnail)
@@ -591,7 +643,7 @@ private fun PrintPreview(source:PrintSource,options:PrintOptions,page:PrintPage,
     val accent=MaterialTheme.colorScheme.primary
     val density=LocalDensity.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio((layout.paper.width/layout.paper.height).toFloat()).heightIn(max=600.dp).clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant)) {
+        BoxWithConstraints(Modifier.widthIn(max = 560.dp).fillMaxWidth().aspectRatio((layout.paper.width/layout.paper.height).toFloat()).clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant)) {
             val previewWidth=maxWidth;val previewHeight=maxHeight
             val widthPx=with(density) {previewWidth.toPx()};val heightPx=with(density) {previewHeight.toPx()}
             Box(Modifier.fillMaxSize()
@@ -626,7 +678,7 @@ private fun PrintPreview(source:PrintSource,options:PrintOptions,page:PrintPage,
                                 2->old.copy(right=(old.right-dx).coerceIn(0.0,(layout.paper.width-old.left-1).coerceAtLeast(0.0)))
                                 else->old.copy(bottom=(old.bottom-dy).coerceIn(0.0,(layout.paper.height-old.top-1).coerceAtLeast(0.0)))
                             };latestChange(next)
-                        }},contentAlignment=Alignment.Center) {Box(Modifier.size(12.dp).background(accent,CircleShape).border(2.dp,Color.White,CircleShape))}
+                        }},contentAlignment=Alignment.Center) {Box(Modifier.size(12.dp).background(accent,CircleShape).border(2.dp,QuietTheme.documents.paperSurface,CircleShape))}
                 }
             }
         }
@@ -650,8 +702,8 @@ private data class PreviewImage(val bitmap:Bitmap?=null,val error:Boolean=false)
         // these small previews; only unpublished renderer intermediates are explicitly recycled.
         awaitDispose {}
     }
-    Box(modifier.background(Color.White),contentAlignment=Alignment.Center) {
-        preview.bitmap?.let {Image(it.asImageBitmap(),description,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)}
+    Box(modifier.background(QuietTheme.documents.paperSurface),contentAlignment=Alignment.Center) {
+        preview.bitmap?.let {Image(it.asImageBitmap(),description,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
         if(preview.error) TextButton(onClick={retry++},modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.print_preview_retry))}
         else if(preview.bitmap==null) CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
     }

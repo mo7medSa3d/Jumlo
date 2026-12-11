@@ -63,19 +63,24 @@ internal fun PdfWatermarkPreview(
     val pageNumberPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; this.color = android.graphics.Color.rgb(102,102,102); typeface = Typeface.create("sans-serif", Typeface.NORMAL) } }
     val pageDstRect = remember { RectF() }
     val overlayDstRect = remember { RectF() }
-    val raster = remember(text, color, opacity, draft.watermarkFont) { if (text.isBlank()) null else {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            isFilterBitmap = true; textSize = 84f; typeface = Typeface.create(when(draft.watermarkFont) {"serif"->"serif";"mono"->"monospace";else->"sans-serif"}, Typeface.BOLD)
-            this.color = android.graphics.Color.parseColor(color); alpha = opacity * 255 / 100
+    val raster by produceState<WatermarkRaster?>(null, text, color, opacity, draft.watermarkFont) {
+        value = if (text.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                isFilterBitmap = true
+                textSize = 84f
+                typeface = Typeface.create(when(draft.watermarkFont) {"serif"->"serif";"mono"->"monospace";else->"sans-serif"}, Typeface.BOLD)
+                this.color = android.graphics.Color.parseColor(color)
+                alpha = opacity * 255 / 100
+            }
+            val rawWidth = paint.measureText(text)
+            if (rawWidth > 1650f) paint.textSize *= 1650f / rawWidth
+            val metrics = paint.fontMetrics
+            val image = Bitmap.createBitmap((paint.measureText(text) + 48f).toInt().coerceIn(64, 1710),
+                (metrics.descent - metrics.ascent + 36f).toInt().coerceIn(80, 220), Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(image).drawText(text, 24f, 18f - metrics.ascent, paint)
+            WatermarkRaster(image, paint.textSize)
         }
-        val rawWidth = paint.measureText(text)
-        if (rawWidth > 1650f) paint.textSize *= 1650f / rawWidth
-        val metrics = paint.fontMetrics
-        val image = Bitmap.createBitmap((paint.measureText(text) + 48f).toInt().coerceIn(64, 1710),
-            (metrics.descent - metrics.ascent + 36f).toInt().coerceIn(80, 220), Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(image).drawText(text, 24f, 18f - metrics.ascent, paint)
-        WatermarkRaster(image, paint.textSize)
-    } }
+    }
     DisposeOwnedPreviewBitmap(raster?.image)
     val latestX by rememberUpdatedState(centerX)
     val latestY by rememberUpdatedState(centerY)

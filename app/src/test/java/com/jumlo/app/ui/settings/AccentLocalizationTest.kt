@@ -11,7 +11,7 @@ import java.util.Locale
 
 class ColorSystemLocalizationTest {
     @Test fun arabicPreferenceUsesArabicSystemName() {
-        val system = ColorSystems.ALL.first { it.key == "AMETHYST" }
+        val system = ColorSystems.ALL.first { it.key == "AMBER" }
         assertEquals(system.nameAr, colorSystemLabel(system.key, AppLanguage.ARABIC))
         assertEquals(system.nameEn, colorSystemLabel(system.key, AppLanguage.ENGLISH))
     }
@@ -23,23 +23,34 @@ class ColorSystemLocalizationTest {
         }
     }
 
-    @Test fun invalidStoredSystemFallsBackToLocalizedCobalt() {
-        val cobalt = ColorSystems.ALL.first { it.key == "COBALT" }
-        assertEquals(cobalt.nameAr, colorSystemLabel("unrecognised", AppLanguage.ARABIC))
-        assertEquals(cobalt.nameEn, colorSystemLabel("unrecognised", AppLanguage.ENGLISH))
+    @Test fun invalidStoredSystemFallsBackToLocalizedIndigo() {
+        val indigo = ColorSystems.ALL.first { it.key == "INDIGO" }
+        assertEquals(indigo.nameAr, colorSystemLabel("unrecognised", AppLanguage.ARABIC))
+        assertEquals(indigo.nameEn, colorSystemLabel("unrecognised", AppLanguage.ENGLISH))
     }
 
-    @Test fun legacyKeysMigrateCleanlyToStudioSystems() {
-        assertEquals(ColorSystems.COBALT.nameEn, colorSystemLabel("SUNSET", AppLanguage.ENGLISH))
-        assertEquals(ColorSystems.EMERALD.nameEn, colorSystemLabel("LUIGI", AppLanguage.ENGLISH))
-        assertEquals(ColorSystems.SAPPHIRE.nameEn, colorSystemLabel("AURORA", AppLanguage.ENGLISH))
-        assertEquals(ColorSystems.AMETHYST.nameEn, colorSystemLabel("VIOLA", AppLanguage.ENGLISH))
+    @Test fun legacyKeysMigrateCleanlyToDeepIndigoStudioSystems() {
+        assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("COBALT", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("SUNSET", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("PINE", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.TEAL.nameEn, colorSystemLabel("EMERALD", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.TEAL.nameEn, colorSystemLabel("LUIGI", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.GRAPHITE.nameEn, colorSystemLabel("SAPPHIRE", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.GRAPHITE.nameEn, colorSystemLabel("AURORA", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.GRAPHITE.nameEn, colorSystemLabel("INK", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.AMBER.nameEn, colorSystemLabel("AMETHYST", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.AMBER.nameEn, colorSystemLabel("VIOLA", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.AMBER.nameEn, colorSystemLabel("VERMILION", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.AMBER.nameEn, colorSystemLabel("OCHRE", AppLanguage.ENGLISH))
         assertEquals(ColorSystems.DEFAULT.nameEn, colorSystemLabel("CLAY", AppLanguage.ENGLISH))
         assertEquals(ColorSystems.DEFAULT.nameEn, colorSystemLabel("#3478CC", AppLanguage.ENGLISH))
     }
 
-    @Test fun settingsDefaultToSystemLanguage() {
-        assertEquals(AppLanguage.SYSTEM, AppSettingsState().language)
+    @Test fun settingsDefaultToSystemLanguageAndIndigoWithoutDynamicColor() {
+        val defaults = AppSettingsState()
+        assertEquals(AppLanguage.SYSTEM, defaults.language)
+        assertEquals("INDIGO", defaults.colorSystem)
+        assertFalse(defaults.dynamicColorEnabled)
         assertEquals("", AppLanguage.SYSTEM.code)
         assertTrue(AppLanguage.ARABIC.isRtl)
         assertFalse(AppLanguage.ENGLISH.isRtl)
@@ -50,11 +61,11 @@ class ColorSystemLocalizationTest {
         try {
             Locale.setDefault(Locale.forLanguageTag("ar"))
             assertTrue(AppLanguage.SYSTEM.isRtl)
-            assertEquals(ColorSystems.COBALT.nameAr, colorSystemLabel("COBALT", AppLanguage.SYSTEM))
+            assertEquals(ColorSystems.INDIGO.nameAr, colorSystemLabel("INDIGO", AppLanguage.SYSTEM))
 
             Locale.setDefault(Locale.US)
             assertFalse(AppLanguage.SYSTEM.isRtl)
-            assertEquals(ColorSystems.COBALT.nameEn, colorSystemLabel("COBALT", AppLanguage.SYSTEM))
+            assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("INDIGO", AppLanguage.SYSTEM))
         } finally {
             Locale.setDefault(previous)
         }

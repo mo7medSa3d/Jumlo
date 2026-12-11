@@ -3,6 +3,7 @@ package com.jumlo.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,8 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -75,8 +79,8 @@ fun JumloNavigationBar(
     val reduced = LocalReducedMotion.current
     val showLabels = LocalDensity.current.fontScale < 1.6f
     val navTypography = QuietTheme.typography.navigation
-    val activeLabelStyle = remember(navTypography) { navTypography.copy(fontWeight = FontWeight.Bold) }
-    val inactiveLabelStyle = remember(navTypography) { navTypography.copy(fontWeight = FontWeight.Medium) }
+    // Uniform SemiBold prevents horizontal text width jumps when switching tabs.
+    val tabLabelStyle = remember(navTypography) { navTypography.copy(fontWeight = FontWeight.SemiBold) }
 
     // Crisp elevated floating capsule so scrolling tiles never smudge behind the navigation bar.
     val capsuleColor = pillars.dockSurface.copy(alpha = 0.98f)
@@ -90,8 +94,9 @@ fun JumloNavigationBar(
     Surface(
         modifier = modifier
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 10.dp)
-            .widthIn(min = 280.dp, max = 380.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .widthIn(max = 380.dp)
+            .fillMaxWidth()
             .testTag("navigation.bar"),
         shape = CircleShape,
         color = capsuleColor,
@@ -107,26 +112,27 @@ fun JumloNavigationBar(
             MainDockTabs.forEach { destination ->
                 val active = destination == selectedTab
                 val label = if (language.isRtl) destination.labelAr else destination.labelEn
+                val colorSpec = if (reduced) snap() else tween<Color>(JumloMotion.fastMs, easing = JumloMotion.atelierEase)
                 val iconScaleState = animateFloatAsState(
-                    targetValue = if (active) 1.04f else 0.94f,
-                    animationSpec = if (reduced) snap() else JumloMotion.fluidSpring(reduced),
+                    targetValue = if (active) 1.05f else 1.0f,
+                    animationSpec = JumloMotion.fluidSpring(reduced),
                     label = "nav-icon-scale-${destination.name}"
                 )
                 val interactionSource = remember { MutableInteractionSource() }
                 val tintState = animateColorAsState(
                     targetValue = if (active) pillars.activePillContent else colors.onSurfaceVariant,
-                    animationSpec = JumloMotion.fluidSpring(reduced),
+                    animationSpec = colorSpec,
                     label = "nav-tint-${destination.name}"
                 )
                 val pillBgState = animateColorAsState(
                     targetValue = if (active) activePillBg else Color.Transparent,
-                    animationSpec = JumloMotion.fluidSpring(reduced),
+                    animationSpec = colorSpec,
                     label = "nav-pill-${destination.name}"
                 )
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .clip(CircleShape)
                         .pressFeedback()
                         .drawBehind { drawRect(pillBgState.value) }
@@ -150,7 +156,7 @@ fun JumloNavigationBar(
                         destination = destination,
                         label = label,
                         showLabels = showLabels,
-                        labelStyle = if (active) activeLabelStyle else inactiveLabelStyle,
+                        labelStyle = tabLabelStyle,
                         tintState = tintState,
                         iconScaleState = iconScaleState
                     )
@@ -184,7 +190,7 @@ private fun NavigationTabContent(
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier
-                    .size(21.dp)
+                    .requiredSize(22.dp)
                     .graphicsLayer {
                         val s = iconScaleState.value
                         scaleX = s

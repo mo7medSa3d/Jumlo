@@ -246,7 +246,7 @@ fun FolderBreadcrumbBar(
                 onClick = onBackToRoot,
                 shape = CircleShape,
                 color = colors.surfaceContainer,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
@@ -270,7 +270,7 @@ fun FolderBreadcrumbBar(
                     onClick = onCreateSubfolder,
                     shape = CircleShape,
                     color = colors.surfaceContainer,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
@@ -287,7 +287,7 @@ fun FolderBreadcrumbBar(
                     onClick = onImport,
                     shape = CircleShape,
                     color = colors.primary,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
@@ -304,7 +304,7 @@ fun FolderBreadcrumbBar(
                     onClick = onToggleSearch,
                     shape = CircleShape,
                     color = colors.surfaceContainer,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
@@ -317,12 +317,12 @@ fun FolderBreadcrumbBar(
                 }
             }
             if (selecting && onSelectAll != null) {
-                TextButton(onClick = onSelectAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                TextButton(onClick = onSelectAll, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text(stringResource(R.string.redesign_select_all), style = QuietTheme.typography.metadataStrong)
                 }
             }
             if (onToggleSelect != null) {
-                TextButton(onClick = onToggleSelect, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                TextButton(onClick = onToggleSelect, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text(stringResource(if (selecting) R.string.action_cancel else R.string.ui_select_files), style = QuietTheme.typography.metadataStrong)
                 }
             }
@@ -331,7 +331,7 @@ fun FolderBreadcrumbBar(
                     onClick = onOpenFolderActions,
                     shape = CircleShape,
                     color = colors.surfaceContainer,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
@@ -441,19 +441,12 @@ fun FolderActionsSheet(
     folderOutputs: List<OutputRecord>,
     onDismiss: () -> Unit,
     onZipFolder: () -> Unit,
-    onMergePdfs: () -> Unit,
-    onImagesToPdf: () -> Unit,
-    onCompressImages: () -> Unit,
-    onShareAll: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     isLocked: Boolean = false,
     onToggleLock: (() -> Unit)? = null,
     onImportToFolder: (() -> Unit)? = null
 ) {
-    val pdfs = remember(folderOutputs) { folderOutputs.filter { it.mimeType == "application/pdf" } }
-    val images = remember(folderOutputs) { folderOutputs.filter { it.mimeType.startsWith("image/") } }
-
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = QuietTheme.shapes.heroCard,
@@ -472,6 +465,8 @@ fun FolderActionsSheet(
             Text(
                 text = folder.name,
                 style = QuietTheme.typography.sectionTitle.copy(textDirection = TextDirection.Content),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
@@ -497,43 +492,14 @@ fun FolderActionsSheet(
                     onClick = { onDismiss(); onZipFolder() }
                 )
             }
-            if (pdfs.size >= 2) {
-                SheetActionRow(
-                    icon = Icons.Rounded.MergeType,
-                    title = stringResource(R.string.files_folder_action_merge_pdf),
-                    subtitle = stringResource(R.string.files_folder_action_merge_pdf_sub, pdfs.size),
-                    onClick = { onDismiss(); onMergePdfs() }
-                )
-            }
-            if (images.isNotEmpty()) {
-                SheetActionRow(
-                    icon = Icons.Rounded.PictureAsPdf,
-                    title = stringResource(R.string.files_folder_action_images_pdf),
-                    subtitle = stringResource(R.string.files_folder_action_images_pdf_sub, images.size),
-                    onClick = { onDismiss(); onImagesToPdf() }
-                )
-                SheetActionRow(
-                    icon = Icons.Rounded.Compress,
-                    title = stringResource(R.string.files_folder_action_compress_images),
-                    subtitle = stringResource(R.string.files_folder_action_compress_images_sub, images.size),
-                    onClick = { onDismiss(); onCompressImages() }
-                )
-            }
-            if (folderOutputs.isNotEmpty()) {
-                SheetActionRow(
-                    icon = Icons.Rounded.Share,
-                    title = stringResource(R.string.files_folder_action_share_all),
-                    onClick = { onDismiss(); onShareAll() }
-                )
-            }
             if (onToggleLock != null) {
-                    SheetActionRow(
-                        icon = Icons.Rounded.Lock,
-                        title = stringResource(if (isLocked) R.string.vault_unlock_folder else R.string.vault_lock_folder),
-                        onClick = { onDismiss(); onToggleLock() }
-                    )
-                }
                 SheetActionRow(
+                    icon = Icons.Rounded.Lock,
+                    title = stringResource(if (isLocked) R.string.vault_unlock_folder else R.string.vault_lock_folder),
+                    onClick = { onDismiss(); onToggleLock() }
+                )
+            }
+            SheetActionRow(
                 icon = Icons.Rounded.Edit,
                 title = stringResource(R.string.files_folder_action_rename),
                 onClick = { onDismiss(); onRename() }
@@ -774,6 +740,7 @@ fun JumloFolderIcon(
         alpha = 1f
     )
 
+    val paperSurfaceColor = QuietTheme.documents.paperSurface.copy(alpha = 0.94f)
     val backPath = remember { Path() }
     Canvas(modifier = modifier) {
         val w = size.width
@@ -802,7 +769,7 @@ fun JumloFolderIcon(
         if (hasItems) {
             val paperTop = h * (0.27f - coverLift * 0.45f)
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.94f),
+                color = paperSurfaceColor,
                 topLeft = Offset(padX + bodyW * 0.10f, paperTop),
                 size = Size(bodyW * 0.80f, h * 0.26f),
                 cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)

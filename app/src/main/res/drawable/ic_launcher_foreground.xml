@@ -4,34 +4,34 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle depth shadow under document -->
+    <!-- Subtle paper lift shadow inside 66dp safe zone -->
     <path
-        android:fillColor="#26091024"
-        android:pathData="M39,28 H61 L76,43 V74 C76,79 72,83 67,83 H41 C36,83 32,79 32,74 V35 C32,30.5 35,28 39,28 Z" />
-    <!-- Crisp white document sheet inside 66dp safe zone -->
+        android:fillColor="#33080E2B"
+        android:pathData="M38,29 H61 L76,44 V75 C76,79.5 72.5,83 68,83 H40 C35.5,83 32,79.5 32,75 V35 C32,31.5 34.5,29 38,29 Z" />
+    <!-- Crisp paper sheet -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M39,25 H61 L76,40 V71 C76,76 72,80 67,80 H41 C36,80 32,76 32,71 V32 C32,27.5 35,25 39,25 Z" />
-    <!-- Signature mint-teal folded corner -->
+        android:pathData="M38,25 H61 L76,40 V72 C76,76.5 72.5,80 68,80 H40 C35.5,80 32,76.5 32,72 V31 C32,27.5 34.5,25 38,25 Z" />
+    <!-- Signature 45-degree Fold-Cut corner in Refined Teal -->
     <path
-        android:fillColor="#FF2DD4BF"
-        android:pathData="M61,25 V35 C61,37.8 63.2,40 66,40 H76 L61,25 Z" />
-    <!-- Bold geometric J monogram in matching cobalt -->
+        android:fillColor="#FF0F9D8A"
+        android:pathData="M61,25 V35.5 C61,38 63,40 65.5,40 H76 L61,25 Z" />
+    <!-- Architectural geometric J monogram in Deep Indigo -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#FF1D4ED8"
+        android:strokeColor="#FF3449D8"
         android:strokeWidth="6.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M58,46 V60.5 C58,66.8 53.5,70.5 47.5,70.5 C43.5,70.5 40.5,68.4 39.2,65.8" />
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#FF1D4ED8"
+        android:strokeColor="#FF3449D8"
         android:strokeWidth="5.8"
         android:strokeLineCap="round"
         android:pathData="M48,46 H65" />
-    <!-- Signature precision accent dot -->
+    <!-- Refined Teal precision dot -->
     <path
-        android:fillColor="#FF2DD4BF"
-        android:pathData="M40.5,46 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+        android:fillColor="#FF0F9D8A"
+        android:pathData="M40.5,46 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
 </vector>

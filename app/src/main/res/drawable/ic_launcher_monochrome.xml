@@ -4,32 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.8"
-        android:strokeLineJoin="round"
-        android:pathData="M39,25 H61 L76,40 V71 C76,76 72,80 67,80 H41 C36,80 32,76 32,71 V32 C32,27.5 35,25 39,25 Z" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.0"
-        android:strokeLineJoin="round"
-        android:pathData="M61,25 V35 C61,37.8 63.2,40 66,40 H76" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="6.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M58,46 V60.5 C58,66.8 53.5,70.5 47.5,70.5 C43.5,70.5 40.5,68.4 39.2,65.8" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="5.8"
-        android:strokeLineCap="round"
-        android:pathData="M48,46 H65" />
+    <!-- Monochrome Fold-Cut silhouette for Android themed icons -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M40.5,46 m-3.0,0 a3.0,3.0 0 1,0 6.0,0 a3.0,3.0 0 1,0 -6.0,0" />
+        android:fillType="evenOdd"
+        android:pathData="M38,25 H61 L76,40 V72 C76,76.5 72.5,80 68,80 H40 C35.5,80 32,76.5 32,72 V31 C32,27.5 34.5,25 38,25 Z M61,29 L72,40 H64.5 C62.5,40 61,38.5 61,36.5 Z M48,43 H65 A3,3 0 0,1 65,49 H61 V60.5 C61,68.5 55.2,73.5 47.5,73.5 C42.4,73.5 38.4,70.7 36.6,67.1 A3,3 0 1,1 42,64.4 C43,66.4 45,67.5 47.5,67.5 C51.8,67.5 55,65 55,60.5 V49 H48 A3,3 0 0,1 48,43 Z M40.5,42.6 A3.4,3.4 0 1,1 40.5,49.4 A3.4,3.4 0 1,1 40.5,42.6 Z" />
 </vector>

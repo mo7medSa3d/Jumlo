@@ -68,6 +68,7 @@ fun SettingsScreen(
     onOpenSavedFolder: () -> Unit,
     onShowGuide: () -> Unit = {},
     onOpenStorage: (() -> Unit)? = null,
+    onOpenPro: (() -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
     resetToRootEpoch: Int = 0
 ) {
@@ -77,7 +78,8 @@ fun SettingsScreen(
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val proEntitlement by viewModel.proEntitlement.collectAsStateWithLifecycle()
     val notificationEpoch by viewModel.notificationPermissionEpoch.collectAsStateWithLifecycle()
-    var proSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var localProSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val openProSheet = { if (onOpenPro != null) onOpenPro() else localProSheetOpen = true }
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var notificationsOn by remember { mutableStateOf(areNotificationsGranted(context)) }
@@ -113,16 +115,25 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { viewModel.refreshStorage() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 680.dp
+        val horizontalPad = when {
+            wide -> 24.dp
+            maxWidth < 360.dp -> 12.dp
+            else -> 16.dp
+        }
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().testTag("settings.screen"),
-            contentPadding = PaddingValues(start = if (wide) 24.dp else 20.dp, end = if (wide) 24.dp else 20.dp, top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            modifier = Modifier
+                .widthIn(max = 840.dp)
+                .fillMaxSize()
+                .align(Alignment.TopCenter)
+                .testTag("settings.screen"),
+            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = QuietTheme.spacing.listBottomBuffer + 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item("pro-banner", contentType = "pro") {
                 val pillars = QuietTheme.pillars
                 Surface(
-                    onClick = { proSheetOpen = true },
+                    onClick = openProSheet,
                     shape = QuietTheme.shapes.heroCard,
                     color = pillars.proContainer,
                     border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.50f)),
@@ -210,7 +221,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.pref_pro_gold_theme),
                             summary = stringResource(R.string.pro_badge_short),
                             icon = Icons.Rounded.AutoAwesome,
-                            onClick = { proSheetOpen = true },
+                            onClick = openProSheet,
                             modifier = Modifier.testTag("settings.proGold"),
                             iconStyle = settingsIconStyleFor("text-size", dark),
                             grouped = true
@@ -224,6 +235,16 @@ fun SettingsScreen(
                         { panel = "theme" },
                         Modifier.testTag("settings.theme"),
                         iconStyle = settingsIconStyleFor("theme", dark),
+                        grouped = true
+                    )
+                    PreferenceGroupDivider()
+                    PreferenceRow(
+                        stringResource(R.string.pref_app_color),
+                        if (settings.dynamicColorEnabled) stringResource(R.string.pref_dynamic_color) else colorSystemLabel(settings.colorSystem, settings.language),
+                        Icons.Rounded.Palette,
+                        { panel = "color" },
+                        Modifier.testTag("settings.color"),
+                        iconStyle = settingsIconStyleFor("app-color", dark),
                         grouped = true
                     )
                     PreferenceGroupDivider()
@@ -244,6 +265,40 @@ fun SettingsScreen(
                         onRequestNotifications,
                         Modifier.testTag("settings.notifications"),
                         iconStyle = settingsIconStyleFor("notifications", dark),
+                        grouped = true
+                    )
+                }
+            }
+            item("experience-heading", contentType = "heading") { PreferenceHeading(stringResource(R.string.pref_experience_section)) }
+            item("experience-group", contentType = "group") {
+                PreferenceGroup {
+                    PreferenceToggleRow(
+                        title = stringResource(R.string.pref_haptics_title),
+                        checked = settings.hapticFeedbackOnCommit,
+                        onCheckedChange = viewModel::setHapticFeedback,
+                        modifier = Modifier.testTag("settings.haptics"),
+                        icon = Icons.Rounded.Bolt,
+                        iconStyle = settingsIconStyleFor("haptics", dark),
+                        grouped = true
+                    )
+                    PreferenceGroupDivider()
+                    PreferenceToggleRow(
+                        title = stringResource(R.string.pref_sounds_title),
+                        checked = settings.soundsEnabled,
+                        onCheckedChange = viewModel::setSoundsEnabled,
+                        modifier = Modifier.testTag("settings.sounds"),
+                        icon = Icons.Rounded.Audiotrack,
+                        iconStyle = settingsIconStyleFor("sounds", dark),
+                        grouped = true
+                    )
+                    PreferenceGroupDivider()
+                    PreferenceToggleRow(
+                        title = stringResource(R.string.pref_reduce_motion_title),
+                        checked = settings.respectReducedMotion,
+                        onCheckedChange = viewModel::setRespectReducedMotion,
+                        modifier = Modifier.testTag("settings.reduceMotion"),
+                        icon = Icons.Rounded.Pause,
+                        iconStyle = settingsIconStyleFor("default", dark),
                         grouped = true
                     )
                 }
@@ -287,6 +342,21 @@ fun SettingsScreen(
         }
     }
     when (panel) {
+        "color" -> AppearanceColorPicker(
+            current = settings.colorSystem,
+            onDismiss = { panel = null },
+            onSelect = {
+                viewModel.setProGoldThemeEnabled(false)
+                viewModel.setColorSystem(it)
+                panel = null
+            },
+            language = settings.language,
+            dynamicColorEnabled = settings.dynamicColorEnabled,
+            onToggleDynamicColor = { enabled ->
+                if (enabled) viewModel.setProGoldThemeEnabled(false)
+                viewModel.setDynamicColorEnabled(enabled)
+            }
+        )
         "theme" -> {
             val currentIdx = SIMPLE_THEMES.indexOf(settings.themeMode).coerceAtLeast(0)
             ChoiceDialog(
@@ -320,17 +390,19 @@ fun SettingsScreen(
                 Text(stringResource(R.string.pref_clear)) } },
             dismissButton = { TextButton(onClick = { panel = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) } })
     }
-    LaunchedEffect(Unit) { viewModel.connectBilling() }
-    LaunchedEffect(proSheetOpen) { if (proSheetOpen) viewModel.connectBilling() }
-    if (proSheetOpen) {
-        com.jumlo.app.ui.pro.JumloProSheet(
-            entitlement = proEntitlement,
-            trialsRemaining = com.jumlo.app.data.billing.ProFeaturePolicy.remainingFreeTrials(settings.proTrialsUsed),
-            onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
-            onRestore = { viewModel.restoreProPurchases() },
-            onRetryConnect = { viewModel.connectBilling() },
-            onDismiss = { viewModel.clearBillingStatus(); proSheetOpen = false }
-        )
+    if (onOpenPro == null) {
+        LaunchedEffect(Unit) { viewModel.connectBilling() }
+        LaunchedEffect(localProSheetOpen) { if (localProSheetOpen) viewModel.connectBilling() }
+        if (localProSheetOpen) {
+            com.jumlo.app.ui.pro.JumloProSheet(
+                entitlement = proEntitlement,
+                trialsRemaining = com.jumlo.app.data.billing.ProFeaturePolicy.remainingFreeTrials(settings.proTrialsUsed),
+                onPurchase = { productId -> hostActivity?.let { viewModel.launchProPurchase(it, productId) } },
+                onRestore = { viewModel.restoreProPurchases() },
+                onRetryConnect = { viewModel.connectBilling() },
+                onDismiss = { viewModel.clearBillingStatus(); localProSheetOpen = false }
+            )
+        }
     }
 }
 

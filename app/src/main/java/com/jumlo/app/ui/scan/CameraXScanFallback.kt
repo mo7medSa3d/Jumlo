@@ -39,6 +39,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -436,11 +438,11 @@ internal fun CameraXScanFallback(
                 object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                         if (active) { haptics.captureSuccess(); pagePaths = pagePaths + file.path; busy = false }
-                        else Thread { runCatching { file.delete() } }.start()
+                        else kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { file.delete() } }
                     }
                     override fun onError(exception: ImageCaptureException) {
                         if (active) { haptics.error(); busy = false; error = true }
-                        Thread { runCatching { file.delete() } }.start()
+                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { file.delete() } }
                     }
                 }
             )
@@ -451,6 +453,7 @@ internal fun CameraXScanFallback(
     }
 
     val currentReview = reviewIndex?.takeIf { it in pagePaths.indices }
+    androidx.activity.compose.BackHandler(enabled = currentReview != null) { reviewIndex = null }
     LaunchedEffect(currentReview) { if (currentReview == null) cropTargetBitmap = null }
 
     Box(
@@ -543,8 +546,8 @@ internal fun CameraXScanFallback(
                     Surface(
                         onClick = { haptics.actionClick(); reviewIndex = null },
                         shape = CircleShape,
-                        color = Color(0xFF1C1E22),
-                        border = BorderStroke(1.dp, Color(0xFF2E3138)),
+                        color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurface,
+                        border = BorderStroke(1.dp, com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudBorder),
                         modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -552,7 +555,7 @@ internal fun CameraXScanFallback(
                         }
                     }
                     Text(
-                        text = "${currentReview + 1} / ${pagePaths.size}",
+                        text = "\u2066${currentReview + 1} / ${pagePaths.size}\u2069",
                         style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White,
                         modifier = Modifier.semantics { heading() }
@@ -569,8 +572,8 @@ internal fun CameraXScanFallback(
                             reviewIndex = null
                         },
                         shape = QuietTheme.shapes.pill,
-                        color = Color(0xFF1C1E22),
-                        border = BorderStroke(1.dp, Color(0xFF2E3138)),
+                        color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurface,
+                        border = BorderStroke(1.dp, com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudBorder),
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -665,8 +668,8 @@ internal fun CameraXScanFallback(
                             onClick = { applyReviewFilter(f) },
                             enabled = bitmap?.isRecycled == false && !busy && !externalBusy,
                             shape = QuietTheme.shapes.pill,
-                            color = if (active) MaterialTheme.colorScheme.primary else Color(0xFF1C1E22),
-                            border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else Color(0xFF2E3138))
+                            color = if (active) MaterialTheme.colorScheme.primary else com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurface,
+                            border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudBorder)
                         ) {
                             Text(
                                 text = stringResource(labelRes),
@@ -686,8 +689,8 @@ internal fun CameraXScanFallback(
                 ) {
                     Surface(
                         shape = QuietTheme.shapes.dockPill,
-                        color = Color(0xFF16181C),
-                        border = BorderStroke(1.dp, Color(0xFF2A2D34))
+                        color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurface,
+                        border = BorderStroke(1.dp, com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudBorder)
                     ) {
                         Row(
                             Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -837,6 +840,10 @@ internal fun CameraXScanFallback(
             val guideColor = Color.White.copy(alpha = 0.35f)
             val detectedLive = liveQuad
             val tapFocusPos = focusTap?.first
+            com.jumlo.app.ui.components.RegistrationMarksOverlay(
+                modifier = Modifier.matchParentSize(),
+                color = Color.White.copy(alpha = 0.55f)
+            )
             Canvas(Modifier.matchParentSize()) {
                 val frameInset = 16.dp.toPx()
                 inset(left = frameInset, right = frameInset, top = 64.dp.toPx(), bottom = 96.dp.toPx()) {
@@ -878,7 +885,7 @@ internal fun CameraXScanFallback(
                         lineTo(pts[3].x, pts[3].y)
                         close()
                     }
-                    val lockGreen = Color(0xFF22C55E)
+                    val lockGreen = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.cameraLockSuccess
                     drawPath(path = path, color = lockGreen.copy(alpha = 0.14f))
                     drawPath(
                         path = path,
@@ -892,13 +899,13 @@ internal fun CameraXScanFallback(
                 }
                 if (tapFocusPos != null) {
                     drawCircle(
-                        color = Color(0xFFFACC15),
+                        color = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.cameraLockWarning,
                         radius = 28.dp.toPx(),
                         center = tapFocusPos,
                         style = Stroke(width = 2.dp.toPx())
                     )
                     drawCircle(
-                        color = Color(0xFFFACC15).copy(alpha = 0.16f),
+                        color = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.cameraLockWarning.copy(alpha = 0.16f),
                         radius = 28.dp.toPx(),
                         center = tapFocusPos
                     )
@@ -908,8 +915,8 @@ internal fun CameraXScanFallback(
             if (detectedLive != null) {
                 Surface(
                     shape = QuietTheme.shapes.pill,
-                    color = Color(0xFF14532D).copy(alpha = 0.84f),
-                    border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.7f)),
+                    color = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.cameraLockSuccessContainer.copy(alpha = 0.84f),
+                    border = BorderStroke(1.dp, com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.cameraLockSuccess.copy(alpha = 0.7f)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
@@ -1001,6 +1008,7 @@ internal fun CameraXScanFallback(
                 ) {
                     Box(Modifier.weight(1f)) {
                         Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1014,28 +1022,29 @@ internal fun CameraXScanFallback(
                                     }
                                 },
                                 shape = QuietTheme.shapes.pill,
-                                color = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.White else Color(0xFF23252A),
-                                modifier = Modifier.heightIn(min = 44.dp)
+                                color = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.White else com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurfaceElevated,
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    val flashLabel = stringResource(
+                                        when (flashMode) {
+                                            ImageCapture.FLASH_MODE_ON -> R.string.scan_flash_on
+                                            ImageCapture.FLASH_MODE_OFF -> R.string.scan_flash_off
+                                            else -> R.string.scan_flash_auto
+                                        }
+                                    )
                                     Icon(
                                         Icons.Rounded.Bolt,
-                                        contentDescription = stringResource(R.string.studio_camera_fallback),
+                                        contentDescription = flashLabel,
                                         tint = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.Black else Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = stringResource(
-                                            when (flashMode) {
-                                                ImageCapture.FLASH_MODE_ON -> R.string.scan_flash_on
-                                                ImageCapture.FLASH_MODE_OFF -> R.string.scan_flash_off
-                                                else -> R.string.scan_flash_auto
-                                            }
-                                        ),
+                                        text = flashLabel,
                                         style = QuietTheme.typography.badge,
                                         color = if (flashMode == ImageCapture.FLASH_MODE_ON) Color.Black else Color.White
                                     )
@@ -1044,8 +1053,8 @@ internal fun CameraXScanFallback(
                             Surface(
                                 onClick = { haptics.selectionToggle(); showGrid = !showGrid },
                                 shape = CircleShape,
-                                color = if (showGrid) MaterialTheme.colorScheme.primary else Color(0xFF23252A),
-                                modifier = Modifier.size(44.dp)
+                                color = if (showGrid) MaterialTheme.colorScheme.primary else com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurfaceElevated,
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -1060,8 +1069,8 @@ internal fun CameraXScanFallback(
                                 onClick = { haptics.actionClick(); launchGallery() },
                                 enabled = initialized && !busy && !externalBusy && pagePaths.size < 100,
                                 shape = CircleShape,
-                                color = Color(0xFF23252A),
-                                modifier = Modifier.size(44.dp)
+                                color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurfaceElevated,
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -1115,7 +1124,7 @@ internal fun CameraXScanFallback(
                                     ) {
                                         Surface(
                                             shape = QuietTheme.shapes.badge,
-                                            color = Color(0xFF1C1E22),
+                                            color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurface,
                                             border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.75f)),
                                             modifier = Modifier.fillMaxSize()
                                         ) {
@@ -1144,7 +1153,7 @@ internal fun CameraXScanFallback(
                                     onClick = { haptics.actionClick(); saveAsJpegs() },
                                     enabled = !busy && !externalBusy,
                                     shape = QuietTheme.shapes.pill,
-                                    color = Color(0xFF23252A),
+                                    color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraHudSurfaceElevated,
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {

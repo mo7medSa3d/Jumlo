@@ -443,6 +443,7 @@ object OfficeDocumentReader {
         val acc = Accumulator(maxImageBytes)
         if (hasHeaders) acc.unsupported += "HEADER_FOOTER"
         if (hasFootnotes) acc.unsupported += "FOOTNOTE"
+        if (map.keys.any { it.startsWith("word/charts/") }) acc.unsupported += "CHART"
 
         var pageWidthPt = 595.0
         var pageHeightPt = 842.0
@@ -819,6 +820,7 @@ object OfficeDocumentReader {
         val shared = loadSharedStrings(zip, map)
         val dateStyles = loadDateFormats(zip, map)
         val acc = Accumulator(maxImageBytes)
+        if (map.keys.any { it.startsWith("xl/charts/") }) acc.unsupported += "CHART"
         // Sheet order from workbook.xml, resolved through workbook rels.
         val sheets = ArrayList<Pair<String, String>>()
         open(zip, map, workbook)!!.use { stream ->
@@ -957,6 +959,7 @@ object OfficeDocumentReader {
         }
         val presRels = rels(zip, map, "ppt/_rels/presentation.xml.rels")
         val acc = Accumulator(maxImageBytes)
+        if (map.keys.any { it.startsWith("ppt/charts/") }) acc.unsupported += "CHART"
         var renderedSlides = 0
         slideIds.forEach { rid ->
             checkCancel()

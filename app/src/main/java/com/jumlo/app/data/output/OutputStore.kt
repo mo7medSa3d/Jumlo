@@ -33,6 +33,7 @@ import javax.inject.Singleton
         this(context,db,publicOutputs as PublicOutputPublisher)
     private val rootDir get()=File(context.filesDir,"processing")
     private val resultsDir get()=File(rootDir,"results").apply { mkdirs() }
+    internal val scratchCacheDir: File get() = context.cacheDir
     private val trashDir get()=File(rootDir,"trash").apply { mkdirs() }
     private val trashStorage=ManagedTrashStorage(rootDir)
     private val mutations=Mutex()
@@ -196,16 +197,18 @@ import javax.inject.Singleton
         trashDir.listFiles { f -> f.isDirectory }.orEmpty().forEach { folder ->
             val legacy=File(folder,"record.json")
             if(!File(folder,"entry.properties").exists() && legacy.isFile) {
-                val record=json.decodeFromString<OutputRecord>(legacy.readText())
-                require(folder.name==record.id) { "INVALID_TRASH_RECORD" }
-                trashStorage.importLegacy(trashEntry(record))
+                runCatching {
+                    val record=json.decodeFromString<OutputRecord>(legacy.readText())
+                    require(folder.name==record.id) { "INVALID_TRASH_RECORD" }
+                    trashStorage.importLegacy(trashEntry(record))
+                }
             }
         }
     }
     private suspend fun recoverTrash() {
         migrateLegacyTrash()
         trashStorage.recover().forEach { recovered ->
-            val record=trashRecord(recovered.entry)
+            val record=runCatching { trashRecord(recovered.entry) }.getOrNull() ?: return@forEach
             if(recovered.restored) {
                 val privateRecord=record.copy(publicUri=null,publicSaveError=null)
                 db.processingDao().insertOutput(OutputEntity(record.id,record.jobId,record.itemKey,json.encodeToString(privateRecord)))
@@ -245,7 +248,7 @@ import javax.inject.Singleton
     suspend fun purgeTrashIds(outputIds:Set<String>):Int=withContext(Dispatchers.IO) { mutations.withLock {
         migrateLegacyTrash()
         val records=trashStorage.entries().associateBy { it.id }
-        outputIds.forEach { id -> records[id]?.let(::trashRecord) }
+        outputIds.forEach { id -> records[id]?.let { entry -> runCatching { trashRecord(entry) }.getOrNull() } }
         val purged=trashStorage.purge(outputIds.toSet())
         refreshTrashUnlocked();purged
     } }
@@ -255,7 +258,7 @@ import javax.inject.Singleton
         return purgeTrashIds(setOf(outputId))
     }
     private fun refreshTrashUnlocked():List<OutputRecord> {
-        val items=trashStorage.entries().map(::trashRecord).sortedByDescending { it.createdAtEpochMs }
+        val items=trashStorage.entries().mapNotNull { entry -> runCatching { trashRecord(entry) }.getOrNull() }.sortedByDescending { it.createdAtEpochMs }
         _trashed.value=items
         return items
     }

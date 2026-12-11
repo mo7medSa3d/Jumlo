@@ -95,4 +95,16 @@ class DesignAuditScreenshotsTest {
     @Test
     @Config(qualifiers = "en-rUS-w900dp-h768dp-notnight-mdpi")
     fun captureEnglishLightTablet() = captureAllTabs("en_light_tablet", AppLanguage.ENGLISH, ThemeMode.LIGHT)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-notnight-mdpi", fontScale = 2.0f)
+    fun captureEnglish200FontPhone() = captureAllTabs("en_light_200font_phone", AppLanguage.ENGLISH, ThemeMode.LIGHT)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp-notnight-mdpi")
+    fun captureSmall320Phone() = captureAllTabs("en_light_320dp_phone", AppLanguage.ENGLISH, ThemeMode.LIGHT)
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h780dp-notnight-mdpi")
+    fun captureArabic360Phone() = captureAllTabs("ar_rtl_360dp_phone", AppLanguage.ARABIC, ThemeMode.LIGHT)
 }

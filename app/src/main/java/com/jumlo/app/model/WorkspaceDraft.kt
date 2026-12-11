@@ -122,25 +122,8 @@ import kotlinx.serialization.json.Json
             }
             "img_join" -> Json.encodeToString(com.jumlo.app.data.processing.ImageJoinSettings(text1.ifBlank{"GRID2"},number(num1.ifBlank{"8"},0,500),0,converted))
             "img_bg_remove" -> {
-                val mode = when (text1.trim().uppercase()) {
-                    "WHITE" -> "WHITE"
-                    "DARK" -> "DARK"
-                    "BLUE" -> "BLUE"
-                    "STUDIO_SHADOW" -> "STUDIO_SHADOW"
-                    "STICKER" -> "STICKER"
-                    else -> "TRANSPARENT"
-                }
-                val bgOut = if ((mode == "TRANSPARENT" || mode == "STICKER") && converted.format.equals("JPEG", ignoreCase = true)) {
-                    converted.copy(format = "PNG")
-                } else {
-                    converted
-                }
-                val precision = when (text2.trim().uppercase()) {
-                    "STRICT" -> "STRICT"
-                    "SOFT_HAIR" -> "SOFT_HAIR"
-                    else -> "BALANCED"
-                }
-                Json.encodeToString(com.jumlo.app.data.processing.ImageBgRemoveSettings(mode, flag1, bgOut, precision))
+                val pngOutput = converted.copy(format = "PNG")
+                Json.encodeToString(com.jumlo.app.data.processing.ImageBgRemoveSettings("TRANSPARENT", false, pngOutput, "BALANCED"))
             }
             "file_batch_rename" -> {
                 val pattern=text1.ifBlank{"file-{n}"}

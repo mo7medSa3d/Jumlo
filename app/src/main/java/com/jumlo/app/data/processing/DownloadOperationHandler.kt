@@ -79,6 +79,7 @@ class DownloadOperationHandler @Inject constructor(
     private val secrets:EphemeralSecretStore,
     private val sessionStore:MediaSessionStore
 ):OperationHandler {
+    private val lenientJson = Json { ignoreUnknownKeys = true }
     // StreamTransfer performs redirects itself, then obtains host-scoped cookies
     // for each hop. OkHttp must not automatically forward cookies to new hosts.
     private val redirectSafeClient = client.newBuilder()
@@ -110,7 +111,7 @@ class DownloadOperationHandler @Inject constructor(
         // approved. Workspace submissions already hardcode (false, false, true),
         // so they are unaffected; jobs restored from earlier versions enforce the
         // values they were submitted with.
-        val settings=Json.decodeFromString<DownloadSettings>(request.settingsJson)
+        val settings=lenientJson.decodeFromString<DownloadSettings>(request.settingsJson)
         val secret=secrets.copy(settings.urlSecretHandle) ?: throw OperationFailure("SECRET_EXPIRED")
         try {
             val urls=String(secret).lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()

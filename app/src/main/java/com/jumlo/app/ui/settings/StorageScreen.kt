@@ -104,7 +104,7 @@ fun StorageScreen(
             }
         }
         LazyColumn(
-            Modifier.fillMaxSize().testTag("storage.screen"),
+            Modifier.widthIn(max = 840.dp).fillMaxSize().align(Alignment.TopCenter).testTag("storage.screen"),
             contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 20.dp, bottom = 20.dp + navBottom),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

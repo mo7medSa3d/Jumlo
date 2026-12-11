@@ -26,7 +26,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,7 +84,7 @@ fun JumloProSheet(
     )
     val buttonGradient = Brush.horizontalGradient(
         listOf(
-            lerp(goldPrimary, Color.White, if (isDark) 0.18f else 0.10f),
+            lerp(goldPrimary, pillars.proOnPrimary, if (isDark) 0.18f else 0.10f),
             goldPrimary
         )
     )
@@ -179,8 +182,7 @@ fun JumloProSheet(
                                         border = BorderStroke(0.75.dp, goldBorder.copy(alpha = 0.35f))
                                     ) {
                                         Text(
-                                            text = if (trialsRemaining > 0) stringResource(R.string.pro_trial_remaining, trialsRemaining)
-                                            else stringResource(R.string.pro_trial_exhausted),
+                                            text = stringResource(R.string.pro_trial_remaining, trialsRemaining),
                                             style = QuietTheme.typography.metadataStrong,
                                             color = goldOnContainer,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -380,7 +382,7 @@ fun JumloProSheet(
                                         onClick = onRestore,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 44.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("pro.restore")
                                     ) {
                                         Text(
@@ -404,8 +406,10 @@ fun JumloProSheet(
                                         softWrap = false,
                                         modifier = Modifier
                                             .clip(QuietTheme.shapes.pill)
+                                            .semantics { role = Role.Button }
                                             .clickable { showPrivacy = true }
-                                            .padding(horizontal = 10.dp, vertical = 12.dp)
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 12.dp, vertical = 14.dp)
                                     )
                                     Text(
                                         text = "·",
@@ -420,8 +424,10 @@ fun JumloProSheet(
                                         softWrap = false,
                                         modifier = Modifier
                                             .clip(QuietTheme.shapes.pill)
+                                            .semantics { role = Role.Button }
                                             .clickable { showTerms = true }
-                                            .padding(horizontal = 10.dp, vertical = 12.dp)
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 12.dp, vertical = 14.dp)
                                     )
                                 }
                             }
@@ -461,7 +467,7 @@ fun JumloProSheet(
                             .padding(8.dp)
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(CircleShape)
-                            .clickable(onClick = onDismiss)
+                            .clickable(role = Role.Button, onClick = onDismiss)
                             .testTag("pro.close"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -571,7 +577,7 @@ private fun BillingStatusBanner(
                 TextButton(
                     onClick = onRetry,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(
                         stringResource(R.string.pro_billing_retry),
@@ -634,7 +640,10 @@ private fun PlanCard(
         shape = QuietTheme.shapes.card,
         color = if (selected) selectedBg else baseBg,
         border = if (selected) BorderStroke(2.dp, pillars.proBorder) else BorderStroke(1.dp, pillars.cardBorder),
-        modifier = modifier.pressFeedback()
+        modifier = modifier.pressFeedback().semantics {
+            this.selected = selected
+            this.role = Role.RadioButton
+        }
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
@@ -657,7 +666,8 @@ private fun PlanCard(
                         style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.onSurface,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (badge != null) {
                         Surface(shape = QuietTheme.shapes.pill, color = pillars.proPrimary) {

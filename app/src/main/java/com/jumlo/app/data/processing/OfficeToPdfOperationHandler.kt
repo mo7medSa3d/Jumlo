@@ -27,6 +27,8 @@ import javax.inject.Singleton
  * closed with OFFICE_INVALID.
  */
 @Singleton class OfficeToPdfOperationHandler @Inject constructor() : OperationHandler {
+    private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
     override suspend fun execute(request: JobRequest, context: ExecutionContext): List<ItemOutcome> =
         withContext(Dispatchers.IO) {
             require(request.toolId == "office_to_pdf") { "CAPABILITY_UNAVAILABLE" }
@@ -35,7 +37,7 @@ import javax.inject.Singleton
             context.outputs.find(request.id, key)?.let {
                 return@withContext listOf(ItemOutcome(key, ItemStatus.CREATED, it.id))
             }
-            val settings = Json { ignoreUnknownKeys = true; isLenient = true }.decodeFromString<OfficeToPdfSettings>(request.settingsJson.ifBlank { "{}" })
+            val settings = lenientJson.decodeFromString<OfficeToPdfSettings>(request.settingsJson.ifBlank { "{}" })
             val source = context.sources.get(request.sourceIds.single())
             val sourceName = source.displayName
             val base = AutoOutputName.cleanBaseName(sourceName, "Document")

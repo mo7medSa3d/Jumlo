@@ -34,7 +34,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
@@ -48,6 +50,7 @@ import com.jumlo.app.ui.theme.QuietTheme
 import com.jumlo.app.ui.workspace.DisposeOwnedPreviewBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.ceil
@@ -66,9 +69,9 @@ internal fun SignaturePadSheet(
     val pillars = QuietTheme.pillars
     val inkColors = remember {
         listOf(
-            Color(0xFF0E142B) to R.string.studio_ink_black,
-            Color(0xFF2E67FF) to R.string.studio_ink_blue,
-            Color(0xFFD32F2F) to R.string.studio_ink_red
+            com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkBlack to R.string.studio_ink_black,
+            com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkBlue to R.string.studio_ink_blue,
+            com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkRed to R.string.studio_ink_red
         )
     }
     var activeColor by remember { mutableStateOf(inkColors.first().first) }
@@ -76,6 +79,8 @@ internal fun SignaturePadSheet(
     var currentStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var padSize by remember { mutableStateOf(IntSize.Zero) }
     val latestColor by rememberUpdatedState(activeColor)
+    val scope = rememberCoroutineScope()
+    var encoding by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -92,13 +97,13 @@ internal fun SignaturePadSheet(
                     inkColors.forEach { (ink, labelRes) ->
                         val inkLabel = stringResource(labelRes)
                         Box(
-                            Modifier.size(26.dp).clip(CircleShape).background(ink)
+                            Modifier.size(36.dp).clip(CircleShape).background(ink)
                                 .border(if (activeColor == ink) 2.5.dp else 1.dp, if (activeColor == ink) colors.primary else pillars.cardBorder, CircleShape)
-                                .semantics { contentDescription = inkLabel; selected = activeColor == ink }
+                                .semantics { contentDescription = inkLabel; selected = activeColor == ink; role = Role.RadioButton }
                                 .clickable { activeColor = ink }
                         )
                     }
-                    TextButton(onClick = { strokes.clear(); currentStroke = emptyList() }) {
+                    TextButton(onClick = { strokes.clear(); currentStroke = emptyList() }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.markup_clear))
                     }
                 }
@@ -108,7 +113,13 @@ internal fun SignaturePadSheet(
                     items(saved, key = { it.id }, contentType = { "saved-signature" }) { sig ->
                         val preview by produceState<Bitmap?>(null, sig.file.absolutePath) {
                             value = withContext(Dispatchers.IO) {
-                                try { BitmapFactory.decodeFile(sig.file.absolutePath) }
+                                try {
+                                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(sig.file.absolutePath, opts)
+                                    var sample = 1
+                                    while (opts.outWidth / sample > 480 || opts.outHeight / sample > 240) sample *= 2
+                                    BitmapFactory.decodeFile(sig.file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                                }
                                 catch (cancel: CancellationException) { throw cancel }
                                 catch (_: Exception) { null }
                                 catch (_: OutOfMemoryError) { null }
@@ -118,7 +129,7 @@ internal fun SignaturePadSheet(
                         Surface(
                             onClick = { onPickSaved(sig) },
                             shape = QuietTheme.shapes.card,
-                            color = Color.White,
+                            color = QuietTheme.documents.paperSurface,
                             border = BorderStroke(1.dp, pillars.cardBorder),
                             modifier = Modifier.width(124.dp).height(58.dp)
                         ) {
@@ -128,22 +139,23 @@ internal fun SignaturePadSheet(
                                     val imageBitmap = remember(readyPreview) { readyPreview.asImageBitmap() }
                                     Image(imageBitmap, stringResource(R.string.studio_use_signature), Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
                                 }
-                                IconButton(onClick = { onDeleteSaved(sig) }, modifier = Modifier.align(Alignment.TopEnd).size(24.dp)) {
-                                    Icon(Icons.Rounded.Close, stringResource(R.string.action_delete), Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+                                IconButton(onClick = { onDeleteSaved(sig) }, modifier = Modifier.align(Alignment.TopEnd).size(36.dp)) {
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.action_delete), Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                 }
             }
+            val canvasLabel = stringResource(R.string.studio_signature_pad)
             Surface(
                 shape = QuietTheme.shapes.card,
-                color = Color.White,
+                color = QuietTheme.documents.paperSurface,
                 border = BorderStroke(1.dp, pillars.cardBorder),
                 modifier = Modifier.fillMaxWidth().height(190.dp)
             ) {
                 Canvas(
-                    Modifier.fillMaxSize().onSizeChanged { padSize = it }
+                    Modifier.fillMaxSize().semantics { contentDescription = canvasLabel }.onSizeChanged { padSize = it }
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -183,7 +195,7 @@ internal fun SignaturePadSheet(
                             for (i in 1 until pts.size) {
                                 val prev = pts[i - 1]
                                 val cur = pts[i]
-                                quadraticBezierTo(prev.x, prev.y, (prev.x + cur.x) / 2f, (prev.y + cur.y) / 2f)
+                                quadraticTo(prev.x, prev.y, (prev.x + cur.x) / 2f, (prev.y + cur.y) / 2f)
                             }
                             lineTo(pts.last().x, pts.last().y)
                         }
@@ -195,10 +207,18 @@ internal fun SignaturePadSheet(
             }
             QuietPrimaryButton(
                 text = stringResource(R.string.markup_use_signature),
-                enabled = strokes.isNotEmpty() && padSize.width > 0 && padSize.height > 0,
+                enabled = !encoding && strokes.isNotEmpty() && padSize.width > 0 && padSize.height > 0,
                 onClick = {
-                    val bytes = renderTrimmedHighResSignature(strokes)
-                    if (bytes.isNotEmpty()) onSaveNew(bytes)
+                    val snapshot = strokes.map { (c, pts) -> c to pts.toList() }
+                    encoding = true
+                    scope.launch {
+                        try {
+                            val bytes = withContext(Dispatchers.Default) { renderTrimmedHighResSignature(snapshot) }
+                            if (bytes.isNotEmpty()) onSaveNew(bytes)
+                        } finally {
+                            encoding = false
+                        }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             )

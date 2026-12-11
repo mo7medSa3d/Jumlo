@@ -104,12 +104,13 @@ class MainActivity : AppCompatActivity() {
                 language = settings.language,
                 colorSystem = settings.colorSystem,
                 fontScale = settings.fontScale,
-                isProGold = proEntitlement.isPro && settings.proGoldThemeEnabled
+                isProGold = proEntitlement.isPro && settings.proGoldThemeEnabled,
+                dynamicColor = settings.dynamicColorEnabled
             ) {
                 CompositionLocalProvider(
                     LocalAppHapticsEnabled provides settings.hapticFeedbackOnCommit,
                     LocalHapticIntensity provides settings.hapticIntensity,
-                    LocalAppSoundsEnabled provides true,
+                    LocalAppSoundsEnabled provides settings.soundsEnabled,
                     LocalUiSoundPlayer provides sound,
                     LocalReducedMotion provides (systemReduced || settings.respectReducedMotion)
                 ) {

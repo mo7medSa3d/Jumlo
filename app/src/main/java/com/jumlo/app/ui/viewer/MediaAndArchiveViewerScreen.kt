@@ -26,6 +26,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.jumlo.app.R
+import com.jumlo.app.core.ResourceBudgetPolicy
 import com.jumlo.app.data.office.DocumentViewerKind
 import com.jumlo.app.ui.components.QuietPrimaryButton
 import com.jumlo.app.ui.components.QuietTonalButton
@@ -61,7 +66,7 @@ private fun formatDurationMs(ms: Int): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val min = totalSec / 60
     val sec = totalSec % 60
-    return String.format(Locale.ROOT, "%02d:%02d", min, sec)
+    return "\u2066" + String.format(Locale.ROOT, "%02d:%02d", min, sec) + "\u2069"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,7 +91,8 @@ fun MediaAndArchiveViewerScreen(
                         text = title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = QuietTheme.typography.sectionTitle.copy(textDirection = TextDirection.Content)
+                        style = QuietTheme.typography.sectionTitle.copy(textDirection = TextDirection.Content),
+                        modifier = Modifier.semantics { heading() }
                     )
                 },
                 navigationIcon = {
@@ -192,7 +198,6 @@ private fun ImageInAppViewer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -356,7 +361,7 @@ private fun AudioInAppPlayer(uri: String, title: String) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = null,
+                                contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_resume),
                                 tint = colors.onPrimary,
                                 modifier = Modifier.size(32.dp)
                             )
@@ -445,6 +450,7 @@ private fun ZipArchiveInspector(uri: String, onExtractZip: (() -> Unit)?) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val list = mutableListOf<ZipPreviewEntry>()
+                if (context.cacheDir.usableSpace < ResourceBudgetPolicy.minFreeBytes) error("LOW_STORAGE")
                 val tmp = File.createTempFile("zip-inspect-", ".zip", context.cacheDir)
                 try {
                     val input = context.contentResolver.openInputStream(Uri.parse(uri))
@@ -537,7 +543,6 @@ private fun ZipArchiveInspector(uri: String, onExtractZip: (() -> Unit)?) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 QuietPrimaryButton(

@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.Role
 import com.jumlo.app.ui.icons.Icons
 import com.jumlo.app.ui.icons.automirrored.rounded.NavigateBefore
@@ -75,7 +77,7 @@ private val VISUAL_PAGE_SELECTION_TOOLS = setOf("pdf_04","pdf_05","pdf_06","pdf_
 private val PDF_OVERLAY_TOOLS = setOf("pdf_signature","pdf_stamp")
 private val MULTI_SOURCE_MINIMUM_TOOLS = setOf("pdf_03","pdf_signature","img_join")
 private val ZIP_MIME_TYPES = setOf("application/zip","application/x-zip-compressed")
-private val PRESET_SUPPORTED_TOOLS = setOf("pdf_compress","pdf_02","pdf_07","pdf_stamp","img_01","img_02","img_04","img_bg_remove","img_watermark")
+private val PRESET_SUPPORTED_TOOLS = setOf("pdf_compress","pdf_02","pdf_07","pdf_stamp","img_01","img_02","img_04","img_watermark")
 private val DEDICATED_PREVIEW_TOOLS = setOf("img_01","img_03","img_02","img_04","img_join","img_watermark","pdf_crop","pdf_signature","pdf_stamp","pdf_02","pdf_ocr")
 private val SINGLE_PDF_EDITOR_TOOLS = setOf("pdf_04", "pdf_05", "pdf_06")
 private val GEOMETRY_EDITOR_TOOLS = setOf("img_03","img_04","pdf_crop","pdf_privacy_redact")
@@ -235,9 +237,15 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
     Column(Modifier.fillMaxSize().imePadding()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 680.dp
+            val compactInputs = maxWidth < 360.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+            val workspaceHorizontalPad = when {
+                wide -> 24.dp
+                maxWidth < 360.dp -> 14.dp
+                else -> 20.dp
+            }
             LazyColumn(
                 Modifier.fillMaxSize().testTag("workspace.scroll"),
-                contentPadding = PaddingValues(horizontal = if (wide) 24.dp else 20.dp, vertical = 20.dp),
+                contentPadding = PaddingValues(horizontal = workspaceHorizontalPad, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
             if(!CapabilityRegistry.enabled(tool)) item(key="tool-unavailable",contentType="notice") {Text(stringResource(R.string.ui_tool_unavailable),color=MaterialTheme.colorScheme.error,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite })}
@@ -271,11 +279,11 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 }
                 if(queue.isEmpty()) {
                     item(key="empty-inputs",contentType="state-card") {
-                        QuietStateCard(
-                            stringResource(emptyTitleRes),
-                            stringResource(emptyBodyRes),
-                            stringResource(if (inputSpec.kind == ToolInputKind.IMAGES) R.string.import_photo_gallery else filesBtnRes),
-                            if (inputSpec.kind == ToolInputKind.IMAGES) onPhotos else onImport
+                        FoldCutEmptyState(
+                            title = stringResource(emptyTitleRes),
+                            subtitle = stringResource(emptyBodyRes),
+                            actionLabel = stringResource(if (inputSpec.kind == ToolInputKind.IMAGES) R.string.import_photo_gallery else filesBtnRes),
+                            onAction = if (inputSpec.kind == ToolInputKind.IMAGES) onPhotos else onImport
                         )
                     }
                     if(inputSpec.showPhotoGallery) {
@@ -342,14 +350,26 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                     }
                 } else {
                     item(key="inputs",contentType="action-row") {
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            if(inputSpec.kind == ToolInputKind.IMAGES) {
-                                QuietTonalButton(stringResource(R.string.import_photo_gallery),onPhotos,Modifier.weight(1f))
-                                QuietTonalButton(stringResource(filesBtnRes),onImport,Modifier.weight(1f))
-                            } else {
-                                QuietTonalButton(stringResource(filesBtnRes),onImport,Modifier.weight(1f))
-                                if(inputSpec.showPhotoGallery)
+                        if (compactInputs && (inputSpec.kind == ToolInputKind.IMAGES || inputSpec.showPhotoGallery)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if(inputSpec.kind == ToolInputKind.IMAGES) {
+                                    QuietTonalButton(stringResource(R.string.import_photo_gallery), onPhotos, Modifier.fillMaxWidth())
+                                    QuietTonalButton(stringResource(filesBtnRes), onImport, Modifier.fillMaxWidth())
+                                } else {
+                                    QuietTonalButton(stringResource(filesBtnRes), onImport, Modifier.fillMaxWidth())
+                                    QuietTonalButton(stringResource(R.string.import_photo_gallery), onPhotos, Modifier.fillMaxWidth())
+                                }
+                            }
+                        } else {
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                if(inputSpec.kind == ToolInputKind.IMAGES) {
                                     QuietTonalButton(stringResource(R.string.import_photo_gallery),onPhotos,Modifier.weight(1f))
+                                    QuietTonalButton(stringResource(filesBtnRes),onImport,Modifier.weight(1f))
+                                } else {
+                                    QuietTonalButton(stringResource(filesBtnRes),onImport,Modifier.weight(1f))
+                                    if(inputSpec.showPhotoGallery)
+                                        QuietTonalButton(stringResource(R.string.import_photo_gallery),onPhotos,Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -416,15 +436,11 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                         sourceId = queue.single().id,
                         onExport = onExecute,
                         exportEnabled = ready,
-                        selectedScript = form.text1.ifBlank { "AUTO" },
-                        onSelectScript = { s -> vm.updateForm { it.copy(text1 = s) } },
+
                         proAllowed = proAllowed,
                         onOpenPro = onOpenPro,
                         onTrialConsumed = { if (!proEntitlement.isPro) vm.recordProTrialUse() }
                     )
-                }
-                if(tool=="office_to_pdf" && queue.isNotEmpty() && !inputMismatch) item(key="office-scope-note",contentType="notice") {
-                    Text(stringResource(R.string.rebuild_office_note), style=QuietTheme.typography.metadata, color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if(queue.isNotEmpty() && tool in PRIMARY_FIELDS_TOOLS) item(key="primary-tool-settings",contentType="settings") {
                     WorkspaceFields(form,vm::updateForm)
@@ -452,7 +468,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 }
             } else item(key="url",contentType="url-input") {
                 val clipboard=LocalClipboardManager.current
-                TextField(urls,vm::setUrls,label={Text(stringResource(if(tool=="dl_03") R.string.workspace_direct_urls_batch else R.string.workspace_direct_url_single))},modifier=Modifier.fillMaxWidth(),shape=QuietTheme.shapes.card,colors=borderlessFieldColors(),minLines=if(tool=="dl_03") 4 else 2,textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),trailingIcon={IconButton(onClick={
+                TextField(urls,vm::setUrls,label={Text(stringResource(if(tool=="dl_03") R.string.workspace_direct_urls_batch else R.string.workspace_direct_url_single))},isError=settingsError!=null,modifier=Modifier.fillMaxWidth(),shape=QuietTheme.shapes.card,colors=borderlessFieldColors(),minLines=if(tool=="dl_03") 4 else 2,textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),trailingIcon={IconButton(onClick={
                     try {
                         val pasted=clipboard.getText()?.text?.takeIf {it.isNotBlank()}
                         if(pasted==null) vm.notifyMessage("CLIPBOARD_EMPTY") else vm.setUrls(pasted)
@@ -482,7 +498,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                 Text(stringResource(R.string.rebuild_download_privacy),style=QuietTheme.typography.metadata)
             }
             if(!viewer) {
-                val hasMessages = tool=="file_batch_rename" || inputMismatch || settingsError!=null || (tool=="pdf_03" && queue.size==1)
+                val hasMessages = tool=="file_batch_rename" || inputMismatch || settingsError!=null
                 if(hasMessages) item(key="essential-settings",contentType="messages") {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         if(tool=="file_batch_rename") {
@@ -492,7 +508,6 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                         }
                         if(inputMismatch) Text(stringResource(R.string.msg_file_type),color=MaterialTheme.colorScheme.error,style=QuietTheme.typography.metadata,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         settingsError?.let {Text(stringResource(userMessageResource(it)),color=MaterialTheme.colorScheme.error,style=QuietTheme.typography.metadata,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite })}
-                        if(tool=="pdf_03" && queue.size==1) Text(stringResource(R.string.ui_merge_minimum),color=MaterialTheme.colorScheme.error,style=QuietTheme.typography.metadata,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }
             }
@@ -506,6 +521,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
                         val blockingHintRes = if (!ready && !busy && queue.isNotEmpty() && !inputMismatch && settingsError == null) {
                             when {
                                 !countValid && tool == "pdf_signature" -> R.string.workspace_hint_signature_required
+                                tool == "pdf_signature" && countValid && form.signaturePlacements.isEmpty() -> R.string.workspace_hint_signature_required
                                 !countValid && minimum >= 2 -> R.string.workspace_hint_need_two_sources
                                 (tool == "pdf_protect" || tool == "file_encrypted_zip") && form.secret1.isEmpty() -> R.string.workspace_hint_password_required
                                 tool == "pdf_05" && form.flag2 && form.pages.isBlank() -> R.string.workspace_hint_split_pages_required
@@ -590,7 +606,18 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
             }
         }
     }
-    previewId?.let {id->AlertDialog(onDismissRequest={previewId=null},title={Text(stringResource(R.string.dialog_preview_title),modifier=Modifier.semantics { heading() })},text={InputPreview(vm,id,reduceMotion,isFullViewer=true)},confirmButton={TextButton(onClick={previewId=null},modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.action_close))}})}
+    previewId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { previewId = null },
+            title = { Text(stringResource(R.string.dialog_preview_title), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Box(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    InputPreview(vm, id, reduceMotion, isFullViewer = true)
+                }
+            },
+            confirmButton = { TextButton(onClick = { previewId = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_close)) } }
+        )
+    }
     if(renamePreviewOpen && proposedNames!=null && proposedNames.size==queue.size) AlertDialog(
         onDismissRequest={renamePreviewOpen=false},
         title={Text(stringResource(R.string.ui_rename_preview_title),modifier=Modifier.semantics { heading() })},
@@ -862,7 +889,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
         textStyle=if(ltrValue) LocalTextStyle.current.copy(textDirection=TextDirection.Ltr) else LocalTextStyle.current,
         keyboardOptions=KeyboardOptions(keyboardType=when{numeric->KeyboardType.Decimal;secret->KeyboardType.Password;else->KeyboardType.Text}),
         trailingIcon=if(secret) ({ IconButton(onClick={revealed=!revealed},modifier=Modifier.size(48.dp)) {
-            Icon(Icons.Rounded.Visibility,stringResource(if(revealed) R.string.studio_password_hide else R.string.studio_password_show))
+            Icon(Icons.Rounded.Visibility,stringResource(if(revealed) R.string.studio_password_hide else R.string.studio_password_show), tint=if(revealed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         } }) else null,
         visualTransformation=if(secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None)
     if(secret && value.isNotEmpty()) {
@@ -898,150 +925,35 @@ internal fun passwordStrength(value:String):Int = when {
 @Composable private fun WorkspaceFields(f:WorkspaceDraft,edit:((WorkspaceDraft)->WorkspaceDraft)->Unit) {
     QuietCard {
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(f.toolId.startsWith("img_")) {
-                Options(stringResource(R.string.field_output_format),listOf("JPEG","PNG","WEBP"),f.format) { value->edit {it.copy(format=value)} }
-                if(f.format!="PNG") InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(f.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
-                PresetChipsRow(listOf("converted_","IMG_","Photo_"),f.prefix,{value->edit {it.copy(prefix=value)}})
-                Field(stringResource(R.string.field_output_prefix),f.prefix,{value->edit {it.copy(prefix=value)}})
-                Text(stringResource(R.string.field_image_policy_note),style=QuietTheme.typography.metadata)
-            }
             when(f.toolId) {
-                "img_02" -> {
-                    if(f.percentage.isBlank() && f.longestEdge.isBlank()) {
-                        InteractiveIntSlider(stringResource(R.string.field_target_width),draftNumber(f.width,1600),1,8192,1600) {v->edit {it.copy(width=v.toString())}}
-                        InteractiveIntSlider(stringResource(R.string.field_target_height),draftNumber(f.height,1600),1,8192,1600) {v->edit {it.copy(height=v.toString())}}
-                    }
-                    InteractiveIntSlider(stringResource(R.string.field_percentage_opt),draftNumber(f.percentage,100),1,400,100) {v->edit {it.copy(percentage=v.toString(),longestEdge="")}}
-                    InteractiveIntSlider(stringResource(R.string.field_longest_edge_opt),draftNumber(f.longestEdge,1920),64,8192,1920) {v->edit {it.copy(longestEdge=v.toString(),percentage="")}}
-                    LabeledOptions(
-                        label=stringResource(R.string.field_fit_strategy),
-                        options=listOf(
-                            "FIT" to stringResource(R.string.ui_fit_contain),
-                            "FILL" to stringResource(R.string.ui_fit_cover),
-                            "PAD" to stringResource(R.string.ui_fit_pad),
-                            "STRETCH" to stringResource(R.string.ui_fit_stretch)
-                        ),
-                        selected=f.fit
-                    ) {v->edit {it.copy(fit=v)}}
-                    Toggle(stringResource(R.string.field_allow_upscaling),f.allowUpscaling) {v->edit {it.copy(allowUpscaling=v)}}
-                }
-                "img_03","img_04" -> {
-                    Text(stringResource(R.string.field_crop_hint),style=QuietTheme.typography.metadata)
-                    Options(stringResource(R.string.field_clockwise_rotation),listOf("0","90","180","270"),(f.turns*90).toString()) {v->edit {it.copy(turns=v.toInt()/90)}}
-                    Toggle(stringResource(R.string.field_flip_horizontal),f.flipX) {v->edit {it.copy(flipX=v)}};Toggle(stringResource(R.string.field_flip_vertical),f.flipY) {v->edit {it.copy(flipY=v)}}
-                }
-                "pdf_02" -> {
-                    LabeledOptions(
-                        label=stringResource(R.string.jumlo_paper_mode),
-                        options=listOf(
-                            "AUTO" to stringResource(R.string.ui_orient_auto),
-                            "A4" to "A4", "LETTER" to "Letter",
-                            "CUSTOM" to stringResource(R.string.jumlo_custom_paper)
-                        ),selected=f.paperMode
-                    ) { mode -> edit {it.copy(paperMode=mode)} }
-                    if(f.paperMode == "CUSTOM") {
-                        InteractiveIntSlider(stringResource(R.string.field_paper_width),draftNumber(f.paperWidth,595),72,1440,595) {v->edit {it.copy(paperWidth=v.toString())}}
-                        InteractiveIntSlider(stringResource(R.string.field_paper_height),draftNumber(f.paperHeight,842),72,1440,842) {v->edit {it.copy(paperHeight=v.toString())}}
-                    }
-                    InteractiveIntSlider(stringResource(R.string.field_margin_mm),draftNumber(f.margin,10),0,100,10) {v->edit {it.copy(margin=v.toString())}}
-                    LabeledOptions(
-                        label=stringResource(R.string.field_orientation),
-                        options=listOf(
-                            "AUTO" to stringResource(R.string.ui_orient_auto),
-                            "PORTRAIT" to stringResource(R.string.ui_orient_portrait),
-                            "LANDSCAPE" to stringResource(R.string.ui_orient_landscape)
-                        ),
-                        selected=f.orientation
-                    ) {v->edit {it.copy(orientation=v)}}
-                    Toggle(stringResource(R.string.field_fill_page),f.fill) {v->edit {it.copy(fill=v)}}
-                    Toggle(stringResource(R.string.field_keep_original_quality), f.flag1) { v ->
-                        edit { it.copy(flag1 = v, quality = if (v) "100" else "85") }
-                    }
-                }
-                "pdf_07","pdf_long_image" -> {
-                    PageSelectionSummary(f.pages,R.string.ui_pages_selection_title,true)
-                    if (f.toolId == "pdf_07") {
-                        Toggle(stringResource(R.string.field_keep_original_quality), f.flag1) { v ->
-                            edit {
-                                if (v) it.copy(flag1 = true, format = "PNG", quality = "100", dpi = "300")
-                                else it.copy(flag1 = false)
-                            }
-                        }
-                    }
-                    val defaultDpi = if(f.toolId=="pdf_long_image") 300 else 200
-                    val defaultQ = if(f.toolId=="pdf_long_image") 100 else 85
-                    InteractiveIntSlider(stringResource(R.string.field_dpi),draftNumber(f.dpi,defaultDpi),36,600,defaultDpi) {v->edit {it.copy(dpi=v.toString())}}
-                    Options(stringResource(R.string.field_output_format),listOf("PNG","JPEG"),f.format) {v->edit {it.copy(format=v)}}
-                    if(f.format=="JPEG") InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(f.quality,defaultQ),1,100,defaultQ) {v->edit {it.copy(quality=v.toString())}}
-                    if(f.toolId=="pdf_long_image") Toggle(stringResource(R.string.s10_keep_original_image_quality),f.flag1) {v->edit {it.copy(flag1=v)}}
-                    Toggle(stringResource(R.string.field_grayscale),f.grayscale) {v->edit {it.copy(grayscale=v)}}
-                    Text(stringResource(R.string.field_raster_note),style=QuietTheme.typography.metadata)
-                }
                 "file_07" -> {
                     PresetChoices(stringResource(R.string.field_zip_level),listOf(
                         "0" to R.string.interactive_zip_store,"1" to R.string.interactive_zip_fast,
                         "6" to R.string.interactive_zip_balanced,"9" to R.string.interactive_zip_maximum),f.zipLevel) {v->edit {it.copy(zipLevel=v)}}
-                    InteractiveIntSlider(stringResource(R.string.field_zip_level),draftNumber(f.zipLevel,6),0,9,6) {v->edit {it.copy(zipLevel=v.toString())}}
                     Field(stringResource(R.string.s10_zip_optional_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true)
-                    Text(stringResource(R.string.interactive_zip_note),style=QuietTheme.typography.metadata)
+                    AdvancedOptionsSection {
+                        InteractiveIntSlider(stringResource(R.string.field_zip_level),draftNumber(f.zipLevel,6),0,9,6) {v->edit {it.copy(zipLevel=v.toString())}}
+                        Text(stringResource(R.string.interactive_zip_note),style=QuietTheme.typography.metadata)
+                    }
                 }
                 "file_08" -> {
                     Field(stringResource(R.string.s10_zip_optional_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true)
                     Text(stringResource(R.string.field_zip_extract_note),style=QuietTheme.typography.metadata)
                 }
-                "pdf_03" -> { Text(stringResource(R.string.field_merge_note),style=QuietTheme.typography.metadata) }
-                "pdf_05" -> {
-                    val extractSingle = f.text4 == "EXTRACT_SINGLE"
-                    LabeledOptions(
-                        label=stringResource(R.string.p2_pdf_split_mode_label),
-                        options=listOf(
-                            "SPLIT" to stringResource(R.string.p2_pdf_split_mode_split),
-                            "EXTRACT_SINGLE" to stringResource(R.string.p2_pdf_split_mode_extract)
-                        ),
-                        selected=if(extractSingle) "EXTRACT_SINGLE" else "SPLIT"
-                    ) {v->
-                        if(v=="EXTRACT_SINGLE") edit {it.copy(text4="EXTRACT_SINGLE",flag1=false,flag2=false)}
-                        else edit {it.copy(text4="")}
-                    }
-                    if(extractSingle) {
-                        PageSelectionSummary(f.pages,R.string.ui_pages_selection_title,true)
-                    } else {
-                        Toggle(stringResource(R.string.field_split_every_n),f.flag1) {v->edit {it.copy(flag1=v,text4="")}}
-                        if(f.flag1) InteractiveIntSlider(stringResource(R.string.field_pages_per_part),draftNumber(f.num1,1),1,1000,1) {v->edit {it.copy(num1=v.toString())}}
-                        else PageSelectionSummary(f.pages,if(f.flag2) R.string.jumlo_split_markers else R.string.ui_pages_selection_title,!f.flag2)
-                    }
-                }
-                "pdf_06" -> { PageSelectionSummary(f.pages,R.string.ui_pages_selection_title,true) }
-                "pdf_04" -> { Text(stringResource(R.string.ui_pages_edit_visual),style=QuietTheme.typography.metadata); Options(stringResource(R.string.field_rotate_degrees),listOf("0","90","180","270"),f.num1) {v->edit {it.copy(num1=v,pageEdits=emptyList())}} }
-                "pdf_crop" -> { PageSelectionSummary(f.pages,R.string.ui_pages_selection_title,true); Text(stringResource(R.string.field_crop_hint),style=QuietTheme.typography.metadata) }
                 "pdf_nup" -> {
                     Options(stringResource(R.string.field_nup_count), listOf("2", "4"), f.num1.ifBlank { "2" }) { v -> edit { it.copy(num1 = v) } }
-                    InteractiveIntSlider(stringResource(R.string.field_nup_col_gap), draftNumber(f.num2, 10), 0, 36, 10) { v -> edit { it.copy(num2 = v.toString()) } }
-                    if (f.num1 == "4") {
-                        InteractiveIntSlider(stringResource(R.string.field_nup_row_gap), draftNumber(f.num3, 10), 0, 36, 10) { v -> edit { it.copy(num3 = v.toString()) } }
+                    AdvancedOptionsSection {
+                        InteractiveIntSlider(stringResource(R.string.field_nup_col_gap), draftNumber(f.num2, 10), 0, 36, 10) { v -> edit { it.copy(num2 = v.toString()) } }
+                        if (f.num1 == "4") {
+                            InteractiveIntSlider(stringResource(R.string.field_nup_row_gap), draftNumber(f.num3, 10), 0, 36, 10) { v -> edit { it.copy(num3 = v.toString()) } }
+                        }
+                        Toggle(stringResource(R.string.field_grayscale), f.grayscale) { v -> edit { it.copy(grayscale = v) } }
                     }
-                    Toggle(stringResource(R.string.field_grayscale), f.grayscale) { v -> edit { it.copy(grayscale = v) } }
                 }
                 "pdf_privacy_redact" -> {
                     PageSelectionSummary(f.pages, R.string.ui_pages_selection_title, true)
                     Toggle(stringResource(R.string.field_redact_white), f.flag1) { v -> edit { it.copy(flag1 = v) } }
                 }
-                "pdf_compress" -> {
-                    val quality = f.quality.toIntOrNull() ?: 52
-                    val strength = (((95 - quality.coerceIn(8, 95)) * 99.0 / 87.0).toInt() + 1).coerceIn(1, 100)
-                    val sliderLabel = stringResource(R.string.field_compress_slider, strength)
-                    InteractiveIntSlider(sliderLabel, strength, 1, 100, 50) { v ->
-                        val targetDpi = (300 - ((v - 1) * 264.0 / 99.0)).toInt().coerceIn(36, 300)
-                        val targetQuality = (95 - ((v - 1) * 87.0 / 99.0)).toInt().coerceIn(8, 95)
-                        edit { it.copy(num1 = targetDpi.toString(), quality = targetQuality.toString(), num2 = "") }
-                    }
-                    Text(stringResource(R.string.field_compress_note), style = QuietTheme.typography.metadata)
-                }
-                "pdf_stamp" -> {
-                    ContentToolSettings(f,edit)
-                    PageSelectionSummary(f.pages,R.string.ui_pages_selection_title,true)
-                }
-                "pdf_signature" -> Text(stringResource(R.string.field_signature_note),style=QuietTheme.typography.metadata)
                 "pdf_protect" -> {
                     if (f.flag1) {
                         QuietBadge(stringResource(R.string.pdf_protect_detected_locked), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
@@ -1049,30 +961,14 @@ internal fun passwordStrength(value:String):Int = when {
                     } else {
                         Field(stringResource(R.string.field_user_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true)
                         GeneratePasswordButton {v->edit {it.copy(secret1=v)}}
-                        Text(stringResource(R.string.studio_permissions),style=QuietTheme.typography.sectionTitle,modifier=Modifier.semantics { heading() })
-                        Toggle(stringResource(R.string.studio_allow_print),f.allowPrinting) {v->edit {it.copy(allowPrinting=v)}}
-                        Toggle(stringResource(R.string.studio_allow_copy),f.allowCopy) {v->edit {it.copy(allowCopy=v)}}
-                        Toggle(stringResource(R.string.studio_allow_modify),f.allowModify) {v->edit {it.copy(allowModify=v)}}
-                        Toggle(stringResource(R.string.studio_allow_annotations),f.allowAnnotations) {v->edit {it.copy(allowAnnotations=v)}}
-                        Toggle(stringResource(R.string.studio_allow_forms),f.allowForms) {v->edit {it.copy(allowForms=v)}}
+                        AdvancedOptionsSection(title = stringResource(R.string.studio_permissions)) {
+                            Toggle(stringResource(R.string.studio_allow_print),f.allowPrinting) {v->edit {it.copy(allowPrinting=v)}}
+                            Toggle(stringResource(R.string.studio_allow_copy),f.allowCopy) {v->edit {it.copy(allowCopy=v)}}
+                            Toggle(stringResource(R.string.studio_allow_modify),f.allowModify) {v->edit {it.copy(allowModify=v)}}
+                            Toggle(stringResource(R.string.studio_allow_annotations),f.allowAnnotations) {v->edit {it.copy(allowAnnotations=v)}}
+                            Toggle(stringResource(R.string.studio_allow_forms),f.allowForms) {v->edit {it.copy(allowForms=v)}}
+                        }
                     }
-                }
-                "pdf_to_docx","pdf_to_pptx","pdf_ocr" -> PageSelectionSummary(f.pages,R.string.ui_pages_selection_title,true)
-                "img_watermark" -> {
-                    ContentToolSettings(f,edit)
-                    InteractiveIntSlider(stringResource(R.string.field_opacity_percent),draftNumber(f.num1,40),1,100,40) {v->edit {it.copy(num1=v.toString())}}
-                }
-                "img_join" -> {
-                    LabeledOptions(
-                        label=stringResource(R.string.field_layout),
-                        options=listOf(
-                            "GRID2" to stringResource(R.string.ui_layout_grid2),
-                            "HSTRIP" to stringResource(R.string.ui_layout_hstrip),
-                            "VSTRIP" to stringResource(R.string.ui_layout_vstrip)
-                        ),
-                        selected=f.text1.ifBlank{"GRID2"}
-                    ) {v->edit {it.copy(text1=v)}}
-                    InteractiveIntSlider(stringResource(R.string.field_gap_px),draftNumber(f.num1,8),0,500,8) {v->edit {it.copy(num1=v.toString())}}
                 }
                 "file_batch_rename" -> {
                     Field(stringResource(R.string.field_rename_pattern),f.text1,{v->edit {it.copy(text1=v)}},ltrValue=true)
@@ -1088,44 +984,6 @@ internal fun passwordStrength(value:String):Int = when {
                     Text(stringResource(R.string.ui_rename_copy_note),style=QuietTheme.typography.metadata)
                 }
                 "file_encrypted_zip" -> { Toggle(stringResource(R.string.tool_extract_zip),f.flag1) {v->edit {it.copy(flag1=v)}}; Field(stringResource(R.string.field_zip_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true); if(!f.flag1) GeneratePasswordButton {v->edit {it.copy(secret1=v)}}; Text(stringResource(R.string.field_encrypted_zip_note),style=QuietTheme.typography.metadata) }
-                "dl_02","dl_03" -> {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        shape = QuietTheme.shapes.card
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Download,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.nav_downloads),
-                                    style = QuietTheme.typography.metadataStrong.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Text(
-                                    text = if(f.outputName.isNotBlank() && f.outputName != "download.bin") f.outputName else stringResource(R.string.workspace_direct_url_hint),
-                                    style = QuietTheme.typography.metadata.copy(textDirection = TextDirection.Content),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
             }
             if (f.toolId !in setOf("file_08", "file_batch_rename")) {
                 HorizontalDivider(color = QuietTheme.pillars.cardBorder.copy(alpha = 0.6f))

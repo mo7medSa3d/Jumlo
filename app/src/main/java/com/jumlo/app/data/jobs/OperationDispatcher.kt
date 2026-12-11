@@ -26,7 +26,7 @@ data class ExecutionContext(val sources:SourceStore,val outputs:OutputStore,val 
     private val json = Json { ignoreUnknownKeys = true }
     override suspend fun execute(request:JobRequest,context:ExecutionContext):List<ItemOutcome> {
         if(!CapabilityRegistry.canProcess(request.toolId)) throw OperationFailure("CAPABILITY_UNAVAILABLE")
-        return if(request.toolId.startsWith("img_") || request.toolId.startsWith("pdf_")) {
+        return if(request.toolId.startsWith("img_") || request.toolId.startsWith("pdf_") || request.toolId == "office_to_pdf") {
             BitmapWorkGate.run { dispatch(request,context) }
         } else dispatch(request,context)
     }

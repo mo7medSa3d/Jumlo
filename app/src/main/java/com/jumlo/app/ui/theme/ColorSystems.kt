@@ -1,18 +1,17 @@
 package com.jumlo.app.ui.theme
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Jumlo Studio Color Systems: four modern, high-craft studio palettes anchored
-// by Cobalt — matching the Jumlo app launcher icon (#3837BC -> #8658F4 with
-// luminous mint #83F5D2 highlight) on crisp cool-neutral surfaces.
+// Jumlo Premium Indigo Studio Color Systems:
+// Four curated color systems anchored by Deep Indigo (#3449D8 / #8BA0FF)
+// and Refined Teal (#0B7D6E / #38D4BE) on cool neutral slate surfaces
+// (#F5F7FB light / #0B1220 dark), plus Royal Gold when Pro Gold look is active.
 //
-// Each system carries dedicated light and dark schemes; every text pair is
-// verified WCAG AA (>= 4.5:1) and every tool/pillar accent >= 4.5:1 on cards.
-// Error, success, and warning remain semantic constants across all systems.
-// Document ink and paper colors stay neutral so file content is never tinted.
-// Settings row icons retain their fixed semantic identity (see Color.kt).
+// Every text/container pair is WCAG 2.2 AA verified (>= 4.5:1) by scripts/check_wcag_aa.py.
+// Document ink and paper tokens live in DocumentSurfaceTokens so real paper
+// and photo content are never color-cast by the UI chrome.
 
 /** Every Material role a scheme needs, light or dark. */
 @Immutable
@@ -49,9 +48,132 @@ data class SystemScheme(
 )
 
 /**
- * One color system: a 4-stop ramp (light to deep), light and dark schemes,
- * six tool accents per mode (PDF, Images, Downloads, Files, Organize,
- * Utilities), and studio hero/splash gradient colors.
+ * Semantic tokens for document canvases, scanner camera HUDs, and neutral paper
+ * previews — kept independent of the user's UI color system so real documents
+ * and photos are never color-cast.
+ */
+@Immutable
+data class DocumentSurfaceTokens(
+    val canvasBackground: Color,
+    val paperSurface: Color,
+    val paperBorder: Color,
+    val paperInk: Color,
+    val paperInkMuted: Color,
+    val paperHeading: Color,
+    val paperCodeBackground: Color,
+    val paperTableHeader: Color,
+    val paperTableStripe: Color,
+    val cameraBackdrop: Color,
+    val cameraHudSurface: Color,
+    val cameraHudSurfaceElevated: Color,
+    val cameraHudBorder: Color,
+    val cameraLockSuccess: Color,
+    val cameraLockSuccessContainer: Color,
+    val cameraLockWarning: Color,
+    val cropperBackdrop: Color,
+    val cropperLoupeSurface: Color,
+    val inkBlack: Color,
+    val inkBlue: Color,
+    val inkRed: Color,
+    val inkPine: Color,
+    val highlighterYellow: Color,
+    val highlighterMint: Color,
+    val highlighterCoral: Color,
+    val checkerLight: Color,
+    val checkerAlt: Color,
+    val highlightFill: Color,
+    val highlightInk: Color,
+    val sepiaBackdrop: Color,
+    val sepiaPaper: Color,
+    val sepiaInk: Color,
+    val sepiaInkMuted: Color,
+    val sepiaBorder: Color,
+    val sepiaHeader: Color,
+    val sepiaStripe: Color,
+    val sepiaHighlight: Color,
+    val sepiaHighlightInk: Color,
+    val darkReaderBackdrop: Color,
+    val darkReaderPaper: Color,
+    val darkReaderInk: Color,
+    val darkReaderInkMuted: Color,
+    val darkReaderBorder: Color,
+    val darkReaderHeader: Color,
+    val darkReaderStripe: Color,
+    val darkReaderHighlight: Color,
+    val darkReaderHighlightInk: Color,
+    val mediaScrimBackdrop: Color,
+    val mediaHudPill: Color,
+    val mediaHudBorder: Color,
+    val eraserTint: Color
+)
+
+val LightDocumentSurfaceTokens = DocumentSurfaceTokens(
+    canvasBackground = Color(0xFFEAEFF6),
+    paperSurface = Color(0xFFFFFFFF),
+    paperBorder = Color(0xFFD5DCE8),
+    paperInk = Color(0xFF182235),
+    paperInkMuted = Color(0xFF58657D),
+    paperHeading = Color(0xFF14215C),
+    paperCodeBackground = Color(0xFFF1F4F9),
+    paperTableHeader = Color(0xFFE5EAF3),
+    paperTableStripe = Color(0xFFF7F9FC),
+    cameraBackdrop = Color(0xFF0B1220),
+    cameraHudSurface = Color(0xFF151F30),
+    cameraHudSurfaceElevated = Color(0xFF202E46),
+    cameraHudBorder = Color(0xFF334463),
+    cameraLockSuccess = Color(0xFF138A62),
+    cameraLockSuccessContainer = Color(0xFF0A3D2C),
+    cameraLockWarning = Color(0xFFF4B951),
+    cropperBackdrop = Color(0xFF0B1220),
+    cropperLoupeSurface = Color(0xFF151F30),
+    inkBlack = Color(0xFF182235),
+    inkBlue = Color(0xFF3449D8),
+    inkRed = Color(0xFFC93636),
+    inkPine = Color(0xFF0B7D6E),
+    highlighterYellow = Color(0xFFFDE047),
+    highlighterMint = Color(0xFF38D4BE),
+    highlighterCoral = Color(0xFFFCA5A5),
+    checkerLight = Color(0xFFFFFFFF),
+    checkerAlt = Color(0xFFE3E8F0),
+    highlightFill = Color(0xFFFFE082),
+    highlightInk = Color(0xFF1A1400),
+    sepiaBackdrop = Color(0xFFECE2CE),
+    sepiaPaper = Color(0xFFF8F1E3),
+    sepiaInk = Color(0xFF3A2E22),
+    sepiaInkMuted = Color(0xFF776652),
+    sepiaBorder = Color(0xFFDCCEB5),
+    sepiaHeader = Color(0xFFEADEC8),
+    sepiaStripe = Color(0xFFF2E8D5),
+    sepiaHighlight = Color(0xFFFFD54F),
+    sepiaHighlightInk = Color(0xFF231800),
+    darkReaderBackdrop = Color(0xFF0B1220),
+    darkReaderPaper = Color(0xFF151F30),
+    darkReaderInk = Color(0xFFF4F6FC),
+    darkReaderInkMuted = Color(0xFFA5B1C5),
+    darkReaderBorder = Color(0xFF26344B),
+    darkReaderHeader = Color(0xFF1B283E),
+    darkReaderStripe = Color(0xFF182336),
+    darkReaderHighlight = Color(0xFFFFCA28),
+    darkReaderHighlightInk = Color(0xFF171200),
+    mediaScrimBackdrop = Color(0xFF0B1220),
+    mediaHudPill = Color(0xCC151F30),
+    mediaHudBorder = Color(0x33FFFFFF),
+    eraserTint = Color(0xFFEF5350)
+)
+
+val DarkDocumentSurfaceTokens = LightDocumentSurfaceTokens.copy(
+    canvasBackground = Color(0xFF101826),
+    paperBorder = Color(0xFF2B3B54),
+    checkerLight = Color(0xFF263348),
+    checkerAlt = Color(0xFF1A2436)
+)
+
+val LocalDocumentSurfaceTokens = compositionLocalOf { LightDocumentSurfaceTokens }
+
+/**
+ * One color system: a 4-stop ramp, light and dark schemes,
+ * six tool family accents per mode (PDF, Images, Downloads, Files, Vault, Utilities),
+ * and clean splash tokens.
  */
 @Immutable
 data class ColorSystem(
@@ -79,299 +201,316 @@ data class ColorSystem(
     fun tools(dark: Boolean): List<Color> = if (dark) darkTools else lightTools
 }
 
-private val LightError = Color(0xFFC23B0A)
+private val LightError = Color(0xFFC93636)
 private val LightOnError = Color(0xFFFFFFFF)
-private val LightErrorContainer = Color(0xFFFFE8DF)
-private val LightOnErrorContainer = Color(0xFF7A2300)
-private val DarkError = Color(0xFFFF6C35)
-private val DarkOnError = Color(0xFF0E142B)
-private val DarkErrorContainer = Color(0xFF4A1806)
-private val DarkOnErrorContainer = Color(0xFFFFD6C7)
+private val LightErrorContainer = Color(0xFFFDE8E8)
+private val LightOnErrorContainer = Color(0xFF7A1818)
+private val DarkError = Color(0xFFFF7A7A)
+private val DarkOnError = Color(0xFF3B0808)
+private val DarkErrorContainer = Color(0xFF5E1717)
+private val DarkOnErrorContainer = Color(0xFFFFDADA)
 
 object ColorSystems {
-    /** Signature Jumlo palette — Electric Blue (#2E67FF), Deep Navy (#0E142B), crisp #FCFCFC light & calibrated deep slate dark. */
-    val COBALT = ColorSystem(
-        key = "COBALT", nameEn = "Cobalt", nameAr = "كوبالت",
-        taglineEn = "Electric blue", taglineAr = "أزرق ملكي",
-        ramp = listOf(Color(0xFFFAFAFA), Color(0xFF00EEBA), Color(0xFF2E67FF), Color(0xFF0E142B)),
+    /** Signature default — Deep Indigo (#3449D8) & Refined Teal (#0B7D6E) on crisp cool-slate (#F5F7FB / #0B1220). */
+    val INDIGO = ColorSystem(
+        key = "INDIGO", nameEn = "Deep Indigo", nameAr = "نيلي عميق",
+        taglineEn = "Precision indigo & slate studio", taglineAr = "نيلي عميق وتفاصيل واضحة",
+        ramp = listOf(Color(0xFFF5F7FB), Color(0xFF8BA0FF), Color(0xFF3449D8), Color(0xFF0B1220)),
         light = SystemScheme(
-            background = Color(0xFFF2F4F8), surface = Color(0xFFFFFFFF),
-            surfaceDim = Color(0xFFE6EAF2), surfaceBright = Color(0xFFFFFFFF),
-            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFE8ECF4), surfaceHigh = Color(0xFFDFE4EE),
-            surfaceHighest = Color(0xFFD5DCE8),
-            onSurface = Color(0xFF0E142B), onSurfaceVariant = Color(0xFF454D66),
-            outline = Color(0xFF8C94A8), outlineVariant = Color(0xFFDFE3EC),
-            primary = Color(0xFF2E67FF), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFE8F0FF), onPrimaryContainer = Color(0xFF0E142B),
-            secondary = Color(0xFF0E142B), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFEDF1F8), onSecondaryContainer = Color(0xFF0E142B),
-            tertiary = Color(0xFF007A79), onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFD8F7F7), onTertiaryContainer = Color(0xFF004E4E),
+            background = Color(0xFFF5F7FB), surface = Color(0xFFFFFFFF),
+            surfaceDim = Color(0xFFE5E9F2), surfaceBright = Color(0xFFFFFFFF),
+            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFAFBFD),
+            surfaceContainer = Color(0xFFEDF1F7), surfaceHigh = Color(0xFFE3E8F0),
+            surfaceHighest = Color(0xFFD7DFEC),
+            onSurface = Color(0xFF182235), onSurfaceVariant = Color(0xFF58657D),
+            outline = Color(0xFF6C7A93), outlineVariant = Color(0xFFE3E8F0),
+            primary = Color(0xFF3449D8), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFE5E9FC), onPrimaryContainer = Color(0xFF1C2A8A),
+            secondary = Color(0xFF0B7D6E), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFD9F4EE), onSecondaryContainer = Color(0xFF074A41),
+            tertiary = Color(0xFF2D3E5E), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFE5EBF5), onTertiaryContainer = Color(0xFF182235),
             error = LightError, onError = LightOnError,
             errorContainer = LightErrorContainer, onErrorContainer = LightOnErrorContainer
         ),
         dark = SystemScheme(
-            background = Color(0xFF0E1118), surface = Color(0xFF0E1118),
-            surfaceDim = Color(0xFF0A0D13), surfaceBright = Color(0xFF282E40),
-            surfaceLowest = Color(0xFF090B10), surfaceLow = Color(0xFF151924),
-            surfaceContainer = Color(0xFF1B202E), surfaceHigh = Color(0xFF222839),
-            surfaceHighest = Color(0xFF2B3246),
-            onSurface = Color(0xFFF3F6FC), onSurfaceVariant = Color(0xFFA0A8BC),
-            outline = Color(0xFF626E8C), outlineVariant = Color(0xFF2B3246),
-            primary = Color(0xFF5B8CFF), onPrimary = Color(0xFF08112A),
-            primaryContainer = Color(0xFF000E39), onPrimaryContainer = Color(0xFFB3C9FF),
-            secondary = Color(0xFFFFFFFF), onSecondary = Color(0xFF0E142B),
-            secondaryContainer = Color(0xFF162151), onSecondaryContainer = Color(0xFFFFFFFF),
-            tertiary = Color(0xFF00EEBA), onTertiary = Color(0xFF0E142B),
-            tertiaryContainer = Color(0xFF003329), onTertiaryContainer = Color(0xFF00EEBA),
+            background = Color(0xFF0B1220), surface = Color(0xFF151F30),
+            surfaceDim = Color(0xFF070C16), surfaceBright = Color(0xFF25344E),
+            surfaceLowest = Color(0xFF070C16), surfaceLow = Color(0xFF101928),
+            surfaceContainer = Color(0xFF1A263A), surfaceHigh = Color(0xFF22314A),
+            surfaceHighest = Color(0xFF2B3D5B),
+            onSurface = Color(0xFFF4F6FC), onSurfaceVariant = Color(0xFFA5B1C5),
+            outline = Color(0xFF7B8AA4), outlineVariant = Color(0xFF26344B),
+            primary = Color(0xFF8BA0FF), onPrimary = Color(0xFF0C164A),
+            primaryContainer = Color(0xFF202F7A), onPrimaryContainer = Color(0xFFE1E6FF),
+            secondary = Color(0xFF38D4BE), onSecondary = Color(0xFF052E28),
+            secondaryContainer = Color(0xFF0C453E), onSecondaryContainer = Color(0xFFCCF7F0),
+            tertiary = Color(0xFFB8C7E0), onTertiary = Color(0xFF121E33),
+            tertiaryContainer = Color(0xFF24324A), onTertiaryContainer = Color(0xFFE6EEF9),
             error = DarkError, onError = DarkOnError,
             errorContainer = DarkErrorContainer, onErrorContainer = DarkOnErrorContainer
         ),
         lightTools = listOf(
-            Color(0xFF2E67FF), Color(0xFF007A79), Color(0xFF0E142B),
-            Color(0xFF1D4ED8), Color(0xFF047857), Color(0xFFC23B0A)
+            Color(0xFF3449D8), Color(0xFF0B7D6E), Color(0xFF1C5F9E),
+            Color(0xFF2D3E5E), Color(0xFF945F10), Color(0xFF4757B8)
         ),
         darkTools = listOf(
-            Color(0xFF2B65FF), Color(0xFF00CDCC), Color(0xFF00EEBA),
-            Color(0xFF5B8CFF), Color(0xFF7CA6FF), Color(0xFFFF6C35)
+            Color(0xFF8BA0FF), Color(0xFF38D4BE), Color(0xFF6BB6FF),
+            Color(0xFFB8C7E0), Color(0xFFF4B951), Color(0xFF9EB0FF)
         ),
-        splashStart = Color(0xFF000000), splashMid = Color(0xFF0E142B), splashEnd = Color(0xFF2E67FF),
-        splashGlow1 = Color(0xFF00EEBA), splashGlow2 = Color(0xFF2E6AFF), splashOrbit = Color(0xFFE8F0FF),
-        splashLogoStart = Color(0xFF2E67FF), splashLogoEnd = Color(0xFF0E142B), splashTag = Color(0xFF00EEBA)
+        splashStart = Color(0xFF0B1220), splashMid = Color(0xFF111C35), splashEnd = Color(0xFF080D18),
+        splashGlow1 = Color(0xFF8BA0FF), splashGlow2 = Color(0xFF38D4BE), splashOrbit = Color(0xFFE5E9FC),
+        splashLogoStart = Color(0xFF21319E), splashLogoEnd = Color(0xFF131D66), splashTag = Color(0xFFC9D4FF)
     )
 
-    val EMERALD = ColorSystem(
-        key = "EMERALD", nameEn = "Emerald", nameAr = "زمردي",
-        taglineEn = "Crisp forest", taglineAr = "أخضر نقي",
-        ramp = listOf(Color(0xFFD1FAE5), Color(0xFF34D399), Color(0xFF10B981), Color(0xFF047857)),
+    /** Curated studio variant — Refined Teal (#0B7D6E / #38D4BE) paired with Deep Indigo accents. */
+    val TEAL = ColorSystem(
+        key = "TEAL", nameEn = "Refined Teal", nameAr = "زمردي هادئ",
+        taglineEn = "Calm teal & crisp slate", taglineAr = "أزرق مخضر هادئ وعصري",
+        ramp = listOf(Color(0xFFF4F8F8), Color(0xFF38D4BE), Color(0xFF0B7D6E), Color(0xFF0A1417)),
         light = SystemScheme(
-            background = Color(0xFFF3F7F5), surface = Color(0xFFFFFFFF),
-            surfaceDim = Color(0xFFE7EFEA), surfaceBright = Color(0xFFFFFFFF),
-            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFE8F1EC), surfaceHigh = Color(0xFFDCEAE2),
-            surfaceHighest = Color(0xFFCEE0D6),
-            onSurface = Color(0xFF0F1D17), onSurfaceVariant = Color(0xFF3F574C),
-            outline = Color(0xFF5A7569), outlineVariant = Color(0xFFCFE0D7),
-            primary = Color(0xFF047857), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFD1FAE5), onPrimaryContainer = Color(0xFF064E3B),
-            secondary = Color(0xFF0F766E), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFCCFBF1), onSecondaryContainer = Color(0xFF115E59),
-            tertiary = Color(0xFF1D4ED8), onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFDBEAFE), onTertiaryContainer = Color(0xFF1E3A8A),
+            background = Color(0xFFF4F8F8), surface = Color(0xFFFFFFFF),
+            surfaceDim = Color(0xFFE2ECEC), surfaceBright = Color(0xFFFFFFFF),
+            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFF9FCFC),
+            surfaceContainer = Color(0xFFE8F0F0), surfaceHigh = Color(0xFFDEE8E9),
+            surfaceHighest = Color(0xFFD2E0E2),
+            onSurface = Color(0xFF132326), onSurfaceVariant = Color(0xFF4D6266),
+            outline = Color(0xFF637A7E), outlineVariant = Color(0xFFDAE5E6),
+            primary = Color(0xFF0B7D6E), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFD9F4EE), onPrimaryContainer = Color(0xFF06473F),
+            secondary = Color(0xFF3449D8), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFE5E9FC), onSecondaryContainer = Color(0xFF1C2A8A),
+            tertiary = Color(0xFF2A3F4D), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFE2ECF2), onTertiaryContainer = Color(0xFF14242E),
             error = LightError, onError = LightOnError,
             errorContainer = LightErrorContainer, onErrorContainer = LightOnErrorContainer
         ),
         dark = SystemScheme(
-            background = Color(0xFF09110E), surface = Color(0xFF0F1A15),
-            surfaceDim = Color(0xFF09110E), surfaceBright = Color(0xFF233C31),
-            surfaceLowest = Color(0xFF0C1511), surfaceLow = Color(0xFF14211C),
-            surfaceContainer = Color(0xFF1A2B24), surfaceHigh = Color(0xFF21352D),
-            surfaceHighest = Color(0xFF294138),
-            onSurface = Color(0xFFECFDF5), onSurfaceVariant = Color(0xFF9CB8AC),
-            outline = Color(0xFF7E9C8F), outlineVariant = Color(0xFF273C33),
-            primary = Color(0xFF34D399), onPrimary = Color(0xFF022C22),
-            primaryContainer = Color(0xFF065F46), onPrimaryContainer = Color(0xFFD1FAE5),
-            secondary = Color(0xFF5EEAD4), onSecondary = Color(0xFF042F2E),
-            secondaryContainer = Color(0xFF115E59), onSecondaryContainer = Color(0xFFCCFBF1),
-            tertiary = Color(0xFF93C5FD), onTertiary = Color(0xFF172554),
-            tertiaryContainer = Color(0xFF1E3A8A), onTertiaryContainer = Color(0xFFDBEAFE),
+            background = Color(0xFF0A1417), surface = Color(0xFF122025),
+            surfaceDim = Color(0xFF060D0F), surfaceBright = Color(0xFF233A42),
+            surfaceLowest = Color(0xFF060D0F), surfaceLow = Color(0xFF0E1A1E),
+            surfaceContainer = Color(0xFF182A30), surfaceHigh = Color(0xFF1F353C),
+            surfaceHighest = Color(0xFF274149),
+            onSurface = Color(0xFFF1F7F8), onSurfaceVariant = Color(0xFFA0B4B8),
+            outline = Color(0xFF758C91), outlineVariant = Color(0xFF22363D),
+            primary = Color(0xFF38D4BE), onPrimary = Color(0xFF052E28),
+            primaryContainer = Color(0xFF0C453E), onPrimaryContainer = Color(0xFFCCF7F0),
+            secondary = Color(0xFF8BA0FF), onSecondary = Color(0xFF0C164A),
+            secondaryContainer = Color(0xFF202F7A), onSecondaryContainer = Color(0xFFE1E6FF),
+            tertiary = Color(0xFFB4CDD8), onTertiary = Color(0xFF102129),
+            tertiaryContainer = Color(0xFF223640), onTertiaryContainer = Color(0xFFE1F0F5),
             error = DarkError, onError = DarkOnError,
             errorContainer = DarkErrorContainer, onErrorContainer = DarkOnErrorContainer
         ),
         lightTools = listOf(
-            Color(0xFF047857), Color(0xFF0F766E), Color(0xFF1D4ED8),
-            Color(0xFF057A55), Color(0xFF0E7490), Color(0xFF1E40AF)
+            Color(0xFF3449D8), Color(0xFF0B7D6E), Color(0xFF17667A),
+            Color(0xFF2A3F4D), Color(0xFF945F10), Color(0xFF0F6B5E)
         ),
         darkTools = listOf(
-            Color(0xFF34D399), Color(0xFF5EEAD4), Color(0xFF93C5FD),
-            Color(0xFF6EE7B7), Color(0xFF67E8F9), Color(0xFFA5B4FC)
+            Color(0xFF8BA0FF), Color(0xFF38D4BE), Color(0xFF6CC9E0),
+            Color(0xFFB4CDD8), Color(0xFFF4B951), Color(0xFF5EEAD4)
         ),
-        splashStart = Color(0xFF053829), splashMid = Color(0xFF047857), splashEnd = Color(0xFF0A6E56),
-        splashGlow1 = Color(0xFF6EE7B7), splashGlow2 = Color(0xFF34D399), splashOrbit = Color(0xFFD1FAE5),
-        splashLogoStart = Color(0xFF047857), splashLogoEnd = Color(0xFF34D399), splashTag = Color(0xFFD1FAE5)
+        splashStart = Color(0xFF0A1417), splashMid = Color(0xFF0E2126), splashEnd = Color(0xFF060E10),
+        splashGlow1 = Color(0xFF38D4BE), splashGlow2 = Color(0xFF8BA0FF), splashOrbit = Color(0xFFD9F4EE),
+        splashLogoStart = Color(0xFF0B7D6E), splashLogoEnd = Color(0xFF06473F), splashTag = Color(0xFFBDF2E9)
     )
 
-    val SAPPHIRE = ColorSystem(
-        key = "SAPPHIRE", nameEn = "Sapphire", nameAr = "ياقوتي",
-        taglineEn = "Oceanic azure", taglineAr = "أزرق محيطي",
-        ramp = listOf(Color(0xFFDBEAFE), Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF1D4ED8)),
+    /** Curated studio variant — Executive Graphite (#222E44 / #CFD9EA) for distraction-free focus. */
+    val GRAPHITE = ColorSystem(
+        key = "GRAPHITE", nameEn = "Executive Graphite", nameAr = "جرافيت تنفيذي",
+        taglineEn = "Neutral graphite & crisp slate", taglineAr = "رمادي جرافيتي هادئ ودقيق",
+        ramp = listOf(Color(0xFFF5F6F9), Color(0xFF9CA9BF), Color(0xFF222E44), Color(0xFF0C1018)),
         light = SystemScheme(
-            background = Color(0xFFF3F6FB), surface = Color(0xFFFFFFFF),
-            surfaceDim = Color(0xFFE7EDF7), surfaceBright = Color(0xFFFFFFFF),
-            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFE8EEF8), surfaceHigh = Color(0xFFDCE5F3),
-            surfaceHighest = Color(0xFFCEDBEB),
-            onSurface = Color(0xFF0F172A), onSurfaceVariant = Color(0xFF45556C),
-            outline = Color(0xFF61738B), outlineVariant = Color(0xFFD1DCEB),
-            primary = Color(0xFF1D4ED8), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFDBEAFE), onPrimaryContainer = Color(0xFF1E3A8A),
-            secondary = Color(0xFF0E7490), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFCFFAFE), onSecondaryContainer = Color(0xFF164E63),
-            tertiary = Color(0xFF4F46E5), onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFE0E7FF), onTertiaryContainer = Color(0xFF312E81),
+            background = Color(0xFFF5F6F9), surface = Color(0xFFFFFFFF),
+            surfaceDim = Color(0xFFE6E8EE), surfaceBright = Color(0xFFFFFFFF),
+            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFAFBFD),
+            surfaceContainer = Color(0xFFECEEF3), surfaceHigh = Color(0xFFE2E5EC),
+            surfaceHighest = Color(0xFFD6DBE4),
+            onSurface = Color(0xFF161D29), onSurfaceVariant = Color(0xFF525D70),
+            outline = Color(0xFF6A758A), outlineVariant = Color(0xFFDFE3EC),
+            primary = Color(0xFF222E44), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFE2E7F0), onPrimaryContainer = Color(0xFF141C2B),
+            secondary = Color(0xFF3449D8), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFE5E9FC), onSecondaryContainer = Color(0xFF1C2A8A),
+            tertiary = Color(0xFF0B7D6E), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFD9F4EE), onTertiaryContainer = Color(0xFF074A41),
             error = LightError, onError = LightOnError,
             errorContainer = LightErrorContainer, onErrorContainer = LightOnErrorContainer
         ),
         dark = SystemScheme(
-            background = Color(0xFF090E19), surface = Color(0xFF0F1726),
-            surfaceDim = Color(0xFF090E19), surfaceBright = Color(0xFF253759),
-            surfaceLowest = Color(0xFF0C1220), surfaceLow = Color(0xFF141F32),
-            surfaceContainer = Color(0xFF1B2840), surfaceHigh = Color(0xFF22324F),
-            surfaceHighest = Color(0xFF2B3E5F),
-            onSurface = Color(0xFFF0F6FF), onSurfaceVariant = Color(0xFF9FB0C9),
-            outline = Color(0xFF8497B3), outlineVariant = Color(0xFF283854),
-            primary = Color(0xFF60A5FA), onPrimary = Color(0xFF0B1F47),
-            primaryContainer = Color(0xFF1E3A8A), onPrimaryContainer = Color(0xFFDBEAFE),
-            secondary = Color(0xFF38BDF8), onSecondary = Color(0xFF082F49),
-            secondaryContainer = Color(0xFF164E63), onSecondaryContainer = Color(0xFFCFFAFE),
-            tertiary = Color(0xFFA5B4FC), onTertiary = Color(0xFF1E1B4B),
-            tertiaryContainer = Color(0xFF312E81), onTertiaryContainer = Color(0xFFE0E7FF),
+            background = Color(0xFF0C1018), surface = Color(0xFF141B26),
+            surfaceDim = Color(0xFF080A10), surfaceBright = Color(0xFF283345),
+            surfaceLowest = Color(0xFF080A10), surfaceLow = Color(0xFF101620),
+            surfaceContainer = Color(0xFF1B2331), surfaceHigh = Color(0xFF232D3E),
+            surfaceHighest = Color(0xFF2C384D),
+            onSurface = Color(0xFFF2F5FA), onSurfaceVariant = Color(0xFFA4AEBF),
+            outline = Color(0xFF7C879B), outlineVariant = Color(0xFF273142),
+            primary = Color(0xFFCFD9EA), onPrimary = Color(0xFF111824),
+            primaryContainer = Color(0xFF2A364B), onPrimaryContainer = Color(0xFFEEF2F9),
+            secondary = Color(0xFF8BA0FF), onSecondary = Color(0xFF0C164A),
+            secondaryContainer = Color(0xFF202F7A), onSecondaryContainer = Color(0xFFE1E6FF),
+            tertiary = Color(0xFF38D4BE), onTertiary = Color(0xFF052E28),
+            tertiaryContainer = Color(0xFF0C453E), onTertiaryContainer = Color(0xFFCCF7F0),
             error = DarkError, onError = DarkOnError,
             errorContainer = DarkErrorContainer, onErrorContainer = DarkOnErrorContainer
         ),
         lightTools = listOf(
-            Color(0xFF1D4ED8), Color(0xFF0E7490), Color(0xFF4F46E5),
-            Color(0xFF2563EB), Color(0xFF0369A1), Color(0xFF4338CA)
+            Color(0xFF3449D8), Color(0xFF0B7D6E), Color(0xFF1C5F9E),
+            Color(0xFF222E44), Color(0xFF945F10), Color(0xFF3B4963)
         ),
         darkTools = listOf(
-            Color(0xFF60A5FA), Color(0xFF38BDF8), Color(0xFFA5B4FC),
-            Color(0xFF7DD3FC), Color(0xFF5EEAD4), Color(0xFF93C5FD)
+            Color(0xFF8BA0FF), Color(0xFF38D4BE), Color(0xFF6BB6FF),
+            Color(0xFFCFD9EA), Color(0xFFF4B951), Color(0xFF9FB0CC)
         ),
-        splashStart = Color(0xFF0E2252), splashMid = Color(0xFF1D4ED8), splashEnd = Color(0xFF0369A1),
-        splashGlow1 = Color(0xFF38BDF8), splashGlow2 = Color(0xFF60A5FA), splashOrbit = Color(0xFFDBEAFE),
-        splashLogoStart = Color(0xFF1D4ED8), splashLogoEnd = Color(0xFF38BDF8), splashTag = Color(0xFFDBEAFE)
+        splashStart = Color(0xFF0C1018), splashMid = Color(0xFF141B26), splashEnd = Color(0xFF070A0F),
+        splashGlow1 = Color(0xFFCFD9EA), splashGlow2 = Color(0xFF8BA0FF), splashOrbit = Color(0xFFE2E7F0),
+        splashLogoStart = Color(0xFF222E44), splashLogoEnd = Color(0xFF141C2B), splashTag = Color(0xFFC8D2E3)
     )
 
-    val AMETHYST = ColorSystem(
-        key = "AMETHYST", nameEn = "Amethyst", nameAr = "أرجواني",
-        taglineEn = "Royal orchid", taglineAr = "بنفسجي ملكي",
-        ramp = listOf(Color(0xFFF3E8FF), Color(0xFFC084FC), Color(0xFF9333EA), Color(0xFF6B21A8)),
+    /** Curated studio variant — Royal Amber (#8E580B / #F4B951) with Deep Slate balance. */
+    val AMBER = ColorSystem(
+        key = "AMBER", nameEn = "Royal Amber", nameAr = "كهرمان ملكي",
+        taglineEn = "Refined amber & deep slate", taglineAr = "كهرمان أنيق وتباين دافئ",
+        ramp = listOf(Color(0xFFF9F7F3), Color(0xFFF4B951), Color(0xFF8E580B), Color(0xFF110E09)),
         light = SystemScheme(
-            background = Color(0xFFF7F4FB), surface = Color(0xFFFFFFFF),
-            surfaceDim = Color(0xFFEEE8F6), surfaceBright = Color(0xFFFFFFFF),
-            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFEFE9F8), surfaceHigh = Color(0xFFE5DCF3),
-            surfaceHighest = Color(0xFFD9CEEC),
-            onSurface = Color(0xFF181126), onSurfaceVariant = Color(0xFF514666),
-            outline = Color(0xFF6F6285), outlineVariant = Color(0xFFDCD3EB),
-            primary = Color(0xFF7E22CE), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFF3E8FF), onPrimaryContainer = Color(0xFF4A117A),
-            secondary = Color(0xFF4338CA), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFE0E7FF), onSecondaryContainer = Color(0xFF2A227A),
-            tertiary = Color(0xFFBE185D), onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFFCE7F3), onTertiaryContainer = Color(0xFF70103B),
+            background = Color(0xFFF9F7F3), surface = Color(0xFFFFFFFF),
+            surfaceDim = Color(0xFFEAE5DC), surfaceBright = Color(0xFFFFFFFF),
+            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFCFAF6),
+            surfaceContainer = Color(0xFFEFEBE2), surfaceHigh = Color(0xFFE6E0D3),
+            surfaceHighest = Color(0xFFDDD5C5),
+            onSurface = Color(0xFF1D1912), onSurfaceVariant = Color(0xFF5C5242),
+            outline = Color(0xFF786C58), outlineVariant = Color(0xFFE3DCCF),
+            primary = Color(0xFF8E580B), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFFCEBC7), onPrimaryContainer = Color(0xFF4A2B02),
+            secondary = Color(0xFF1E2B42), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFE4E9F2), onSecondaryContainer = Color(0xFF141D2E),
+            tertiary = Color(0xFF0B7D6E), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFD9F4EE), onTertiaryContainer = Color(0xFF074A41),
             error = LightError, onError = LightOnError,
             errorContainer = LightErrorContainer, onErrorContainer = LightOnErrorContainer
         ),
         dark = SystemScheme(
-            background = Color(0xFF0F0A18), surface = Color(0xFF171024),
-            surfaceDim = Color(0xFF0F0A18), surfaceBright = Color(0xFF342450),
-            surfaceLowest = Color(0xFF130D1E), surfaceLow = Color(0xFF1E152E),
-            surfaceContainer = Color(0xFF261B3A), surfaceHigh = Color(0xFF2F2248),
-            surfaceHighest = Color(0xFF3A2A58),
-            onSurface = Color(0xFFF5F0FF), onSurfaceVariant = Color(0xFFB3A5C9),
-            outline = Color(0xFF9788B0), outlineVariant = Color(0xFF362850),
-            primary = Color(0xFFC084FC), onPrimary = Color(0xFF2B084D),
-            primaryContainer = Color(0xFF581C87), onPrimaryContainer = Color(0xFFF3E8FF),
-            secondary = Color(0xFFA5B4FC), onSecondary = Color(0xFF1B1454),
-            secondaryContainer = Color(0xFF312E81), onSecondaryContainer = Color(0xFFE0E7FF),
-            tertiary = Color(0xFFF472B6), onTertiary = Color(0xFF4A0826),
-            tertiaryContainer = Color(0xFF831843), onTertiaryContainer = Color(0xFFFCE7F3),
+            background = Color(0xFF110E09), surface = Color(0xFF1A150D),
+            surfaceDim = Color(0xFF0B0905), surfaceBright = Color(0xFF332919),
+            surfaceLowest = Color(0xFF0B0905), surfaceLow = Color(0xFF15110A),
+            surfaceContainer = Color(0xFF231C12), surfaceHigh = Color(0xFF2C2317),
+            surfaceHighest = Color(0xFF362B1D),
+            onSurface = Color(0xFFFAF5EB), onSurfaceVariant = Color(0xFFC2B59F),
+            outline = Color(0xFF91826A), outlineVariant = Color(0xFF382E1E),
+            primary = Color(0xFFF4B951), onPrimary = Color(0xFF241500),
+            primaryContainer = Color(0xFF543203), onPrimaryContainer = Color(0xFFFCEBC7),
+            secondary = Color(0xFFCBD5E8), onSecondary = Color(0xFF121A29),
+            secondaryContainer = Color(0xFF273247), onSecondaryContainer = Color(0xFFEAEFF8),
+            tertiary = Color(0xFF38D4BE), onTertiary = Color(0xFF052E28),
+            tertiaryContainer = Color(0xFF0C453E), onTertiaryContainer = Color(0xFFCCF7F0),
             error = DarkError, onError = DarkOnError,
             errorContainer = DarkErrorContainer, onErrorContainer = DarkOnErrorContainer
         ),
         lightTools = listOf(
-            Color(0xFF7E22CE), Color(0xFF4338CA), Color(0xFFBE185D),
-            Color(0xFF6D28D9), Color(0xFF4F46E5), Color(0xFF9D174D)
+            Color(0xFF3449D8), Color(0xFF0B7D6E), Color(0xFF1C5F9E),
+            Color(0xFF2D3E5E), Color(0xFF8E580B), Color(0xFF6B4208)
         ),
         darkTools = listOf(
-            Color(0xFFC084FC), Color(0xFFA5B4FC), Color(0xFFF472B6),
-            Color(0xFFD8B4FE), Color(0xFFC4B5FD), Color(0xFFF9A8D4)
+            Color(0xFF8BA0FF), Color(0xFF38D4BE), Color(0xFF6BB6FF),
+            Color(0xFFCBD5E8), Color(0xFFF4B951), Color(0xFFFCD34D)
         ),
-        splashStart = Color(0xFF2B0E5C), splashMid = Color(0xFF6B21A8), splashEnd = Color(0xFF7E22CE),
-        splashGlow1 = Color(0xFFC084FC), splashGlow2 = Color(0xFFA855F7), splashOrbit = Color(0xFFF3E8FF),
-        splashLogoStart = Color(0xFF6B21A8), splashLogoEnd = Color(0xFFC084FC), splashTag = Color(0xFFF3E8FF)
+        splashStart = Color(0xFF141009), splashMid = Color(0xFF21190C), splashEnd = Color(0xFF0B0905),
+        splashGlow1 = Color(0xFFF4B951), splashGlow2 = Color(0xFF38D4BE), splashOrbit = Color(0xFFFCEBC7),
+        splashLogoStart = Color(0xFF8E580B), splashLogoEnd = Color(0xFF4A2B02), splashTag = Color(0xFFF7DFA9)
     )
 
-    /** Picker order leads with the signature Cobalt studio identity. */
-    val ALL: List<ColorSystem> = listOf(COBALT, EMERALD, SAPPHIRE, AMETHYST)
+    /** Internal prestige system activated when Jumlo Pro + Royal Gold look is active (kept centralized out of Theme.kt). */
+    val PRO_GOLD = ColorSystem(
+        key = "PRO_GOLD", nameEn = "Jumlo Royal Gold", nameAr = "الذهبي الملكي",
+        taglineEn = "Jumlo Pro signature finish", taglineAr = "مظهر جملو برو الذهبي",
+        ramp = listOf(Color(0xFFFAF7F0), Color(0xFFF5B951), Color(0xFF8C5308), Color(0xFF0C0A06)),
+        light = SystemScheme(
+            background = Color(0xFFFAF7F0), surface = Color(0xFFFFFFFF),
+            surfaceDim = Color(0xFFEFE8D8), surfaceBright = Color(0xFFFFFFFF),
+            surfaceLowest = Color(0xFFFFFFFF), surfaceLow = Color(0xFFFDFAF4),
+            surfaceContainer = Color(0xFFF3ECD9), surfaceHigh = Color(0xFFEBE2CB),
+            surfaceHighest = Color(0xFFE2D7BC),
+            onSurface = Color(0xFF1F1608), onSurfaceVariant = Color(0xFF5C4B32),
+            outline = Color(0xFF846B3D), outlineVariant = Color(0xFFE7D8B1),
+            primary = Color(0xFF8C5308), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFFCEBC7), onPrimaryContainer = Color(0xFF3B2300),
+            secondary = Color(0xFF1F1608), onSecondary = Color(0xFFFDE68A),
+            secondaryContainer = Color(0xFFF8EED5), onSecondaryContainer = Color(0xFF382404),
+            tertiary = Color(0xFF0B7D6E), onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFD9F4EE), onTertiaryContainer = Color(0xFF074A41),
+            error = LightError, onError = LightOnError,
+            errorContainer = LightErrorContainer, onErrorContainer = LightOnErrorContainer
+        ),
+        dark = SystemScheme(
+            background = Color(0xFF0C0A06), surface = Color(0xFF120F0A),
+            surfaceDim = Color(0xFF000000), surfaceBright = Color(0xFF2C2416),
+            surfaceLowest = Color(0xFF000000), surfaceLow = Color(0xFF14110B),
+            surfaceContainer = Color(0xFF1B170F), surfaceHigh = Color(0xFF231E14),
+            surfaceHighest = Color(0xFF2C2416),
+            onSurface = Color(0xFFFFFAF0), onSurfaceVariant = Color(0xFFCBBBA0),
+            outline = Color(0xFF8F7647), outlineVariant = Color(0xFF3D3014),
+            primary = Color(0xFFF5B951), onPrimary = Color(0xFF1A1200),
+            primaryContainer = Color(0xFF382807), onPrimaryContainer = Color(0xFFFFE7A3),
+            secondary = Color(0xFFFDE68A), onSecondary = Color(0xFF1F1502),
+            secondaryContainer = Color(0xFF2B210B), onSecondaryContainer = Color(0xFFFDE68A),
+            tertiary = Color(0xFF38D4BE), onTertiary = Color(0xFF052E28),
+            tertiaryContainer = Color(0xFF0C453E), onTertiaryContainer = Color(0xFFCCF7F0),
+            error = DarkError, onError = DarkOnError,
+            errorContainer = DarkErrorContainer, onErrorContainer = DarkOnErrorContainer
+        ),
+        lightTools = listOf(
+            Color(0xFF3449D8), Color(0xFF0B7D6E), Color(0xFF1C5F9E),
+            Color(0xFF3A2C14), Color(0xFF8C5308), Color(0xFF704206)
+        ),
+        darkTools = listOf(
+            Color(0xFF8BA0FF), Color(0xFF38D4BE), Color(0xFF6BB6FF),
+            Color(0xFFD6C7AA), Color(0xFFF5B951), Color(0xFFFDE68A)
+        ),
+        splashStart = Color(0xFF120F0A), splashMid = Color(0xFF211A0E), splashEnd = Color(0xFF090704),
+        splashGlow1 = Color(0xFFF5B951), splashGlow2 = Color(0xFF38D4BE), splashOrbit = Color(0xFFFCEBC7),
+        splashLogoStart = Color(0xFF8C5308), splashLogoEnd = Color(0xFF4A2B02), splashTag = Color(0xFFFDE68A)
+    )
 
-    /** Cobalt is the default — matches the Jumlo launcher icon. */
-    val DEFAULT: ColorSystem = COBALT
+    /** Picker order leads with Deep Indigo (signature default). */
+    val ALL: List<ColorSystem> = listOf(INDIGO, TEAL, GRAPHITE, AMBER)
 
-    /** Maps current and legacy keys cleanly so upgrading users never lose a theme choice. */
-    fun systemFor(key: String): ColorSystem = when (key) {
-        "COBALT", "SUNSET" -> COBALT
-        "EMERALD", "LUIGI" -> EMERALD
-        "SAPPHIRE", "AURORA" -> SAPPHIRE
-        "AMETHYST", "VIOLA" -> AMETHYST
+    /** Deep Indigo is the flagship visual identity. */
+    val DEFAULT: ColorSystem = INDIGO
+
+    /** Maps current and all legacy keys seamlessly so upgrading users never lose a theme choice. */
+    fun systemFor(key: String?): ColorSystem = when (key) {
+        "INDIGO", "PINE", "COBALT", "SUNSET" -> INDIGO
+        "TEAL", "EMERALD", "LUIGI" -> TEAL
+        "GRAPHITE", "INK", "SAPPHIRE", "AURORA" -> GRAPHITE
+        "AMBER", "OCHRE", "VERMILION", "AMETHYST", "VIOLA" -> AMBER
         else -> DEFAULT
     }
 }
 
-/** The system JumloTheme provides to the whole tree. */
-val LocalColorSystem = staticCompositionLocalOf { ColorSystems.DEFAULT }
+/** The active color system JumloTheme provides to the whole tree. */
+val LocalColorSystem = compositionLocalOf { ColorSystems.DEFAULT }
 
 /**
  * Pillar (tool family) colors for a system. Slots: PDF, Images, Downloads,
- * Files, Organize. Success and warning stay semantic constants.
+ * Files, Vault. Semantic status, disabled, and overlay tokens live here too.
  */
 fun pillarColors(system: ColorSystem, dark: Boolean): PillarColors {
     val s = system.scheme(dark)
     val tools = system.tools(dark)
     val familyColors =
-        if (!dark) when (system.key) {
-            "EMERALD" -> listOf(
-                tools[0], Color(0xFFD1FAE5), Color(0xFF065F46), Color(0xFF047857),
-                tools[1], Color(0xFFCCFBF1), Color(0xFF115E59), Color(0xFF0F766E),
-                tools[2], Color(0xFFDBEAFE), Color(0xFF1E40AF), Color(0xFF1D4ED8),
-                tools[3], Color(0xFFDCFCE7), Color(0xFF166534), Color(0xFF057A55),
-                tools[4], Color(0xFFCFFAFE), Color(0xFF155E75), Color(0xFF0E7490))
-            "SAPPHIRE" -> listOf(
-                tools[0], Color(0xFFDBEAFE), Color(0xFF1E40AF), Color(0xFF1D4ED8),
-                tools[1], Color(0xFFCFFAFE), Color(0xFF155E75), Color(0xFF0E7490),
-                tools[2], Color(0xFFE0E7FF), Color(0xFF3730A3), Color(0xFF4F46E5),
-                tools[3], Color(0xFFE0F2FE), Color(0xFF075985), Color(0xFF0369A1),
-                tools[4], Color(0xFFEDE9FE), Color(0xFF4338CA), Color(0xFF4338CA))
-            "AMETHYST" -> listOf(
-                tools[0], Color(0xFFF3E8FF), Color(0xFF581C87), Color(0xFF7E22CE),
-                tools[1], Color(0xFFE0E7FF), Color(0xFF312E81), Color(0xFF4338CA),
-                tools[2], Color(0xFFFCE7F3), Color(0xFF831843), Color(0xFFBE185D),
-                tools[3], Color(0xFFEDE9FE), Color(0xFF4C1D95), Color(0xFF6D28D9),
-                tools[4], Color(0xFFE0E7FF), Color(0xFF3730A3), Color(0xFF4F46E5))
-            else -> listOf(
-                tools[0], Color(0xFFE7E9FF), Color(0xFF282699), Color(0xFF3837BC),
-                tools[1], Color(0xFFCCFBF1), Color(0xFF115E59), Color(0xFF0F766E),
-                tools[2], Color(0xFFEDE9FE), Color(0xFF5B21B6), Color(0xFF6D28D9),
-                tools[3], Color(0xFFDBEAFE), Color(0xFF1D4ED8), Color(0xFF2563EB),
-                tools[4], Color(0xFFE0E7FF), Color(0xFF3730A3), Color(0xFF4F46E5))
-        } else when (system.key) {
-            "EMERALD" -> listOf(
-                tools[0], Color(0xFF0B4232), Color(0xFF6EE7B7), Color(0xFF34D399),
-                tools[1], Color(0xFF11403D), Color(0xFF5EEAD4), Color(0xFF5EEAD4),
-                tools[2], Color(0xFF1B3566), Color(0xFF93C5FD), Color(0xFF93C5FD),
-                tools[3], Color(0xFF0E442F), Color(0xFF6EE7B7), Color(0xFF6EE7B7),
-                tools[4], Color(0xFF133E4F), Color(0xFF67E8F9), Color(0xFF67E8F9))
-            "SAPPHIRE" -> listOf(
-                tools[0], Color(0xFF1A3466), Color(0xFF93C5FD), Color(0xFF60A5FA),
-                tools[1], Color(0xFF123D54), Color(0xFF7DD3FC), Color(0xFF38BDF8),
-                tools[2], Color(0xFF29266B), Color(0xFFC7D2FE), Color(0xFFA5B4FC),
-                tools[3], Color(0xFF153C5C), Color(0xFF7DD3FC), Color(0xFF7DD3FC),
-                tools[4], Color(0xFF124242), Color(0xFF5EEAD4), Color(0xFF5EEAD4))
-            "AMETHYST" -> listOf(
-                tools[0], Color(0xFF43196B), Color(0xFFDFB5FF), Color(0xFFC084FC),
-                tools[1], Color(0xFF282469), Color(0xFFC7D2FE), Color(0xFFA5B4FC),
-                tools[2], Color(0xFF61143A), Color(0xFFF9A8D4), Color(0xFFF472B6),
-                tools[3], Color(0xFF3C1D6B), Color(0xFFE9D5FF), Color(0xFFD8B4FE),
-                tools[4], Color(0xFF2B246B), Color(0xFFDDD6FE), Color(0xFFC4B5FD))
-            else -> listOf(
-                tools[0], Color(0xFF252766), Color(0xFFB4B6FF), Color(0xFF8C8FFF),
-                tools[1], Color(0xFF134240), Color(0xFF5EEAD4), Color(0xFF5EEAD4),
-                tools[2], Color(0xFF3B1D73), Color(0xFFD8CCFF), Color(0xFFC4B5FD),
-                tools[3], Color(0xFF1A3561), Color(0xFF7DD3FC), Color(0xFF7DD3FC),
-                tools[4], Color(0xFF27296A), Color(0xFFC7D2FE), Color(0xFFA5B4FC))
-        }
+        if (!dark) listOf(
+            tools[0], Color(0xFFE5E9FC), Color(0xFF1C2A8A), Color(0xFF3449D8),
+            tools[1], Color(0xFFD9F4EE), Color(0xFF074A41), Color(0xFF0B7D6E),
+            tools[2], Color(0xFFDCEBF8), Color(0xFF11395E), Color(0xFF1C5F9E),
+            tools[3], Color(0xFFE7ECF3), Color(0xFF182235), Color(0xFF2D3E5E),
+            tools[4], Color(0xFFFCEBC7), Color(0xFF4A2B02), Color(0xFF8E580B)
+        ) else listOf(
+            tools[0], Color(0xFF202F7A), Color(0xFFE1E6FF), Color(0xFF8BA0FF),
+            tools[1], Color(0xFF0C453E), Color(0xFFCCF7F0), Color(0xFF38D4BE),
+            tools[2], Color(0xFF103454), Color(0xFFCDE7FF), Color(0xFF6BB6FF),
+            tools[3], Color(0xFF1E293B), Color(0xFFE2E8F0), Color(0xFFB8C7E0),
+            tools[4], Color(0xFF543203), Color(0xFFFCEBC7), Color(0xFFF4B951)
+        )
     val (pdfP, pdfC, pdfOn, pdfSub) = familyColors.subList(0, 4)
     val (imgP, imgC, imgOn, imgSub) = familyColors.subList(4, 8)
     val (dlP, dlC, dlOn, dlSub) = familyColors.subList(8, 12)
@@ -379,9 +518,10 @@ fun pillarColors(system: ColorSystem, dark: Boolean): PillarColors {
     val (vltP, vltC, _, _) = familyColors.subList(16, 20)
 
     val (successPrimary, successContainer, warningPrimary, warningContainer) = if (!dark)
-        listOf(Color(0xFF15803D), Color(0xFFDCFCE7), Color(0xFF92400E), Color(0xFFFEF3C7))
+        listOf(Color(0xFF0E7C57), Color(0xFFD8F3E8), Color(0xFF945F10), Color(0xFFFCEBC7))
     else
-        listOf(Color(0xFF4ADE80), Color(0xFF052E16), Color(0xFFFCD34D), Color(0xFF451A03))
+        listOf(Color(0xFF34D399), Color(0xFF093A2B), Color(0xFFF4B951), Color(0xFF4A2B04))
+
     return PillarColors(
         pdfPrimary = pdfP, pdfContainer = pdfC, pdfOnContainer = pdfOn, pdfSubtitle = pdfSub,
         imagesPrimary = imgP, imagesContainer = imgC, imagesOnContainer = imgOn, imagesSubtitle = imgSub,
@@ -393,6 +533,9 @@ fun pillarColors(system: ColorSystem, dark: Boolean): PillarColors {
         cardSurface = s.surfaceLow, cardBorder = s.outlineVariant,
         primaryActionBackground = s.primary, primaryActionText = s.onPrimary,
         dockSurface = if (dark) s.surfaceHigh else s.surfaceLowest, dockBorder = s.outlineVariant,
-        activePillContainer = s.primaryContainer, activePillContent = s.onPrimaryContainer
+        activePillContainer = s.primaryContainer, activePillContent = s.onPrimaryContainer,
+        disabledContainer = s.surfaceContainer,
+        onDisabled = s.onSurfaceVariant.copy(alpha = 0.52f),
+        overlayScrim = Color(0xFF060B14).copy(alpha = if (dark) 0.72f else 0.48f)
     )
 }

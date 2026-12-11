@@ -32,11 +32,12 @@ class BackgroundRemovalPolicyTest {
         assertEquals("TRANSPARENT", decoded.backgroundMode)
         assertEquals("PNG", decoded.output.format)
 
-        val studioBlue = defaultDraft.copy(format = "JPEG", text1 = "BLUE", flag1 = true)
-        val blueSettings = Json.decodeFromString<ImageBgRemoveSettings>(studioBlue.executionSettings())
-        assertEquals("BLUE", blueSettings.backgroundMode)
-        assertTrue(blueSettings.trimTransparent)
-        assertEquals("JPEG", blueSettings.output.format)
+        // Simplified Remove Background always enforces transparent PNG at original dimensions.
+        val legacyAttempt = defaultDraft.copy(format = "JPEG", text1 = "BLUE", flag1 = true)
+        val enforced = Json.decodeFromString<ImageBgRemoveSettings>(legacyAttempt.executionSettings())
+        assertEquals("TRANSPARENT", enforced.backgroundMode)
+        assertEquals(false, enforced.trimTransparent)
+        assertEquals("PNG", enforced.output.format)
     }
 
     @Test fun inputAndWorkflowPoliciesAcceptImageInputs() {
@@ -103,10 +104,10 @@ class BackgroundRemovalPolicyTest {
                 }
             }
         }
-        val stickerDraft = WorkspaceDraft.forTool("img_bg_remove", listOf("img-1")).copy(format = "JPEG", text1 = "STICKER")
-        val stickerDecoded = Json.decodeFromString<ImageBgRemoveSettings>(stickerDraft.executionSettings())
-        assertEquals("STICKER", stickerDecoded.backgroundMode)
-        assertEquals("PNG", stickerDecoded.output.format)
+        val lockedDraft = WorkspaceDraft.forTool("img_bg_remove", listOf("img-1")).copy(format = "JPEG", text1 = "STICKER")
+        val lockedDecoded = Json.decodeFromString<ImageBgRemoveSettings>(lockedDraft.executionSettings())
+        assertEquals("TRANSPARENT", lockedDecoded.backgroundMode)
+        assertEquals("PNG", lockedDecoded.output.format)
 
         val shadowFinished = SubjectSegmentationEngine.applyStudioFinish(cutout, SubjectSegmentationEngine.MODE_STUDIO_SHADOW)
         val stickerFinished = SubjectSegmentationEngine.applyStudioFinish(cutout, SubjectSegmentationEngine.MODE_STICKER)

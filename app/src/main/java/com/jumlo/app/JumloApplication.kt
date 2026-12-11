@@ -81,17 +81,31 @@ class JumloApplication : Application(), Configuration.Provider, ImageLoaderFacto
                         .build()
                 )
                 val installer = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(applicationContext)
-                installer.areModulesAvailable(scanner, segmenter, faceDetector).addOnSuccessListener { avail ->
-                    if (!avail.areModulesAvailable()) {
-                        installer.installModules(
-                            com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
-                                .addApi(scanner)
-                                .addApi(segmenter)
-                                .addApi(faceDetector)
-                                .build()
-                        )
+                installer.areModulesAvailable(scanner, segmenter, faceDetector)
+                    .addOnSuccessListener { avail ->
+                        if (!avail.areModulesAvailable()) {
+                            installer.installModules(
+                                com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
+                                    .addApi(scanner)
+                                    .addApi(segmenter)
+                                    .addApi(faceDetector)
+                                    .build()
+                            ).addOnCompleteListener {
+                                (scanner as? java.io.Closeable)?.let { runCatching { it.close() } }
+                                runCatching { segmenter.close() }
+                                runCatching { faceDetector.close() }
+                            }
+                        } else {
+                            (scanner as? java.io.Closeable)?.let { runCatching { it.close() } }
+                            runCatching { segmenter.close() }
+                            runCatching { faceDetector.close() }
+                        }
                     }
-                }
+                    .addOnFailureListener {
+                        (scanner as? java.io.Closeable)?.let { runCatching { it.close() } }
+                        runCatching { segmenter.close() }
+                        runCatching { faceDetector.close() }
+                    }
             }
         }
         if (BuildConfig.DEBUG) {

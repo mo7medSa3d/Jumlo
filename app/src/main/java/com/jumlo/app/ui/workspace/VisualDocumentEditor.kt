@@ -414,19 +414,21 @@ internal fun VisualDocumentEditor(
                     Text(stringResource(R.string.studio_crop_clear_overrides))
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ASPECT_PRESETS.forEach { (label, ratio) ->
-                    val isPresetSelected = if (ratio == 0f) lockedAspect == 0f
-                    else lockedAspect > 0f && (kotlin.math.abs(lockedAspect - ratio) < 0.01f || kotlin.math.abs(lockedAspect - 1f / ratio) < 0.01f)
-                    FilterChip(selected = isPresetSelected, shape = QuietTheme.shapes.pill, border = null, onClick = {
-                        val box = if (ratio == 0f) VisualRect.WHOLE
-                        else VisualRect.fitAspect(frame.width, frame.height, sourceCropAspect(ratio, if (supportsTransform) draft.turns else 0))
-                        if (rect != box || lockedAspect != ratio) recordSnapshot()
-                        lockedAspect = ratio
-                        rect = box
-                        saveRect(box)
-                        haptics.selectionToggle()
-                    }, label = { Text(stringResource(label)) })
+            if (tool != "pdf_privacy_redact") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ASPECT_PRESETS.forEach { (label, ratio) ->
+                        val isPresetSelected = if (ratio == 0f) lockedAspect == 0f
+                        else lockedAspect > 0f && (kotlin.math.abs(lockedAspect - ratio) < 0.01f || kotlin.math.abs(lockedAspect - 1f / ratio) < 0.01f)
+                        FilterChip(selected = isPresetSelected, shape = QuietTheme.shapes.pill, border = null, onClick = {
+                            val box = if (ratio == 0f) VisualRect.WHOLE
+                            else VisualRect.fitAspect(frame.width, frame.height, sourceCropAspect(ratio, if (supportsTransform) draft.turns else 0))
+                            if (rect != box || lockedAspect != ratio) recordSnapshot()
+                            lockedAspect = ratio
+                            rect = box
+                            saveRect(box)
+                            haptics.selectionToggle()
+                        }, label = { Text(stringResource(label)) })
+                    }
                 }
             }
             if (supportsTransform) {
@@ -449,7 +451,9 @@ internal fun VisualDocumentEditor(
                         Text(stringResource(R.string.visual_flip))
                     }
                 }
-                FilledTonalButton(onClick = { recordSnapshot(); latestEdit { it.copy(flipY = !it.flipY) } }, modifier = Modifier.heightIn(min = 48.dp)) {
+                FilledTonalButton(onClick = { recordSnapshot(); latestEdit { it.copy(flipY = !it.flipY) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.Flip, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.editor_flip_vertical))
                 }
             }

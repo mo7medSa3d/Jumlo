@@ -20,4 +20,13 @@
     <string name="reader_jump_go">انتقال</string>
     <string name="reader_close">إغلاق</string>
     <string name="reader_info_error">تعذّرت قراءة تفاصيل المستند. أعد فتح الملف وحاول مجددًا.</string>
+    <string name="reader_info_title">العنوان</string>
+    <string name="reader_info_author">المؤلف</string>
+    <string name="reader_info_subject">الموضوع</string>
+    <string name="reader_info_keywords">الكلمات المفتاحية</string>
+    <string name="reader_info_creator">منشئ الملف</string>
+    <string name="reader_info_producer">البرنامج المنتج</string>
+    <string name="reader_info_created">تاريخ الإنشاء</string>
+    <string name="reader_info_modified">آخر تعديل</string>
+    <string name="reader_info_pages">عدد الصفحات</string>
 </resources>

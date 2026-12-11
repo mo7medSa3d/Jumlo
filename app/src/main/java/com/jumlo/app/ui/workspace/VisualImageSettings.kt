@@ -13,29 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jumlo.app.R
 import com.jumlo.app.core.PdfCompressionPolicy
 import com.jumlo.app.model.WorkspaceDraft
+import com.jumlo.app.ui.components.AdvancedOptionsSection
 import com.jumlo.app.ui.theme.QuietTheme
 
 private val IMAGE_OUTPUT_FORMATS = listOf("JPEG","PNG","WEBP")
-private val ALPHA_IMAGE_FORMATS = listOf("PNG","WEBP")
-private val BG_MODES = listOf(
-    "TRANSPARENT" to R.string.bg_mode_transparent,
-    "STUDIO_SHADOW" to R.string.bg_mode_studio_shadow,
-    "STICKER" to R.string.bg_mode_sticker,
-    "WHITE" to R.string.bg_mode_white,
-    "DARK" to R.string.bg_mode_dark,
-    "BLUE" to R.string.bg_mode_blue
-)
-private val BG_PRECISION_MODES = listOf(
-    "BALANCED" to R.string.bg_precision_balanced,
-    "STRICT" to R.string.bg_precision_strict,
-    "SOFT_HAIR" to R.string.bg_precision_hair
-)
 private val VISUAL_PDF_TOOLS = setOf("pdf_02","pdf_07","pdf_long_image","pdf_compress")
 private val SCALE_PRESETS = listOf(25,50,75,100,150,200)
 private val EDGE_PRESETS = listOf(640,1280,1920,2560,4096)
@@ -61,11 +49,14 @@ internal fun PdfCompressionPolicy.Preset.labelRes(): Int = when(this) {
 @Composable
 internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->WorkspaceDraft)->Unit) {
     val tool=draft.toolId
-    if(!tool.startsWith("img_") && tool !in VISUAL_PDF_TOOLS) return
+    // Remove Background is intentionally a one-action transparent PNG tool with zero extra settings.
+    if(tool == "img_bg_remove" || (!tool.startsWith("img_") && tool !in VISUAL_PDF_TOOLS)) return
     Surface(shape=QuietTheme.shapes.card,color=MaterialTheme.colorScheme.surfaceContainerLow,
         modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.visual_edit_title),style=QuietTheme.typography.sectionTitle,modifier=Modifier.semantics { heading() })
+            if (tool !in setOf("img_03", "img_04")) {
+                Text(stringResource(R.string.visual_edit_title),style=QuietTheme.typography.sectionTitle,modifier=Modifier.semantics { heading() })
+            }
             if(tool=="img_02") {
                 val percentMode=draft.percentage.isNotBlank()
                 val edgeMode=draft.longestEdge.isNotBlank()
@@ -101,30 +92,35 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                         PresetChoices(stringResource(R.string.field_fit_strategy),FIT_STRATEGIES,draft.fit) {v->edit {it.copy(fit=v)}}
                     }
                 }
-                if(!percentMode) InteractiveToggle(stringResource(R.string.field_allow_upscaling),draft.allowUpscaling) {v->edit {it.copy(allowUpscaling=v)}}
+                AdvancedOptionsSection {
+                    if(!percentMode) InteractiveToggle(stringResource(R.string.field_allow_upscaling),draft.allowUpscaling) {v->edit {it.copy(allowUpscaling=v)}}
+                    InteractiveToggle(stringResource(R.string.field_keep_original_quality), draft.flag1) { v ->
+                        edit { it.copy(flag1 = v, quality = if (v) "100" else "85") }
+                    }
+                    Text(stringResource(R.string.field_output_format),style=QuietTheme.typography.metadataStrong)
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        items(IMAGE_OUTPUT_FORMATS,key={it},contentType={"format-chip"}) {format ->
+                            FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=48.dp),onClick={edit {it.copy(format=format)}},label={Text(format)})
+                        }
+                    }
+                    if(draft.format!="PNG" && !draft.flag1) {
+                        InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
+                    }
+                }
             }
             if(tool=="img_join") {
                 VisualChoiceCards(JOIN_LAYOUTS,draft.text1.ifBlank {"GRID2"},paper=false) {v->edit {it.copy(text1=v)}}
-                InteractiveIntSlider(stringResource(R.string.field_gap_px),draftNumber(draft.num1,8),0,500,8) {v->edit {it.copy(num1=v.toString())}}
-            }
-            if(tool=="img_bg_remove") {
-                val activeBgMode = draft.text1.ifBlank { "TRANSPARENT" }
-                PresetChoices(stringResource(R.string.field_bg_backdrop), BG_MODES, activeBgMode) { mode ->
-                    edit { current ->
-                        val needsAlpha = mode == "TRANSPARENT" || mode == "STICKER"
-                        val nextFormat = if (needsAlpha && current.format == "JPEG") "PNG" else current.format
-                        current.copy(text1 = mode, format = nextFormat)
+                AdvancedOptionsSection {
+                    InteractiveIntSlider(stringResource(R.string.field_gap_px),draftNumber(draft.num1,8),0,500,8) {v->edit {it.copy(num1=v.toString())}}
+                    Text(stringResource(R.string.field_output_format),style=QuietTheme.typography.metadataStrong)
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        items(IMAGE_OUTPUT_FORMATS,key={it},contentType={"format-chip"}) {format ->
+                            FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={edit {it.copy(format=format)}},label={Text(format)})
+                        }
                     }
-                }
-                val activePrecision = draft.text2.ifBlank { "BALANCED" }
-                PresetChoices(stringResource(R.string.field_bg_precision), BG_PRECISION_MODES, activePrecision) { precision ->
-                    edit { it.copy(text2 = precision) }
-                }
-                InteractiveToggle(stringResource(R.string.field_bg_trim), draft.flag1) { v ->
-                    edit { it.copy(flag1 = v) }
-                }
-                if (activeBgMode == "TRANSPARENT" || activeBgMode == "STICKER") {
-                    Text(stringResource(R.string.field_bg_transparent_note), style = QuietTheme.typography.metadata)
+                    if(draft.format!="PNG") {
+                        InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
+                    }
                 }
             }
             // img_watermark opacity is already controlled in VisualWatermarkEditor.
@@ -143,23 +139,25 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                             onClick = { edit { it.copy(num1 = dpiAndQ.first.toString(), quality = dpiAndQ.second.toString(), num2 = "") } },
                             shape = QuietTheme.shapes.pill,
                             border = null,
-                            modifier = Modifier.heightIn(min = 44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                             label = { Text(stringResource(labelRes), style = QuietTheme.typography.metadataStrong) }
                         )
                     }
                 }
-                InteractiveIntSlider(
-                    stringResource(R.string.field_compress_slider, strength),
-                    strength,
-                    1,
-                    100,
-                    50
-                ) { v ->
-                    val targetDpi = (300 - ((v - 1) * 264.0 / 99.0)).toInt().coerceIn(36, 300)
-                    val targetQuality = (95 - ((v - 1) * 87.0 / 99.0)).toInt().coerceIn(8, 95)
-                    edit { it.copy(num1 = targetDpi.toString(), quality = targetQuality.toString(), num2 = "") }
+                AdvancedOptionsSection {
+                    InteractiveIntSlider(
+                        stringResource(R.string.field_compress_slider, strength),
+                        strength,
+                        1,
+                        100,
+                        50
+                    ) { v ->
+                        val targetDpi = (300 - ((v - 1) * 264.0 / 99.0)).toInt().coerceIn(36, 300)
+                        val targetQuality = (95 - ((v - 1) * 87.0 / 99.0)).toInt().coerceIn(8, 95)
+                        edit { it.copy(num1 = targetDpi.toString(), quality = targetQuality.toString(), num2 = "") }
+                    }
+                    Text(stringResource(R.string.field_compress_note), style = QuietTheme.typography.metadata)
                 }
-                Text(stringResource(R.string.field_compress_note), style = QuietTheme.typography.metadata)
             }
             if(tool=="pdf_07" || tool=="pdf_long_image") {
                 if(tool=="pdf_07") {
@@ -176,9 +174,14 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                 }
                 val defaultDpi = if (tool == "pdf_long_image") 300 else 200
                 PresetChoices(stringResource(R.string.field_output_format),PDF_IMAGE_FORMATS,draft.format) {v->edit {it.copy(format=v, flag1=if(v=="JPEG") false else it.flag1)}}
-                InteractiveIntSlider(stringResource(R.string.field_dpi),draftNumber(draft.dpi,defaultDpi),36,600,defaultDpi) {v->edit {it.copy(dpi=v.toString())}}
-                ChoiceValues(DPI_PRESETS,draftNumber(draft.dpi,defaultDpi),{"$it DPI"}) {v->edit {it.copy(dpi=v.toString())}}
-                InteractiveToggle(stringResource(R.string.field_grayscale),draft.grayscale) {v->edit {it.copy(grayscale=v)}}
+                AdvancedOptionsSection {
+                    InteractiveIntSlider(stringResource(R.string.field_dpi),draftNumber(draft.dpi,defaultDpi),36,600,defaultDpi) {v->edit {it.copy(dpi=v.toString())}}
+                    ChoiceValues(DPI_PRESETS,draftNumber(draft.dpi,defaultDpi),{"$it DPI"}) {v->edit {it.copy(dpi=v.toString())}}
+                    InteractiveToggle(stringResource(R.string.field_grayscale),draft.grayscale) {v->edit {it.copy(grayscale=v)}}
+                    if(draft.format!="PNG" && !(tool=="pdf_07" && draft.flag1)) {
+                        InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
+                    }
+                }
             }
             if(tool=="pdf_02") VisualChoiceCards(PAPER_MODES,draft.paperMode,paper=true) {v->edit {it.copy(paperMode=v)}}
             if(tool=="pdf_02" && draft.paperMode=="CUSTOM") {
@@ -186,27 +189,29 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
                 InteractiveIntSlider(stringResource(R.string.field_paper_height),draftNumber(draft.paperHeight,842),72,1440,842) {v->edit {it.copy(paperHeight=v.toString())}}
             }
             if(tool=="pdf_02") {
-                InteractiveToggle(stringResource(R.string.field_pdf_lossless),draft.flag1) {v->edit {it.copy(flag1=v)}}
-                if(draft.flag1) Text(stringResource(R.string.field_pdf_lossless_note),style=QuietTheme.typography.metadata)
-                else InteractiveIntSlider(stringResource(R.string.field_pdf_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
+                AdvancedOptionsSection {
+                    InteractiveToggle(stringResource(R.string.field_pdf_lossless),draft.flag1) {v->edit {it.copy(flag1=v)}}
+                    if(draft.flag1) Text(stringResource(R.string.field_pdf_lossless_note),style=QuietTheme.typography.metadata)
+                    else InteractiveIntSlider(stringResource(R.string.field_pdf_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
+                }
             }
-            val imageOutput=tool.startsWith("img_")
-            if(imageOutput) {
-                if(tool=="img_01" || tool=="img_02") {
+            val directImageOutput = tool.startsWith("img_") && tool !in setOf("img_02", "img_join", "img_bg_remove")
+            if(directImageOutput) {
+                if(tool=="img_01") {
                     InteractiveToggle(stringResource(R.string.field_keep_original_quality), draft.flag1) { v ->
                         edit { it.copy(flag1 = v, quality = if (v) "100" else "85") }
                     }
                 }
                 Text(stringResource(R.string.field_output_format),style=QuietTheme.typography.metadataStrong)
-                val formats = if (tool == "img_bg_remove" && draft.text1.ifBlank { "TRANSPARENT" } in setOf("TRANSPARENT", "STICKER")) ALPHA_IMAGE_FORMATS else IMAGE_OUTPUT_FORMATS
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    items(formats,key={it},contentType={"format-chip"}) {format ->
-                        FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={edit {it.copy(format=format)}},label={Text(format)})
+                    items(IMAGE_OUTPUT_FORMATS,key={it},contentType={"format-chip"}) {format ->
+                        FilterChip(draft.format==format,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=48.dp),onClick={edit {it.copy(format=format)}},label={Text(format)})
                     }
                 }
+                if(draft.format!="PNG" && !(tool=="img_01" && draft.flag1)) {
+                    InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
+                }
             }
-            if((imageOutput || tool=="pdf_07" || tool=="pdf_long_image") && draft.format!="PNG" && !(tool in setOf("img_01","img_02","pdf_07") && draft.flag1))
-                InteractiveIntSlider(stringResource(R.string.field_quality),draftNumber(draft.quality,85),1,100,85) {v->edit {it.copy(quality=v.toString())}}
             if(tool=="img_04") Text(stringResource(R.string.interactive_compression_format_note),style=QuietTheme.typography.metadata)
         }
     }
@@ -215,7 +220,7 @@ internal fun VisualImageSettings(draft:WorkspaceDraft,edit:((WorkspaceDraft)->Wo
 @Composable
 private fun ChoiceValues(values:List<Int>,selected:Int,label:(Int)->String,onSelect:(Int)->Unit) {
     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(values,key={it},contentType={"value-chip"}) {value->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={onSelect(value)},label={Text(label(value))})}
+        items(values,key={it},contentType={"value-chip"}) {value->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=48.dp),onClick={onSelect(value)},label={Text(label(value))})}
     }
 }
 
@@ -223,7 +228,7 @@ private fun ChoiceValues(values:List<Int>,selected:Int,label:(Int)->String,onSel
 internal fun PresetChoices(label:String,values:List<Pair<String,Int>>,selected:String,onSelect:(String)->Unit) {
     Text(label,style=QuietTheme.typography.metadataStrong,modifier=Modifier.semantics { heading() })
     LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(values,key={it.first},contentType={"preset-chip"}) {(value,labelId)->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=44.dp),onClick={onSelect(value)},label={Text(stringResource(labelId))})}
+        items(values,key={it.first},contentType={"preset-chip"}) {(value,labelId)->FilterChip(selected==value,shape=QuietTheme.shapes.pill,border=null,modifier=Modifier.heightIn(min=48.dp),onClick={onSelect(value)},label={Text(stringResource(labelId))})}
     }
 }
 
@@ -231,17 +236,21 @@ internal fun PresetChoices(label:String,values:List<Pair<String,Int>>,selected:S
 @Composable
 private fun VisualChoiceCards(options:List<Pair<String,Int>>,selected:String,paper:Boolean,onSelect:(String)->Unit) {
     val accent=MaterialTheme.colorScheme.primary
+    val paperSurfaceColor = QuietTheme.documents.paperSurface
     LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         items(options,key={it.first},contentType={"choice-card"}) {(value,label) ->
             Surface(onClick={onSelect(value)},shape=QuietTheme.shapes.inputField,
                 color=if(selected==value) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier=Modifier.width(104.dp).heightIn(min=124.dp).semantics { this.selected = selected==value }) {
+                modifier=Modifier.width(104.dp).heightIn(min=124.dp).semantics {
+                    this.selected = selected==value
+                    this.role = androidx.compose.ui.semantics.Role.RadioButton
+                }) {
                 Column(Modifier.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Canvas(Modifier.fillMaxWidth().height(64.dp)) {
                         if(paper) {
                             val ratio=when(value) {"A4"->.707f;"LETTER"->.773f;"AUTO"->1f;else->.85f}
                             val h=size.height;val w=h*ratio
-                            drawRoundRect(Color.White,Offset((size.width-w)/2,0f),Size(w,h),androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                            drawRoundRect(paperSurfaceColor,Offset((size.width-w)/2,0f),Size(w,h),androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
                             drawRoundRect(accent.copy(alpha=.22f),Offset((size.width-w)/2+w*.12f,h*.12f),Size(w*.76f,h*.76f),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
                         } else {
                             val columns=if(value=="VSTRIP") 1 else 2

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
@@ -153,9 +154,20 @@ internal fun VisualWatermarkEditor(vm:AppViewModel,sourceId:String,draft:Workspa
             LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 items(WATERMARK_COLORS,key={it.first},contentType={"color-swatch"}) {(hex,label)->
                     val name=stringResource(label);val chosen=color.equals(hex,true)
-                    Surface(onClick={edit {it.copy(text3=hex)}},shape=CircleShape,color=Color(android.graphics.Color.parseColor(hex)),
-                        modifier=Modifier.size(48.dp).semantics {contentDescription=name;this.selected=chosen},shadowElevation=2.dp) {
-                        Box(contentAlignment=Alignment.Center) {if(chosen) Icon(Icons.Rounded.Check,null,tint=if(hex=="#FFFFFF") Color.Black else Color.White)}
+                    val colorValue = Color(android.graphics.Color.parseColor(hex))
+                    Surface(
+                        onClick={edit {it.copy(text3=hex)}},
+                        shape=CircleShape,
+                        color=colorValue,
+                        border=androidx.compose.foundation.BorderStroke(if (chosen) 2.dp else 1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier=Modifier.size(48.dp).semantics {
+                            contentDescription=name
+                            this.selected=chosen
+                            this.role=androidx.compose.ui.semantics.Role.RadioButton
+                        },
+                        shadowElevation=0.dp
+                    ) {
+                        Box(contentAlignment=Alignment.Center) {if(chosen) Icon(Icons.Rounded.Check,null,tint=com.jumlo.app.ui.theme.ToolIconColors.glyphOn(colorValue))}
                     }
                 }
             }

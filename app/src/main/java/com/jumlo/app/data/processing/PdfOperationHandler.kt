@@ -29,6 +29,7 @@ import javax.inject.Singleton
 import kotlin.math.roundToInt
 
 @Singleton class PdfOperationHandler @Inject constructor(private val secrets:com.jumlo.app.data.source.EphemeralSecretStore):OperationHandler {
+    private val lenientJson = Json { ignoreUnknownKeys = true }
     override suspend fun execute(request:JobRequest,context:ExecutionContext):List<ItemOutcome> = withContext(Dispatchers.IO) {
         when(request.toolId) {
             "pdf_02" -> imagesToPdf(request,context)
@@ -122,12 +123,14 @@ import kotlin.math.roundToInt
                 require(request.sourceIds.isNotEmpty()){"ONE_PDF_REQUIRED"}
                 publishOne("merged",name("Merged.pdf")){ out ->
                     seekAll(context,request,request.sourceIds){ files ->
+                        val totalSteps = (files.size + 1).toLong()
                         files.forEachIndexed { idx, f ->
                             context.checkCancellation()
                             openUnencrypted(f).close()
-                            context.report(JobProgress(JobStage.RUNNING,(idx+1).toLong(),files.size.toLong()))
+                            context.report(JobProgress(JobStage.RUNNING,(idx+1).toLong(),totalSteps))
                         }
                         PdfBoxBackend.merge(files.map{ PdfInput(it) },out)
+                        context.report(JobProgress(JobStage.RUNNING,totalSteps,totalSteps))
                     }
                 }
             }
@@ -233,7 +236,7 @@ import kotlin.math.roundToInt
                             val selected=pages(s.optString("pages","all"),count)
                             PdfBoxBackend.extract(src,selected.map{ it-1 },out,context.checkCancellation)
                         } else {
-                            val settings=Json.decodeFromString<PdfOrganizeSettings>(request.settingsJson)
+                            val settings=lenientJson.decodeFromString<PdfOrganizeSettings>(request.settingsJson)
                             val ops=if(settings.pageEdits.isNotEmpty()) {
                                 require(settings.pageEdits.map { it.instanceId }.distinct().size==settings.pageEdits.size && settings.pageEdits.all { it.instanceId.isNotBlank() }) { "INVALID_PAGE_INSTANCE" }
                                 settings.pageEdits.map { edit ->
@@ -259,7 +262,7 @@ import kotlin.math.roundToInt
             }
             "crop" -> singleDoc(request,context,s,name("Cropped.pdf")){ doc,out ->
                 val selected=pages(s.optString("pages","all"),doc.numberOfPages)
-                val settings=Json.decodeFromString<PdfCropSettings>(request.settingsJson)
+                val settings=lenientJson.decodeFromString<PdfCropSettings>(request.settingsJson)
                 require(settings.overrides.size<=10000 && settings.overrides.map {it.page}.distinct().size==settings.overrides.size) { "INVALID_CROP" }
                 settings.overrides.forEach {crop ->
                     require(crop.page in 1..doc.numberOfPages) { "INVALID_PAGE_INDEX" }
@@ -351,7 +354,7 @@ import kotlin.math.roundToInt
                 publishOne("signed",name("Signed.pdf")){ out ->
                     seekAll(context,request,ordered){ files ->
                         openUnencrypted(files[0]).use{ doc ->
-                            val settings=Json.decodeFromString<PdfSignatureSettings>(request.settingsJson)
+                            val settings=lenientJson.decodeFromString<PdfSignatureSettings>(request.settingsJson)
                             val placements=settings.placements.ifEmpty {listOf(PdfSignaturePlacement(page=settings.page,left=settings.left,top=settings.top,right=settings.right,bottom=settings.bottom,rotationDegrees=settings.rotationDegrees))}
                                 .map {PdfImageOverlay(it.page-1,it.left,it.top,it.right,it.bottom,it.rotationDegrees)}
                             require(placements.isNotEmpty() && placements.size<=1000) { "INVALID_SIGNATURE_PLACEMENT" }
@@ -462,7 +465,7 @@ import kotlin.math.roundToInt
     }
 
     private suspend fun imagesToPdf(request:JobRequest,context:ExecutionContext):List<ItemOutcome> {
-        val settings=Json.decodeFromString<ImagesToPdfSettings>(request.settingsJson)
+        val settings=lenientJson.decodeFromString<ImagesToPdfSettings>(request.settingsJson)
         require(request.sourceIds.isNotEmpty() && settings.marginMm in 0..200 && settings.quality in 1..100 &&
             settings.pageMode in setOf("AUTO", "A4", "LETTER", "CUSTOM")) { "INVALID_PDF_SETTINGS" }
         context.outputs.find(request.id,"document")?.let { return listOf(ItemOutcome("document",ItemStatus.CREATED,it.id)) }
@@ -573,7 +576,7 @@ import kotlin.math.roundToInt
 
     private suspend fun pagesToImages(request:JobRequest,context:ExecutionContext):List<ItemOutcome> {
         require(request.sourceIds.size==1) { "ONE_PDF_REQUIRED" }
-        val settings=Json.decodeFromString<PdfImagesSettings>(request.settingsJson)
+        val settings=lenientJson.decodeFromString<PdfImagesSettings>(request.settingsJson)
         require(settings.dpi in 36..600 && settings.format in setOf("JPEG","PNG") && settings.quality in 1..100) { "INVALID_RASTER_SETTINGS" }
         val sourceRef = runCatching { context.sources.get(request.sourceIds.single()) }.getOrNull()
         val originalPdfFolder = AutoOutputName.cleanBaseName(sourceRef?.displayName ?: settings.displayName.ifBlank { "PDF" }, "PDF")
@@ -584,7 +587,7 @@ import kotlin.math.roundToInt
         return context.sources.withSeekable(request.sourceIds.single(),request.id) { source ->
             openUnencrypted(source).close()
             ParcelFileDescriptor.open(source,ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                val renderer = PdfRendererFactory.open(fd, requireNotNull(source.parentFile), context.checkCancellation)
+                val renderer = PdfRendererFactory.open(fd, context.outputs.scratchCacheDir.apply { mkdirs() }, context.checkCancellation)
                 renderer.use { renderer ->
                     val pages=PageSelection.parse(if(settings.pages.isBlank() || settings.pages.trim().equals("all",true)) "1-${renderer.pageCount}" else settings.pages,renderer.pageCount)
                     val outputMime=BitmapTransforms.mime(settings.format)
@@ -714,7 +717,7 @@ import kotlin.math.roundToInt
         require(request.sourceIds.size==1) { "ONE_PDF_REQUIRED" }
         val key="document"
         context.outputs.find(request.id,key)?.let { return listOf(ItemOutcome(key,ItemStatus.CREATED,it.id)) }
-        val s=Json.decodeFromString<PdfNupSettings>(request.settingsJson)
+        val s=lenientJson.decodeFromString<PdfNupSettings>(request.settingsJson)
         val source=context.sources.get(request.sourceIds.single())
         val base=com.jumlo.app.core.AutoOutputName.cleanBaseName(source.displayName,"Document")
         val rawName=s.displayName.trim().takeUnless { it.isBlank() || it=="PrintLayout.pdf" || it=="Document.pdf" } ?: "$base - ${s.pagesPerSheet}in1.pdf"
@@ -736,7 +739,7 @@ import kotlin.math.roundToInt
         require(request.sourceIds.size==1) { "ONE_PDF_REQUIRED" }
         val key="document"
         context.outputs.find(request.id,key)?.let { return listOf(ItemOutcome(key,ItemStatus.CREATED,it.id)) }
-        val s=Json.decodeFromString<PdfRedactSettings>(request.settingsJson)
+        val s=lenientJson.decodeFromString<PdfRedactSettings>(request.settingsJson)
         val source=context.sources.get(request.sourceIds.single())
         val base=com.jumlo.app.core.AutoOutputName.cleanBaseName(source.displayName,"Document")
         val rawName=s.displayName.trim().takeUnless { it.isBlank() || it=="Redacted.pdf" || it=="Document.pdf" } ?: "$base - Redacted.pdf"
@@ -759,7 +762,7 @@ import kotlin.math.roundToInt
 
     private suspend fun pdfToLongImage(request:JobRequest,context:ExecutionContext):List<ItemOutcome> {
         require(request.sourceIds.size==1) { "ONE_PDF_REQUIRED" }
-        val s=Json.decodeFromString<PdfImagesSettings>(request.settingsJson)
+        val s=lenientJson.decodeFromString<PdfImagesSettings>(request.settingsJson)
         context.outputs.find(request.id,"image")?.let { return listOf(ItemOutcome("image",ItemStatus.CREATED,it.id)) }
         val source=context.sources.get(request.sourceIds.single())
         val base=com.jumlo.app.core.AutoOutputName.cleanBaseName(source.displayName,"Document")

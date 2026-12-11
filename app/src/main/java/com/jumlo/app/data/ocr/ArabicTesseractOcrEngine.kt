@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +71,7 @@ class ArabicTesseractOcrEngine @Inject constructor(
                 val prepared = preprocessForArabic(bitmap)
                 processed = prepared
                 currentCoroutineContext().ensureActive()
+                val callerContext = currentCoroutineContext()
                 val raw = synchronized(apiLock) {
                     val api = obtainApi(dataRoot, langSpec)
                     try {
@@ -80,9 +82,17 @@ class ArabicTesseractOcrEngine @Inject constructor(
                         api.setImage(prepared)
                         var best = api.utF8Text.orEmpty()
                         fun letterScore(s: String) = s.count { it.isLetterOrDigit() }
+                        if (!callerContext.isActive) throw CancellationException("OCR_CANCELLED")
+                        if (letterScore(best) < 3) {
+                            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
+                            val blockCandidate = api.utF8Text.orEmpty()
+                            if (letterScore(blockCandidate) > letterScore(best)) best = blockCandidate
+                            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+                        }
                         if (letterScore(best) < 3 && minOf(prepared.width, prepared.height) >= 200) {
                             // Try 90/270/180 quarter-turn fallback if page was sideways/upside-down.
                             for (deg in intArrayOf(90, 270, 180)) {
+                                if (!callerContext.isActive) throw CancellationException("OCR_CANCELLED")
                                 api.clear()
                                 val m = Matrix().apply { postRotate(deg.toFloat()) }
                                 val turned = Bitmap.createBitmap(prepared, 0, 0, prepared.width, prepared.height, m, true)
@@ -171,7 +181,7 @@ class ArabicTesseractOcrEngine @Inject constructor(
         targetWidthPx = TARGET_WIDTH_PX,
         maxUpscale = MAX_UPSCALE_FACTOR,
         maxPixels = MAX_PREPROCESS_PIXELS,
-        contrastGain = 1.38f
+        contrastGain = null
     )
 
     private suspend fun ensureModelsReady(
@@ -406,8 +416,11 @@ class ArabicTesseractOcrEngine @Inject constructor(
         private const val MAX_TESSDATA_ENTRIES = 64
         private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
-        // shortcut: pin exact upstream tessdata_fast SHA-256 digests when release builds bundle/freeze a tagged commit.
-        private val EXPECTED_SHA256: Map<String, String> = emptyMap()
+        // Verified SHA-256 digests of bundled official Apache-2.0 tessdata_fast models.
+        private val EXPECTED_SHA256: Map<String, String> = mapOf(
+            "ara" to "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729",
+            "eng" to "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+        )
 
         private val _downloadProgress = MutableStateFlow<Float?>(null)
         /** Active tessdata download progress: `null` when idle, `-1f` when indeterminate, or `0f..1f`. */

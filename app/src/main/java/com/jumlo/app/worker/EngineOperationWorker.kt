@@ -1,7 +1,9 @@
 package com.jumlo.app.worker
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
+import android.os.LocaleList
 import android.os.SystemClock
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.hilt.work.HiltWorker
@@ -49,7 +51,7 @@ class EngineOperationWorker @AssistedInject constructor(
             // ForegroundServiceStartNotAllowedException (a subclass of IllegalStateException).
             // Degrade to normal WorkManager execution instead of failing the job.
             try {
-                setForeground(ProcessingNotification.create(applicationContext, id, title = initialToolTitle))
+                setForeground(ProcessingNotification.create(localizedContext(), id, title = initialToolTitle))
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: IllegalStateException) {
@@ -80,7 +82,7 @@ class EngineOperationWorker @AssistedInject constructor(
                             lastPercent = pct
                             lastPostedAtMs = now
                             val toolTitle = localizedToolTitle(snap.request.toolId) ?: initialToolTitle
-                            ProcessingNotification.updateProgress(applicationContext, id, pct, title = toolTitle)
+                            ProcessingNotification.updateProgress(localizedContext(), id, pct, title = toolTitle)
                         }
                     }
                 }
@@ -101,17 +103,18 @@ class EngineOperationWorker @AssistedInject constructor(
                             val firstId = created.firstOrNull()?.outputId
                             val firstOut = firstId?.let { jobs.outputRecord(it) }
                             val displayName = firstOut?.displayName?.takeIf { it.isNotBlank() }
+                            val localeContext = localizedContext()
                             val toolTitle = localizedToolTitle(toolId)
                             val title = toolTitle?.let {
-                                applicationContext.getString(R.string.completed_notification_tool_title, it)
-                            } ?: applicationContext.getString(R.string.completed_notification_title)
+                                localeContext.getString(R.string.completed_notification_tool_title, it)
+                            } ?: localeContext.getString(R.string.completed_notification_title)
                             val summary = when {
-                                created.size > 1 -> applicationContext.getString(R.string.completed_notification_multi, created.size)
-                                displayName != null -> applicationContext.getString(R.string.completed_notification_single, displayName)
-                                else -> applicationContext.getString(R.string.completed_notification_single_generic)
+                                created.size > 1 -> localeContext.getString(R.string.completed_notification_multi, created.size)
+                                displayName != null -> localeContext.getString(R.string.completed_notification_single, displayName)
+                                else -> localeContext.getString(R.string.completed_notification_single_generic)
                             }
                             ProcessingNotification.postCompleted(
-                                applicationContext, id, title, summary,
+                                localeContext, id, title, summary,
                                 shareUri = if (created.size == 1) firstOut?.uri else null,
                                 shareMime = if (created.size == 1) firstOut?.mimeType else null,
                                 toolId = toolId
@@ -158,6 +161,17 @@ class EngineOperationWorker @AssistedInject constructor(
         }
     }
 
+    private fun localizedContext(): Context {
+        val locales = AppCompatDelegate.getApplicationLocales()
+        if (locales.isEmpty) return applicationContext
+        val tags = locales.toLanguageTags()
+        if (tags.isBlank()) return applicationContext
+        val config = Configuration(applicationContext.resources.configuration).apply {
+            setLocales(LocaleList.forLanguageTags(tags))
+        }
+        return applicationContext.createConfigurationContext(config)
+    }
+
     private fun localizedToolTitle(toolId: String?): String? {
         if (toolId.isNullOrBlank()) return null
         val tool = CapabilityRegistry.allTools.firstOrNull { it.id == toolId } ?: return null
@@ -168,11 +182,12 @@ class EngineOperationWorker @AssistedInject constructor(
     }
 
     private fun postFailureNotification(jobId: String, toolId: String?) {
+        val localeContext = localizedContext()
         val toolTitle = localizedToolTitle(toolId)
         val title = toolTitle?.let {
-            applicationContext.getString(R.string.failed_notification_tool_title, it)
-        } ?: applicationContext.getString(R.string.failed_notification_title)
-        val body = applicationContext.getString(R.string.failed_notification_body)
-        ProcessingNotification.postCompleted(applicationContext, jobId, title, body, toolId = toolId)
+            localeContext.getString(R.string.failed_notification_tool_title, it)
+        } ?: localeContext.getString(R.string.failed_notification_title)
+        val body = localeContext.getString(R.string.failed_notification_body)
+        ProcessingNotification.postCompleted(localeContext, jobId, title, body, toolId = toolId)
     }
 }

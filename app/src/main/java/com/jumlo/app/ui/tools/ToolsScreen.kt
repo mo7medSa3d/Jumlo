@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
@@ -86,6 +87,8 @@ fun ToolsScreen(
     )
 }
 
+internal const val MAX_RECENT_TOOLS = 8
+
 /** One catalogue group: a header and the ordered tool IDs it contains. */
 private data class ToolSection(val key: String, val titleEn: String, val titleAr: String, val ids: Set<String>) {
     private val orderMap: Map<String, Int> = ids.withIndex().associate { it.value to it.index }
@@ -108,33 +111,18 @@ private fun sectionTitle(section: ToolSection, language: AppLanguage): String =
     if (language.isRtl) section.titleAr else section.titleEn
 
 @Composable
-private fun SectionHeader(title: String, count: Int? = null) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            title,
-            color = colors.onSurface,
-            style = QuietTheme.typography.sectionTitle.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.weight(1f).semantics { heading() }
-        )
-        count?.let {
-            Surface(
-                shape = CircleShape,
-                color = colors.surfaceContainerHigh
-            ) {
-                Text(
-                    it.toString(),
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-            }
-        }
-    }
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        color = MaterialTheme.colorScheme.onSurface,
+        style = QuietTheme.typography.sectionTitle.copy(fontWeight = FontWeight.SemiBold),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 2.dp)
+            .semantics { heading() }
+    )
 }
 
 /** Stateless UI boundary lets interaction tests exercise the real catalogue without a database. */
@@ -182,7 +170,7 @@ internal fun ToolsCatalogue(
     }
     val recent = remember(tools, canonicalRecent, pinned) {
         val pinnedIds = pinned.map { it.id }.toSet()
-        canonicalRecent.mapNotNull { byId[it] }.filter { it.id !in pinnedIds && ToolCatalogue.isListed(it.id) }.take(4)
+        canonicalRecent.mapNotNull { byId[it] }.filter { it.id !in pinnedIds && ToolCatalogue.isListed(it.id) }.take(MAX_RECENT_TOOLS)
     }
     val featuredIds = remember(pinned, recent) { (pinned.map { it.id } + recent.map { it.id }).toSet() }
     var selectedSectionKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -240,23 +228,49 @@ internal fun ToolsCatalogue(
             maxWidth >= 960.dp -> if (largeText) 4 else 6
             maxWidth >= 680.dp -> if (largeText) 4 else 5
             maxWidth >= 600.dp -> if (largeText) 3 else 4
+            maxWidth < 400.dp -> if (largeText) 2 else 3
             largeText -> 3
             else -> 4
+        }
+        val gridHorizontalPad = when {
+            isWideLandscape -> 24.dp
+            maxWidth < 360.dp -> 12.dp
+            else -> 16.dp
         }
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize().testTag("tools.grid"),
             contentPadding = PaddingValues(
-                start = if (isWideLandscape) 24.dp else 16.dp,
-                end = if (isWideLandscape) 24.dp else 16.dp,
+                start = gridHorizontalPad,
+                end = gridHorizontalPad,
                 top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                bottom = QuietTheme.spacing.listBottomBuffer + 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ),
             horizontalArrangement = Arrangement.spacedBy(if (isWideLandscape) 10.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (isWideLandscape) 14.dp else 12.dp)
         ) {
 
+            item("tools-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.ux_tools_page_title),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.onSurface,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = stringResource(R.string.ux_tools_page_subtitle),
+                        style = QuietTheme.typography.metadata,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             item("tools-search", span = { GridItemSpan(maxLineSpan) }, contentType = "search") {
                 QuietSearchBar(
                     query = search,
@@ -348,48 +362,40 @@ internal fun ToolsCatalogue(
                         icon = Icons.Rounded.Search)
                 }
                 items(filtered, key = { it.id }, contentType = { "tool" }) { tool ->
-                    ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                    ToolTile(tool, language, { onTool(tool) }, Modifier, haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                 }
             } else {
                 val activeSection = effectiveSectionKey
                 if (activeSection == null && pinned.isNotEmpty()) {
                     item("pinned", span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
-                        SectionHeader(stringResource(R.string.tools_section_pinned), pinned.size)
+                        SectionHeader(stringResource(R.string.tools_section_pinned))
                     }
-                    item("pinned-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowItems(pinned, key = { "pinned:" + it.id }, contentType = { "tool" }) { tool ->
-                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(84.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = true, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
-                            }
-                        }
+                    items(pinned, key = { "pinned:" + it.id }, contentType = { "tool" }) { tool ->
+                        ToolTile(tool, language, { onTool(tool) }, Modifier, haptics, onPin = { actionSheetTool = tool }, isPinned = true, showPinnedBadge = false, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
                 if (activeSection == null && recent.isNotEmpty()) {
                     item("recent", span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
-                        SectionHeader(stringResource(R.string.tools_section_recent), recent.size)
+                        SectionHeader(stringResource(R.string.tools_section_recent))
                     }
-                    item("recent-strip", span = { GridItemSpan(maxLineSpan) }, contentType = "tool-strip") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowItems(recent, key = { "recent:" + it.id }, contentType = { "tool" }) { tool ->
-                                ToolTile(tool, language, { onTool(tool) }, Modifier.width(84.dp), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
-                            }
-                        }
+                    items(recent, key = { "recent:" + it.id }, contentType = { "tool" }) { tool ->
+                        ToolTile(tool, language, { onTool(tool) }, Modifier, haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
                 for ((section, sectionTools) in sectionedTools) {
                     item("section:" + section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
-                        SectionHeader(sectionTitle(section, language), sectionTools.size)
+                        SectionHeader(sectionTitle(section, language))
                     }
                     items(sectionTools, key = { it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                        ToolTile(tool, language, { onTool(tool) }, Modifier, haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
                 if (ungroupedTools.isNotEmpty()) {
                     item("section:all", span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
-                        SectionHeader(stringResource(R.string.tools_section_all), ungroupedTools.size)
+                        SectionHeader(stringResource(R.string.tools_section_all))
                     }
                     items(ungroupedTools, key = { it.id }, contentType = { "tool" }) { tool ->
-                        ToolTile(tool, language, { onTool(tool) }, if (reduceMotion) Modifier else Modifier.animateItem(), haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
+                        ToolTile(tool, language, { onTool(tool) }, Modifier, haptics, onPin = { actionSheetTool = tool }, isPinned = tool.id in pinnedSet, showProBadge = !isProActive && ProFeaturePolicy.isProTool(tool.id))
                     }
                 }
 
@@ -464,6 +470,7 @@ internal fun ToolTile(
     appHaptics: AppHaptics? = null,
     onPin: (() -> Unit)? = null,
     isPinned: Boolean = false,
+    showPinnedBadge: Boolean = true,
     showProBadge: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
@@ -473,15 +480,19 @@ internal fun ToolTile(
     val iconForeground = remember(accent) { ToolIconColors.glyphOn(accent) }
     val haptics = appHaptics ?: rememberAppHaptics()
     val click: () -> Unit = { haptics.actionClick(); onClick() }
+    val pinLabel = stringResource(if (isPinned) R.string.tools_unpin_action else R.string.tools_pin_action)
     val baseModifier = modifier
         .fillMaxWidth()
         .clip(QuietTheme.shapes.innerPanel)
         .pressFeedback()
+        .semantics {
+            if (isPinned) stateDescription = pinLabel
+        }
         .testTag("tool.${tool.id}")
     val interactiveModifier = if (onPin == null) baseModifier.clickable(onClick = click)
-        else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() })
+        else baseModifier.combinedClickable(onClick = click, onLongClick = { haptics.longPress(); onPin() }, onLongClickLabel = pinLabel)
     Column(
-        modifier = interactiveModifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        modifier = interactiveModifier.padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -492,18 +503,18 @@ internal fun ToolTile(
             Surface(
                 shape = QuietTheme.shapes.iconTile,
                 color = accent,
-                border = if (isDark) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f)) else null,
+                border = if (isDark) BorderStroke(0.75.dp, colors.outlineVariant) else null,
                 shadowElevation = if (isDark) 0.dp else 2.dp,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.requiredSize(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     ToolIcon(
                         tool.id, iconForeground,
-                        Modifier.size(26.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
+                        Modifier.requiredSize(26.dp).toolSharedElement(tool.id).testTag("tool.icon.${tool.id}")
                     )
                 }
             }
-            if (isPinned) {
+            if (isPinned && showPinnedBadge && !showProBadge) {
                 Surface(
                     shape = CircleShape,
                     color = colors.primaryContainer,
@@ -514,7 +525,7 @@ internal fun ToolTile(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
+                            contentDescription = pinLabel,
                             tint = colors.primary,
                             modifier = Modifier.size(10.dp)
                         )
@@ -558,37 +569,37 @@ internal fun ToolTile(
 /** Concise task labels; full catalogue titles still support search and workspace headings. */
 internal fun shortToolLabel(tool: UtilityTool, language: AppLanguage): String {
     val labels = when (tool.id) {
-        "pdf_01" -> "PDF Reader" to "عارض PDF"
+        "pdf_01" -> "PDF Reader" to "قارئ PDF"
         "pdf_02" -> "Images to PDF" to "صور إلى PDF"
         "pdf_03" -> "Merge PDF" to "دمج PDF"
-        "pdf_04" -> "Organize" to "ترتيب"
+        "pdf_04" -> "Organize Pages" to "ترتيب الصفحات"
         "pdf_05" -> "Split PDF" to "تقسيم PDF"
-        "pdf_06" -> "Extract" to "استخراج"
+        "pdf_06" -> "Extract Pages" to "استخراج صفحات"
         "pdf_07" -> "PDF to Images" to "PDF إلى صور"
-        "pdf_long_image" -> "Long Image" to "صورة مطولة"
-        "pdf_to_docx" -> "Word" to "Word"
-        "pdf_to_pptx" -> "PowerPoint" to "PowerPoint"
+        "pdf_long_image" -> "Long Image" to "صورة طويلة"
+        "pdf_to_docx" -> "PDF to Word" to "\u200F\u2066PDF\u2069 إلى \u2066Word\u2069"
+        "pdf_to_pptx" -> "PDF to Slides" to "\u200F\u2066PDF\u2069 إلى \u2066PowerPoint\u2069"
         "office_to_pdf" -> "Office to PDF" to "أوفيس إلى PDF"
-        "pdf_ocr" -> "Extract Text" to "استخراج نص"
-        "pdf_compress" -> "Compress" to "ضغط PDF"
-        "pdf_protect" -> "Protect" to "حماية PDF"
+        "pdf_ocr" -> "Extract Text" to "استخراج النص"
+        "pdf_compress" -> "Compress PDF" to "ضغط PDF"
+        "pdf_protect" -> "Protect PDF" to "حماية PDF"
         "pdf_nup" -> "2/4 per Sheet" to "2/4 في صفحة"
-        "pdf_privacy_redact" -> "Redact" to "طمس"
-        "pdf_stamp" -> "PDF Watermark" to "علامة PDF"
+        "pdf_privacy_redact" -> "Redact PDF" to "طمس بيانات"
+        "pdf_stamp" -> "PDF Watermark" to "علامة مائية"
         "pdf_signature" -> "Sign PDF" to "توقيع PDF"
         "pdf_crop" -> "Crop PDF" to "قص PDF"
         "scan_doc" -> "Smart Scan" to "مسح ذكي"
-        "scan_id_card" -> "ID Card" to "البطاقة"
-        "img_01" -> "Convert" to "تحويل الصور"
-        "img_02" -> "Resize" to "تغيير الحجم"
-        "img_04" -> "Edit & Compress" to "تعديل وضغط"
+        "scan_id_card" -> "ID Card Scan" to "مسح البطاقة"
+        "img_01" -> "Convert Images" to "تحويل الصور"
+        "img_02" -> "Resize Images" to "تغيير الحجم"
+        "img_04" -> "Compress Images" to "ضغط الصور"
         "img_bg_remove" -> "Remove BG" to "إزالة الخلفية"
-        "img_watermark" -> "Image Watermark" to "علامة صورة"
-        "img_join" -> "Collage" to "كولاج"
+        "img_watermark" -> "Image Mark" to "علامة للصور"
+        "img_join" -> "Photo Collage" to "تجميع الصور"
         "dl_media" -> "Download" to "تنزيل"
         "file_07" -> "Create ZIP" to "إنشاء ZIP"
         "file_08" -> "Extract ZIP" to "فك ZIP"
-        "file_batch_rename" -> "Rename" to "إعادة تسمية"
+        "file_batch_rename" -> "Batch Rename" to "إعادة تسمية"
         else -> tool.titleEn to tool.titleAr
     }
     return if (language.isRtl) labels.second else labels.first

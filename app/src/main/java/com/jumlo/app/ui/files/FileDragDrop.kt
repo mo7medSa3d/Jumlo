@@ -35,7 +35,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -150,17 +158,40 @@ fun rememberFileDragDropState(): FileDragDropState = remember { FileDragDropStat
 fun Modifier.fileDropTarget(
     targetId: String,
     dragState: FileDragDropState
-): Modifier = composed {
-    DisposableEffect(targetId, dragState) {
-        onDispose { dragState.unregisterDropTarget(targetId) }
+): Modifier = this then FileDropTargetElement(targetId, dragState)
+
+private data class FileDropTargetElement(
+    val targetId: String,
+    val dragState: FileDragDropState
+) : ModifierNodeElement<FileDropTargetNode>() {
+    override fun create(): FileDropTargetNode = FileDropTargetNode(targetId, dragState)
+    override fun update(node: FileDropTargetNode) {
+        if (node.targetId != targetId || node.dragState !== dragState) {
+            node.dragState.unregisterDropTarget(node.targetId)
+            node.targetId = targetId
+            node.dragState = dragState
+        }
     }
-    this.onGloballyPositioned { coords ->
-        dragState.registerDropTarget(targetId, coords.boundsInRoot())
+    override fun InspectorInfo.inspectableProperties() {
+        name = "fileDropTarget"
+        properties["targetId"] = targetId
+    }
+}
+
+private class FileDropTargetNode(
+    var targetId: String,
+    var dragState: FileDragDropState
+) : Modifier.Node(), GlobalPositionAwareModifierNode {
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        dragState.registerDropTarget(targetId, coordinates.boundsInRoot())
+    }
+    override fun onDetach() {
+        dragState.unregisterDropTarget(targetId)
     }
 }
 
 /**
- * Root-level pointer tracker attached above LazyColumn.
+ * Root-level pointer tracker attached above LazyColumn (Modifier.Node, zero composed{}).
  * Tracks and consumes ONLY dragState.activePointerId in PointerEventPass.Initial so other pointers
  * (e.g. a second finger) remain unconsumed to tap folders, tap breadcrumbs, or scroll while dragging.
  */
@@ -169,12 +200,37 @@ fun Modifier.fileDragDropContainer(
     currentFolderId: String?,
     onHoverHaptic: () -> Unit,
     onDrop: (Set<String>, String) -> Unit
-): Modifier = composed {
-    val latestHoverHaptic by rememberUpdatedState(onHoverHaptic)
-    val latestOnDrop by rememberUpdatedState(onDrop)
-    val latestFolderId by rememberUpdatedState(currentFolderId)
+): Modifier = this then FileDragDropContainerElement(dragState, currentFolderId, onHoverHaptic, onDrop)
 
-    this.pointerInput(dragState) {
+private data class FileDragDropContainerElement(
+    val dragState: FileDragDropState,
+    val currentFolderId: String?,
+    val onHoverHaptic: () -> Unit,
+    val onDrop: (Set<String>, String) -> Unit
+) : ModifierNodeElement<FileDragDropContainerNode>() {
+    override fun create(): FileDragDropContainerNode =
+        FileDragDropContainerNode(dragState, currentFolderId, onHoverHaptic, onDrop)
+
+    override fun update(node: FileDragDropContainerNode) {
+        node.dragState = dragState
+        node.currentFolderId = currentFolderId
+        node.onHoverHaptic = onHoverHaptic
+        node.onDrop = onDrop
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "fileDragDropContainer"
+        properties["currentFolderId"] = currentFolderId
+    }
+}
+
+private class FileDragDropContainerNode(
+    var dragState: FileDragDropState,
+    var currentFolderId: String?,
+    var onHoverHaptic: () -> Unit,
+    var onDrop: (Set<String>, String) -> Unit
+) : DelegatingNode(), PointerInputModifierNode {
+    private val pointerNode = delegate(SuspendingPointerInputModifierNode {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -187,18 +243,26 @@ fun Modifier.fileDragDropContainer(
                 trackedChange.consume()
                 when {
                     trackedChange.changedToUpIgnoreConsumed() || !trackedChange.pressed -> {
-                        val (ids, target) = dragState.finishDrag(latestFolderId)
+                        val (ids, target) = dragState.finishDrag(currentFolderId)
                         if (ids.isNotEmpty() && target != null) {
-                            latestOnDrop(ids, target)
+                            onDrop(ids, target)
                         }
                     }
                     else -> {
                         val posInRoot = dragState.containerOriginInRoot + trackedChange.position
-                        dragState.updateDragPosition(posInRoot, latestHoverHaptic)
+                        dragState.updateDragPosition(posInRoot, onHoverHaptic)
                     }
                 }
             }
         }
+    })
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        pointerNode.onPointerEvent(pointerEvent, pass, bounds)
+    }
+
+    override fun onCancelPointerInput() {
+        pointerNode.onCancelPointerInput()
     }
 }
 
@@ -211,55 +275,101 @@ fun Modifier.fileDragSource(
     onDragStartHaptic: () -> Unit,
     onHoverHaptic: () -> Unit = {},
     onDrop: (Set<String>, String) -> Unit = { _, _ -> }
-): Modifier = composed {
-    val itemOrigin = remember { floatArrayOf(0f, 0f) }
-    val latestResolve by rememberUpdatedState(resolveDragIds)
-    val latestStartHaptic by rememberUpdatedState(onDragStartHaptic)
-    val latestLabel by rememberUpdatedState(itemLabel)
-    val latestFolderId by rememberUpdatedState(currentFolderId)
+): Modifier = this then FileDragSourceElement(
+    itemId = itemId,
+    itemLabel = itemLabel,
+    dragState = dragState,
+    currentFolderId = currentFolderId,
+    resolveDragIds = resolveDragIds,
+    onDragStartHaptic = onDragStartHaptic
+)
 
-    this
-        .onGloballyPositioned { coords ->
-            val pos = coords.positionInRoot()
-            itemOrigin[0] = pos.x
-            itemOrigin[1] = pos.y
-        }
-        .pointerInput(itemId, dragState) {
-            // Detect long-press in Initial pass so child clickables/swipes and parent tap detectors cannot cancel drag start.
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                if (dragState.isDragging) return@awaitEachGesture
-                var lastPos = down.position
-                var cancelled = false
-                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.count { it.pressed } > 1) {
-                            cancelled = true
-                            break
-                        }
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change == null || !change.pressed) {
-                            cancelled = true
-                            break
-                        }
-                        lastPos = change.position
-                        if ((lastPos - down.position).getDistance() > viewConfiguration.touchSlop) {
-                            cancelled = true
-                            break
-                        }
+private data class FileDragSourceElement(
+    val itemId: String,
+    val itemLabel: String,
+    val dragState: FileDragDropState,
+    val currentFolderId: String?,
+    val resolveDragIds: () -> Set<String>,
+    val onDragStartHaptic: () -> Unit
+) : ModifierNodeElement<FileDragSourceNode>() {
+    override fun create(): FileDragSourceNode = FileDragSourceNode(
+        itemId, itemLabel, dragState, currentFolderId, resolveDragIds, onDragStartHaptic
+    )
+
+    override fun update(node: FileDragSourceNode) {
+        node.itemId = itemId
+        node.itemLabel = itemLabel
+        node.dragState = dragState
+        node.currentFolderId = currentFolderId
+        node.resolveDragIds = resolveDragIds
+        node.onDragStartHaptic = onDragStartHaptic
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "fileDragSource"
+        properties["itemId"] = itemId
+    }
+}
+
+private class FileDragSourceNode(
+    var itemId: String,
+    var itemLabel: String,
+    var dragState: FileDragDropState,
+    var currentFolderId: String?,
+    var resolveDragIds: () -> Set<String>,
+    var onDragStartHaptic: () -> Unit
+) : DelegatingNode(), GlobalPositionAwareModifierNode, PointerInputModifierNode {
+    private val itemOrigin = floatArrayOf(0f, 0f)
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        val pos = coordinates.positionInRoot()
+        itemOrigin[0] = pos.x
+        itemOrigin[1] = pos.y
+    }
+
+    private val pointerNode = delegate(SuspendingPointerInputModifierNode {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (dragState.isDragging) return@awaitEachGesture
+            var lastPos = down.position
+            var cancelled = false
+            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } > 1) {
+                        cancelled = true
+                        break
                     }
-                }
-                if (!cancelled && !dragState.isDragging) {
-                    val ids = latestResolve()
-                    if (ids.isNotEmpty()) {
-                        latestStartHaptic()
-                        val startInRoot = Offset(itemOrigin[0], itemOrigin[1]) + lastPos
-                        dragState.startDrag(down.id, ids, latestLabel, startInRoot, latestFolderId)
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    if (change == null || !change.pressed) {
+                        cancelled = true
+                        break
+                    }
+                    lastPos = change.position
+                    if ((lastPos - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        cancelled = true
+                        break
                     }
                 }
             }
+            if (!cancelled && !dragState.isDragging) {
+                val ids = resolveDragIds()
+                if (ids.isNotEmpty()) {
+                    onDragStartHaptic()
+                    val startInRoot = Offset(itemOrigin[0], itemOrigin[1]) + lastPos
+                    dragState.startDrag(down.id, ids, itemLabel, startInRoot, currentFolderId)
+                }
+            }
         }
+    })
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        pointerNode.onPointerEvent(pointerEvent, pass, bounds)
+    }
+
+    override fun onCancelPointerInput() {
+        pointerNode.onCancelPointerInput()
+    }
 }
 
 @Composable

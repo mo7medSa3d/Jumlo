@@ -161,9 +161,9 @@ import javax.inject.Singleton
                 require(request.sourceIds.size == 1) { "ONE_ZIP_REQUIRED" }
                 val outcomes = mutableListOf<ItemOutcome>()
                 context.sources.withSeekable(request.sourceIds.single(), request.id) { src ->
-                    val dir = File(src.parentFile, "ezx-${UUID.randomUUID()}")
+                    val extractParent = context.outputs.scratchCacheDir.apply { mkdirs() }
+                    val dir = File(extractParent, "ezx-${UUID.randomUUID()}")
                     try {
-                        val extractParent = requireNotNull(src.parentFile) { "OUTPUT_CREATE_FAILED" }
                         val free = extractParent.usableSpace - context.budget.minFreeBytes
                         if (free <= 0L) throw OperationFailure("DISK_BUDGET_EXCEEDED")
                         val extractLimits = limits.copy(maxBytes = minOf(limits.maxBytes, free))

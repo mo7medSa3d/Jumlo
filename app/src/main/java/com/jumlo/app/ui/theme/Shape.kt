@@ -70,7 +70,7 @@ data class QuietPrecisionSpacing(
     val dockWidth: Dp = 400.dp,
     val dockHeight: Dp = 70.dp,
     val dockBottomOffset: Dp = 12.dp,
-    val listBottomBuffer: Dp = 104.dp,
+    val listBottomBuffer: Dp = 120.dp,
     val primaryButtonHeight: Dp = 54.dp,
     val tonalButtonHeight: Dp = 48.dp,
     val fileRowStandardHeight: Dp = 74.dp,

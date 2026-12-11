@@ -14,7 +14,7 @@ object CapabilityRegistry {
         UtilityTool("pdf_06", "extract_pages", PillarCategory.PDF, "Extract Pages", "استخراج صفحات \u2066PDF\u2069", "Pull out only the pages you need", "استخرج الصفحات التي تحتاجها فقط", "file_open"),
         UtilityTool("pdf_07", "pdf_to_images", PillarCategory.PDF, "PDF to Images", "تحويل \u2066PDF\u2069 إلى صور", "Save any page as a sharp image", "احفظ أي صفحة كصورة واضحة", "photo_library"),
         UtilityTool("pdf_long_image", "pdf_long_image", PillarCategory.PDF, "PDF to Long Image", "\u200F\u2066PDF\u2069 إلى صورة طويلة", "Stitch pages into one tall shareable image", "ادمج الصفحات في صورة طويلة واحدة للمشاركة", "photo_library"),
-        UtilityTool("pdf_01", "pdf_viewer", PillarCategory.PDF, "View PDF", "عارض \u2066PDF\u2069", "Read PDFs clearly, page by page", "اقرأ ملفات PDF بوضوح صفحة صفحة", "visibility"),
+        UtilityTool("pdf_01", "pdf_viewer", PillarCategory.PDF, "PDF Reader", "قارئ \u2066PDF\u2069", "Read PDFs clearly, page by page", "اقرأ ملفات PDF بوضوح صفحة صفحة", "visibility"),
         UtilityTool("pdf_compress", "pdf_compress", PillarCategory.PDF, "Compress PDF", "ضغط \u2066PDF\u2069", "Shrink PDFs without losing readable text", "صغّر PDF دون فقدان نص قابل للقراءة", "compress"),
         UtilityTool("pdf_crop", "pdf_crop", PillarCategory.PDF, "Crop PDF Pages", "قص صفحات \u2066PDF\u2069", "Crop pages to exactly what matters", "اقصص الصفحات على ما يهم فقط", "crop"),
         UtilityTool("pdf_stamp", "pdf_stamp", PillarCategory.PDF, "Watermark & Page Numbers", "علامة مائية وترقيم", "Brand every page in one tap", "ضع علامتك على كل صفحة بلمسة واحدة", "approval"),
@@ -31,18 +31,18 @@ object CapabilityRegistry {
         UtilityTool("img_02", "resize_images", PillarCategory.IMAGES, "Resize Images", "تغيير أبعاد الصور", "Resize images to exactly the size you need", "غيّر حجم الصور إلى المقاس المطلوب تمامًا", "aspect_ratio"),
         UtilityTool("img_03", "crop_rotate_flip", PillarCategory.IMAGES, "Crop, Rotate & Flip", "قص وتدوير وقلب الصور", "Crop, rotate, and flip with confidence", "اقصص ودوّر واقلِب بثقة", "crop"),
         UtilityTool("img_04", "compress_images", PillarCategory.IMAGES, "Compress Images", "ضغط الصور", "Smaller images, same great look", "صور أصغر بنفس المظهر الرائع", "compress"),
-        UtilityTool("img_bg_remove", "remove_background", PillarCategory.IMAGES, "Remove Background", "إزالة الخلفية", "Clean AI cutout on transparent or custom backdrops", "تفريغ احترافي للخلفية بشفافية أو خلفيات جاهزة", "auto_fix_high"),
+        UtilityTool("img_bg_remove", "remove_background", PillarCategory.IMAGES, "Remove Background", "إزالة الخلفية", "Remove backgrounds cleanly into transparent PNGs", "إزالة الخلفية بدقة وحفظ صورة PNG شفافة", "auto_fix_high"),
         UtilityTool("img_watermark", "img_watermark", PillarCategory.IMAGES, "Watermark Images", "علامة مائية للصور", "Protect your images with your mark", "احمِ صورك بعلامتك", "approval"),
-        UtilityTool("img_join", "img_join", PillarCategory.IMAGES, "Join / Collage", "دمج الصور", "Build beautiful collages in minutes", "أنشئ كولاجات جميلة في دقائق", "grid_view"),
+        UtilityTool("img_join", "img_join", PillarCategory.IMAGES, "Photo Collage", "تجميع الصور", "Build beautiful collages in minutes", "أنشئ كولاجات جميلة في دقائق", "grid_view"),
 
         UtilityTool("dl_media", "media_download", PillarCategory.DOWNLOADS, "Download", "تنزيل", "Download videos, audio and direct links", "تنزيل الفيديو والصوت والروابط المباشرة", "download"),
         UtilityTool("dl_02", "add_single_url", PillarCategory.DOWNLOADS, "New Direct Download", "تنزيل مباشر و\u2066Google Drive\u2069", "Grab any direct file or Drive link, fast", "احصل على أي ملف مباشر أو رابط Drive بسرعة", "add_link"),
-        UtilityTool("dl_03", "batch_url_intake", PillarCategory.DOWNLOADS, "Batch URL Intake", "إدخال دفعة روابط", "Paste a whole list of links — we'll handle them all", "الصق قائمة روابط كاملة — وسنتولى الباقي", "download"),
+        UtilityTool("dl_03", "batch_url_intake", PillarCategory.DOWNLOADS, "Batch Download", "تنزيل عدة روابط", "Paste a whole list of links — we'll handle them all", "الصق قائمة روابط كاملة — وسنتولى الباقي", "download"),
 
         UtilityTool("file_07", "create_zip", PillarCategory.FILES, "Create ZIP Archive", "إنشاء أرشيف \u2066ZIP\u2069", "Bundle files into one tidy ZIP", "اجمع الملفات في ZIP واحد مرتب", "folder_zip"),
         UtilityTool("file_08", "extract_zip", PillarCategory.FILES, "Extract ZIP Archive", "فك ضغط \u2066ZIP\u2069", "Unzip anything, safely", "فك ضغط أي ملف بأمان", "unarchive"),
         UtilityTool("file_encrypted_zip", "encrypted_zip", PillarCategory.FILES, "Encrypted ZIP", "\u200F\u2066ZIP\u2069 مشفر", "ZIPs locked with AES encryption", "ملفات ZIP مقفلة بتشفير AES", "lock"),
-        UtilityTool("file_batch_rename", "batch_rename", PillarCategory.FILES, "Batch Rename (copies)", "إعادة تسمية دفعية", "Rename hundreds of files in one go", "أعد تسمية مئات الملفات دفعة واحدة", "drive_file_rename_outline")
+        UtilityTool("file_batch_rename", "batch_rename", PillarCategory.FILES, "Batch Rename", "إعادة تسمية الملفات", "Rename hundreds of files in one go", "أعد تسمية مئات الملفات دفعة واحدة", "drive_file_rename_outline")
     )
     val tools get() = allTools
     // scan_id_card shares navigation availability with scan_doc so it stays visible & enabled without modifying CapabilityPolicy.
@@ -50,6 +50,6 @@ object CapabilityRegistry {
     private fun isDownloadBlocked(id:String):Boolean = id.startsWith("dl_") && !com.jumlo.app.BuildConfig.ENABLE_MEDIA_DOWNLOADER
     fun visible(id:String):Boolean = if (isDownloadBlocked(id)) false else availability(id).visible
     fun enabled(id:String):Boolean = if (isDownloadBlocked(id)) false else availability(id).enabled
-    fun canProcess(id:String):Boolean = CapabilityPolicy.canProcess(id)
+    fun canProcess(id:String):Boolean = if (isDownloadBlocked(id)) false else CapabilityPolicy.canProcess(id)
     fun reason(id:String):String = availability(id).reason.orEmpty()
 }

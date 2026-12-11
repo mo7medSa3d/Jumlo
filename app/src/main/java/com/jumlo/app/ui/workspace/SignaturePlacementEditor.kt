@@ -151,14 +151,14 @@ internal fun SignaturePlacementEditor(vm:AppViewModel,sourceId:String,signatureI
             }
             selected?.let { item ->
                 var sliderSnapshotTaken by remember(item.id) { mutableStateOf(false) }
-                InteractiveIntSlider(stringResource(R.string.watermark_rotation), item.rotationDegrees.roundToInt(), -180, 180, 0) { rotation ->
+                InteractiveIntSlider(stringResource(R.string.watermark_rotation), item.rotationDegrees.roundToInt(), -180, 180, 0, onFinish = { sliderSnapshotTaken = false }) { rotation ->
                     if (!sliderSnapshotTaken) {
                         record(placements)
                         sliderSnapshotTaken = true
                     }
                     updatePlacement(item.id) { it.copy(rotationDegrees = rotation.toFloat()) }
                 }
-                InteractiveIntSlider(stringResource(R.string.watermark_size), ((item.right - item.left) * 100).roundToInt(), 5, 90, 35) { percent ->
+                InteractiveIntSlider(stringResource(R.string.watermark_size), ((item.right - item.left) * 100).roundToInt(), 5, 90, 35, onFinish = { sliderSnapshotTaken = false }) { percent ->
                     if (!sliderSnapshotTaken) {
                         record(placements)
                         sliderSnapshotTaken = true

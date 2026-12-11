@@ -27,6 +27,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Lifecycle
@@ -99,9 +103,14 @@ internal fun IdCardScanFlow(
     var busy by remember { mutableStateOf(false) }
     var scannerLaunched by rememberSaveable { mutableStateOf(false) }
     var autoLaunchedOnce by rememberSaveable { mutableStateOf(false) }
+    var cameraFallbackOpen by rememberSaveable { mutableStateOf(false) }
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var capturingFront by rememberSaveable { mutableStateOf(true) }
-    var cameraFallbackOpen by rememberSaveable { mutableStateOf(false) }
+    var isActive by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) {
+        isActive = true
+        onDispose { isActive = false }
+    }
     var cropPendingSide by remember { mutableStateOf<Pair<Boolean, Bitmap>?>(null) }
 
     suspend fun decodeCardFile(file: File, snapEdges: Boolean): Bitmap? = runCatching {
@@ -229,6 +238,7 @@ internal fun IdCardScanFlow(
         try {
             GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
                 .addOnSuccessListener { sender ->
+                    if (!isActive) return@addOnSuccessListener
                     try {
                         scannerLaunched = true
                         mlScannerLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -240,6 +250,7 @@ internal fun IdCardScanFlow(
                     }
                 }
                 .addOnFailureListener { e ->
+                    if (!isActive) return@addOnFailureListener
                     busy = false
                     AppDiagnostics.report("id_card_ml_intent", e)
                     cameraFallbackOpen = true
@@ -273,6 +284,49 @@ internal fun IdCardScanFlow(
             ScanFilter.MAGIC_COLOR to R.string.scan_filter_magic
         )
     }
+    if (cameraFallbackOpen) {
+        CameraXScanFallback(
+            onScannedPdf = { it.delete(); cameraFallbackOpen = false },
+            onScannedJpegs = { files ->
+                cameraFallbackOpen = false
+                if (files.isEmpty()) return@CameraXScanFallback
+                busy = true
+                errorRes = null
+                scope.launch {
+                    val decoded = withContext(Dispatchers.IO) {
+                        try {
+                            files.take(2).mapNotNull { f -> decodeCardFile(f, snapEdges = true) }
+                        } finally {
+                            files.forEach { it.delete() }
+                        }
+                    }
+                    busy = false
+                    when {
+                        decoded.size >= 2 -> {
+                            haptics.captureSuccess()
+                            frontBmp = decoded[0]
+                            backBmp = decoded[1]
+                        }
+                        decoded.size == 1 -> {
+                            haptics.captureSuccess()
+                            if (capturingFront) {
+                                frontBmp = decoded[0]
+                                if (backBmp == null) capturingFront = false
+                            } else {
+                                backBmp = decoded[0]
+                            }
+                        }
+                        else -> { haptics.error(); errorRes = R.string.scan_capture_failed }
+                    }
+                }
+            },
+            jpegOutput = true,
+            onBack = { cameraFallbackOpen = false },
+            externalBusy = externalBusy
+        )
+        return
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -292,13 +346,18 @@ internal fun IdCardScanFlow(
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.scan_back))
                 }
-                Text(stringResource(R.string.scan_id_card_title), style = QuietTheme.typography.sectionTitle, color = colors.onSurface)
+                Text(
+                    stringResource(R.string.scan_id_card_title),
+                    style = QuietTheme.typography.sectionTitle,
+                    color = colors.onSurface,
+                    modifier = Modifier.semantics { heading() }
+                )
             }
             errorRes?.let { msgRes ->
                 Surface(
                     shape = QuietTheme.shapes.card,
                     color = colors.errorContainer,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
                 ) {
                     Text(
                         stringResource(msgRes),
@@ -316,9 +375,15 @@ internal fun IdCardScanFlow(
                     enabled = controlsEnabled,
                     modifier = Modifier.weight(1f),
                     onRotate = {
-                        frontBmp?.takeUnless { it.isRecycled }?.let { src ->
-                            val m = Matrix().apply { postRotate(90f) }
-                            frontBmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                        val src = frontBmp?.takeUnless { it.isRecycled }
+                        if (src != null) {
+                            scope.launch {
+                                val rotated = withContext(Dispatchers.Default) {
+                                    val m = Matrix().apply { postRotate(90f) }
+                                    Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                                }
+                                frontBmp = rotated
+                            }
                         }
                     },
                     onCrop = {
@@ -336,9 +401,15 @@ internal fun IdCardScanFlow(
                     enabled = controlsEnabled,
                     modifier = Modifier.weight(1f),
                     onRotate = {
-                        backBmp?.takeUnless { it.isRecycled }?.let { src ->
-                            val m = Matrix().apply { postRotate(90f) }
-                            backBmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                        val src = backBmp?.takeUnless { it.isRecycled }
+                        if (src != null) {
+                            scope.launch {
+                                val rotated = withContext(Dispatchers.Default) {
+                                    val m = Matrix().apply { postRotate(90f) }
+                                    Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                                }
+                                backBmp = rotated
+                            }
                         }
                     },
                     onCrop = {
@@ -412,49 +483,6 @@ internal fun IdCardScanFlow(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-
-    if (cameraFallbackOpen) {
-        CameraXScanFallback(
-            onScannedPdf = { it.delete(); cameraFallbackOpen = false },
-            onScannedJpegs = { files ->
-                cameraFallbackOpen = false
-                if (files.isEmpty()) return@CameraXScanFallback
-                busy = true
-                errorRes = null
-                scope.launch {
-                    val decoded = withContext(Dispatchers.IO) {
-                        try {
-                            files.take(2).mapNotNull { f -> decodeCardFile(f, snapEdges = true) }
-                        } finally {
-                            files.forEach { it.delete() }
-                        }
-                    }
-                    busy = false
-                    when {
-                        decoded.size >= 2 -> {
-                            haptics.captureSuccess()
-                            frontBmp = decoded[0]
-                            backBmp = decoded[1]
-                        }
-                        decoded.size == 1 -> {
-                            haptics.captureSuccess()
-                            if (capturingFront) {
-                                frontBmp = decoded[0]
-                                if (backBmp == null) capturingFront = false
-                            } else {
-                                backBmp = decoded[0]
-                            }
-                        }
-                        else -> { haptics.error(); errorRes = R.string.scan_capture_failed }
-                    }
-                }
-            },
-            jpegOutput = true,
-            onBack = { cameraFallbackOpen = false },
-            externalBusy = externalBusy
-        )
-        return
     }
 
     cropPendingSide?.let { (isFrontSide, sourceBitmap) ->

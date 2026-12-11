@@ -38,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -71,29 +73,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
-private val ROOT_ROUTES = setOf("home", "tools", "files", "settings")
-private val DROP_TARGET_ROUTES = setOf("files", "workspace")
-private val MEDIA_WORKSPACE_TOOLS = setOf("dl_media", "dl_02")
+// Route declarations and helpers extracted to JumloRoutes.kt.
 
-private fun title(tool:UtilityTool,language:AppLanguage)=if(language.isRtl) tool.titleAr else tool.titleEn
-private fun subtitle(tool:UtilityTool,language:AppLanguage)=if(language.isRtl) tool.subtitleAr else tool.subtitleEn
-
-/** Serializable route arguments survive recreation; readable names are documented in ROUTES.md. */
-@Serializable @SerialName("home") object HomeRoute
-@Serializable @SerialName("tools") object ToolsRoute
-@Serializable @SerialName("downloads") object DownloadsRoute
-@Serializable @SerialName("tools/print") object PrintRoute
-@Serializable @SerialName("files") object FilesRoute
-@Serializable @SerialName("settings") object SettingsRoute
-@Serializable @SerialName("settings/details") object SettingsDetailRoute
-@Serializable @SerialName("settings/storage") object StorageRoute
-@Serializable @SerialName("tools/scan") data class ScanRoute(val transitionOrigin: String = "tools", val initialMode: String? = null)
-@Serializable @SerialName("tools/run") data class ToolRoute(val toolId: String, val transitionOrigin: String = "tools")
-@Serializable @SerialName("files/viewer") data class ViewerRoute(val uri: String, val title: String, val returnTab: String? = null, val mimeType: String? = null)
-@Serializable @SerialName("downloads/job") data class JobRoute(val jobId: String, val returnTab: String? = null)
-@Serializable @SerialName("workspace") object WorkspaceRoute // Compatibility deep link.
-@Serializable @SerialName("downloads/activity") object ActivityRoute
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JumloNavHost(viewModel:AppViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -469,15 +451,41 @@ fun JumloNavHost(viewModel:AppViewModel) {
     }
     fun launchExternal(uri:String,mime:String?,share:Boolean) {
         try {
-            val content=Uri.parse(uri)
-            require(content.scheme.equals("content", ignoreCase = true))
-            val intent=if(share) Intent(Intent.ACTION_SEND).apply { type=mime ?: "*/*";putExtra(Intent.EXTRA_STREAM,content) }
-                else Intent(Intent.ACTION_VIEW).setDataAndType(content,mime ?: "application/octet-stream")
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            intent.clipData=ClipData.newUri(context.contentResolver,"document",content)
-            val target=if(share) Intent.createChooser(intent,null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) else intent
-            context.startActivity(target)
-        } catch(_:Exception) { viewModel.notifyMessage("NO_COMPATIBLE_APP_OR_ACCESS_LOST") }
+            val parsed = Uri.parse(uri)
+            val content = when {
+                parsed.scheme.equals("content", ignoreCase = true) -> parsed
+                parsed.scheme.equals("file", ignoreCase = true) && !parsed.path.isNullOrBlank() ->
+                    androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", java.io.File(parsed.path!!))
+                else -> { viewModel.notifyMessage("NO_COMPATIBLE_APP_OR_ACCESS_LOST"); return }
+            }
+            val resolvedMime = mime?.takeIf { it.isNotBlank() } ?: "*/*"
+            if (share) {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = resolvedMime
+                    putExtra(Intent.EXTRA_STREAM, content)
+                    clipData = ClipData.newUri(context.contentResolver, "document", content)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    intent.type = "*/*"
+                    context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }
+            } else {
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(content, resolvedMime)
+                    clipData = ClipData.newUri(context.contentResolver, "document", content)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    context.startActivity(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    intent.setDataAndType(content, "*/*")
+                    context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }
+            }
+        } catch (_: Exception) { viewModel.notifyMessage("NO_COMPATIBLE_APP_OR_ACCESS_LOST") }
     }
     fun openOutput(output: OutputRecord) {
         if (DocumentViewerFormats.supportsInAppViewer(output.mimeType, output.displayName)) {
@@ -532,7 +540,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
             LocalToolTransitionOrigin provides if(root) shellRoute else transitionOrigin) {
         com.jumlo.app.ui.adaptive.HingeSafeViewport {
         Scaffold(
-            snackbarHost={SnackbarHost(snackbar, modifier=if(showDock) Modifier.padding(bottom=84.dp) else Modifier.navigationBarsPadding())},
+            snackbarHost={SnackbarHost(snackbar, modifier=if(showDock) Modifier.navigationBarsPadding().padding(bottom=84.dp) else Modifier.navigationBarsPadding())},
             contentWindowInsets=WindowInsets(0,0,0,0)
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).testTag("route.$shellRoute").graphicsLayer {
@@ -595,7 +603,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                 {importLibraryFiles(null)}, {pickFolder()}, ::openSavedFolder,
                                 {openOutput(it)},
                                 {launchExternal(it.uri,it.mimeType,true)}, ::exportOutput,
-                                {record->viewModel.prepareOutputWorkflow(OutputWorkflowPolicy.reuseTool(record.mimeType),listOf(record)) {navigateTo("workspace")} },
+                                {record->viewModel.prepareOutputWorkflow(OutputWorkflowPolicy.reuseTool(record.mimeType, record.displayName),listOf(record)) {navigateTo("workspace")} },
                                 {sourceId->viewModel.prepareSourceWorkflow(sourceId) {navigateTo("workspace")} },
                                 {pickFolder(it.uri)}, {entry ->
                                     if (DocumentViewerFormats.supportsInAppViewer(entry.mimeType, entry.name)) {
@@ -633,6 +641,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                 onExportLogs={viewModel.prepareErrorLogExport();errorLogExportPicker.safeLaunch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {addCategory(Intent.CATEGORY_OPENABLE);type="text/plain";putExtra(Intent.EXTRA_TITLE,"jumlo-errors.txt")})},
                                 onChooseDownloadFolder={pickDownloadDestination()},onOpenSavedFolder={openSavedFolder()},
                                 onShowGuide={showGuide=true},onOpenStorage={navigateTo("storage")},
+                                onOpenPro={ viewModel.connectBilling(); proSheetOpen = true },
                                 listState = settingsListState, resetToRootEpoch = settingsResetEpoch)
                             "storage" -> com.jumlo.app.ui.settings.StorageScreen(viewModel,::pickDownloadDestination,::openSavedFolder,onOpenCategory={ category ->
                                 when (category.lowercase()) {
@@ -785,7 +794,11 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                                 newRunLabel = stringResource(R.string.t34_scan_again)
                                             )
                                             if (scannedOutputs.size == 1 && primary.mimeType.equals("application/pdf", ignoreCase = true)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                androidx.compose.foundation.layout.FlowRow(
+                                                    Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
                                                     QuietTonalButton(
                                                         stringResource(R.string.scan_next_ocr),
                                                         onClick = { proceedToTool("pdf_ocr") },
@@ -878,7 +891,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                     }
                                 }
                             }
-                            "activity" -> com.jumlo.app.ui.downloads.ActivityScreen(viewModel,jobId,{openOutput(it)},{launchExternal(it.uri,it.mimeType,true)},::exportOutput,{record->viewModel.prepareOutputWorkflow(OutputWorkflowPolicy.reuseTool(record.mimeType),listOf(record)) {navigateTo("workspace")} },{
+                            "activity" -> com.jumlo.app.ui.downloads.ActivityScreen(viewModel,jobId,{openOutput(it)},{launchExternal(it.uri,it.mimeType,true)},::exportOutput,{record->viewModel.prepareOutputWorkflow(OutputWorkflowPolicy.reuseTool(record.mimeType, record.displayName),listOf(record)) {navigateTo("workspace")} },{
                                 val targetToolId = jobId?.let { id -> viewModel.jobs.value.firstOrNull { it.request.id == id }?.request?.toolId } ?: viewModel.lastToolId.value
                                 selectedJob = null
                                 viewModel.allowNewRun()
@@ -1042,7 +1055,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
     deleteEntry?.let { entry ->
         AlertDialog(
             onDismissRequest={deleteEntry=null},
-            title={Text(stringResource(R.string.dialog_delete_title))},
+            title={Text(stringResource(R.string.dialog_delete_title), modifier = Modifier.semantics { heading() })},
             text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(entry.name,style=QuietTheme.typography.bodyMedium.copy(fontWeight=FontWeight.SemiBold,textDirection=TextDirection.Content))
                 Text(stringResource(R.string.dialog_delete_body))
@@ -1059,7 +1072,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
     if(newFolder) {
         AlertDialog(
             onDismissRequest={newFolder=false},
-            title={Text(stringResource(R.string.files_new_folder))},
+            title={Text(stringResource(R.string.files_new_folder), modifier = Modifier.semantics { heading() })},
             text={TextField(folderName,{folderName=it},singleLine=true,label={Text(stringResource(R.string.files_new_folder))})},
             confirmButton={TextButton(enabled=folderName.isNotBlank(),onClick={newFolder=false;viewModel.createFolder(folderName.trim())}) {Text(stringResource(R.string.action_create))}},
             dismissButton={TextButton(onClick={newFolder=false}) {Text(stringResource(R.string.action_cancel))}}
@@ -1069,7 +1082,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
       val busy by viewModel.busy.collectAsStateWithLifecycle()
       AlertDialog(
         onDismissRequest={confirmLeave=false},
-        title={Text(stringResource(R.string.ui_unsaved_title))},
+        title={Text(stringResource(R.string.ui_unsaved_title), modifier = Modifier.semantics { heading() })},
         text={Text(stringResource(R.string.ui_unsaved_body))},
         confirmButton={TextButton(enabled=!busy,onClick={viewModel.saveWorkspaceDraft { confirmLeave=false;leaveWorkspace(preserveDraft=true) }}) {Text(stringResource(R.string.ui_save_leave))}},
         dismissButton={Column {

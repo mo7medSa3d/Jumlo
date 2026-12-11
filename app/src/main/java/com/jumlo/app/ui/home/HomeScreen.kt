@@ -141,14 +141,27 @@ fun HomeScreen(
             maxWidth >= 680.dp -> 3
             else -> 1
         }
-        val horizontalPad = if (isWide) 24.dp else 20.dp
-        val actionColumns = if (maxWidth >= 600.dp) 8 else 4
+        val horizontalPad = when {
+            isWide -> 24.dp
+            maxWidth < 360.dp -> 12.dp
+            else -> 16.dp
+        }
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val isLargeFont = fontScale >= 1.5f
+        val stackFeaturedCards = maxWidth < 340.dp || fontScale >= 1.8f
+        val actionColumns = when {
+            maxWidth >= 680.dp -> 8
+            maxWidth >= 600.dp -> 6
+            isLargeFont -> 2
+            maxWidth < 350.dp -> 3
+            else -> 4
+        }
         val actionRows = remember(actions, actionColumns) { actions.chunked(actionColumns) }
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + statusTop, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + statusTop, bottom = QuietTheme.spacing.listBottomBuffer + 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
@@ -161,8 +174,9 @@ fun HomeScreen(
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            JumloWordmark()
                             Text(
                                 text = stringResource(R.string.home_hero_title),
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -180,28 +194,23 @@ fun HomeScreen(
                             )
                         }
                         if (onOpenPro != null) {
-                            Box(
-                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                onClick = onOpenPro,
+                                shape = CircleShape,
+                                color = if (proEntitlement.isPro) pillars.proPrimary else pillars.proContainer,
+                                border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.55f)),
+                                shadowElevation = 1.dp,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .pressFeedback()
+                                    .testTag("home.pro")
                             ) {
-                                Surface(
-                                    onClick = onOpenPro,
-                                    shape = CircleShape,
-                                    color = if (proEntitlement.isPro) pillars.proPrimary else pillars.proContainer,
-                                    border = BorderStroke(1.dp, pillars.proBorder.copy(alpha = 0.55f)),
-                                    shadowElevation = 1.dp,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .pressFeedback()
-                                        .testTag("home.pro")
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Image(
-                                            painter = painterResource(R.drawable.ic_pro_crown_glyph),
-                                            contentDescription = stringResource(R.string.pro_title),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                Box(contentAlignment = Alignment.Center) {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                        contentDescription = stringResource(R.string.pro_title),
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                 }
                             }
                         }
@@ -220,110 +229,113 @@ fun HomeScreen(
                 @Composable
                 fun FeaturedStudioCards(deckModifier: Modifier) {
                     val bgAccent = remember { ToolIconColors.iconColorFor("img_bg_remove") }
-                    Row(deckModifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    @Composable
+                    fun ScanFeaturedCard(cardModifier: Modifier) {
                         Surface(
                             onClick = onScan,
                             shape = QuietTheme.shapes.heroCard,
-                            color = colors.primary,
-                            contentColor = colors.onPrimary,
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 76.dp)
+                            color = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer,
+                            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.30f)),
+                            shadowElevation = 0.dp,
+                            modifier = cardModifier
+                                .heightIn(min = 104.dp)
                                 .pressFeedback()
                                 .testTag("home.featured.scan")
                         ) {
-                            Row(
+                            Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Box(
                                     Modifier
-                                        .size(42.dp)
+                                        .size(38.dp)
                                         .clip(QuietTheme.shapes.iconTile)
-                                        .background(colors.onPrimary.copy(alpha = 0.18f)),
+                                        .background(colors.primary),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    ToolIcon("scan_doc", colors.onPrimary, Modifier.size(21.dp))
+                                    ToolIcon("scan_doc", colors.onPrimary, Modifier.size(20.dp))
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
                                         stringResource(R.string.modern_scan),
                                         style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.onPrimary,
+                                        color = colors.onPrimaryContainer,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         stringResource(R.string.home_featured_scan_sub),
                                         style = QuietTheme.typography.metadata,
-                                        color = colors.onPrimary.copy(alpha = 0.86f),
+                                        color = colors.onPrimaryContainer.copy(alpha = 0.85f),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
+                    }
+                    @Composable
+                    fun BgFeaturedCard(cardModifier: Modifier) {
                         Surface(
                             onClick = { open("img_bg_remove") },
                             shape = QuietTheme.shapes.heroCard,
                             color = pillars.cardSurface,
                             border = BorderStroke(1.dp, pillars.cardBorder),
                             shadowElevation = 0.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 76.dp)
+                            modifier = cardModifier
+                                .heightIn(min = 104.dp)
                                 .pressFeedback()
                                 .testTag("home.featured.bg")
                         ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Surface(
-                                    shape = QuietTheme.shapes.iconTile,
-                                    color = bgAccent,
-                                    shadowElevation = 0.dp,
-                                    modifier = Modifier.size(42.dp)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        ToolIcon("img_bg_remove", ToolIconColors.glyphOn(bgAccent), Modifier.size(21.dp))
-                                    }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    Surface(
+                                        shape = QuietTheme.shapes.iconTile,
+                                        color = bgAccent,
+                                        shadowElevation = 0.dp,
+                                        modifier = Modifier.size(38.dp)
                                     ) {
-                                        Text(
-                                            stringResource(R.string.workspace_action_remove_bg),
-                                            style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = colors.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        if (!proEntitlement.isPro) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = pillars.proContainer,
-                                                border = BorderStroke(0.75.dp, pillars.proBorder.copy(alpha = 0.45f)),
-                                                modifier = Modifier.size(20.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Image(
-                                                        painter = painterResource(R.drawable.ic_pro_crown_glyph),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(12.dp)
-                                                    )
-                                                }
+                                        Box(contentAlignment = Alignment.Center) {
+                                            ToolIcon("img_bg_remove", ToolIconColors.glyphOn(bgAccent), Modifier.size(20.dp))
+                                        }
+                                    }
+                                    if (!proEntitlement.isPro) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = pillars.proContainer,
+                                            border = BorderStroke(0.75.dp, pillars.proBorder.copy(alpha = 0.45f)),
+                                            modifier = Modifier.size(22.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Image(
+                                                    painter = painterResource(R.drawable.ic_pro_crown_glyph),
+                                                    contentDescription = stringResource(R.string.pro_badge_short),
+                                                    modifier = Modifier.size(12.dp)
+                                                )
                                             }
                                         }
                                     }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        stringResource(R.string.workspace_action_remove_bg),
+                                        style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         stringResource(R.string.home_featured_bg_sub),
                                         style = QuietTheme.typography.metadata,
@@ -333,6 +345,17 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                    if (stackFeaturedCards) {
+                        Column(deckModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ScanFeaturedCard(Modifier.fillMaxWidth())
+                            BgFeaturedCard(Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Row(deckModifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ScanFeaturedCard(Modifier.weight(1f).fillMaxHeight())
+                            BgFeaturedCard(Modifier.weight(1f).fillMaxHeight())
                         }
                     }
                 }
@@ -482,12 +505,11 @@ fun HomeScreen(
             item("recent-files", contentType = "recent-files") {
                 when {
                     outputLoad != DataLoadStatus.READY -> DocumentLoadState(outputLoad, vm::reloadSavedData)
-                    visibleRecent.isEmpty() -> QuietStateCard(
-                        stringResource(R.string.modern_recent_empty),
-                        stringResource(R.string.modern_recent_empty_body),
-                        stringResource(R.string.modern_scan),
-                        onScan,
-                        icon = Icons.Rounded.DocumentScanner
+                    visibleRecent.isEmpty() -> FoldCutEmptyState(
+                        title = stringResource(R.string.modern_recent_empty),
+                        subtitle = stringResource(R.string.modern_recent_empty_body),
+                        actionLabel = stringResource(R.string.modern_scan),
+                        onAction = onScan
                     )
                     else -> {
                         @Composable
@@ -696,12 +718,12 @@ private fun HomeQuickAction(
             Surface(
                 shape = QuietTheme.shapes.iconTile,
                 color = accent,
-                border = if (isDark) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f)) else null,
+                border = if (isDark) BorderStroke(0.75.dp, colors.outlineVariant) else null,
                 shadowElevation = if (isDark) 0.dp else 2.dp,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.requiredSize(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    ToolIcon(accentToolId, iconForeground, Modifier.size(26.dp))
+                    ToolIcon(accentToolId, iconForeground, Modifier.requiredSize(26.dp))
                 }
             }
             if (showProBadge) {

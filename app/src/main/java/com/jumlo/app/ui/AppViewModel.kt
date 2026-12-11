@@ -80,8 +80,6 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     private val savedState:SavedStateHandle
 ):AndroidViewModel(app) {
     override fun onCleared() {
-        runCatching { ocr.close() }
-        runCatching { portraitSegmenter.close() }
         super.onCleared()
     }
     private val _message=MutableStateFlow<String?>(null)
@@ -272,9 +270,9 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
             try {
                 val checkpoint=drafts.loadWorkspace()?.takeIf { it.version==1 } ?: WorkspaceDraft()
                 savedWorkspace.value=checkpoint
+                val recovery = drafts.loadRecovery()?.takeIf { it.version==1 }
                 if (!openedSession) {
-                    _form.value=checkpoint
-                    _form.value=drafts.loadRecovery()?.takeIf { it.version==1 } ?: checkpoint
+                    _form.value = recovery ?: checkpoint
                 }
             }
             catch(cancel:CancellationException) { throw cancel }
@@ -789,7 +787,7 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
             beginBusy()
             try {
                 val source=sources.inspect(uri,offeredFlags)
-                val tool=targetTool ?: OutputWorkflowPolicy.reuseTool(source.mimeType.orEmpty())
+                val tool=targetTool ?: OutputWorkflowPolicy.reuseTool(source.mimeType.orEmpty(), source.displayName)
                 require(chooseToolWithSources(tool,listOf(source.id))) { "CAPABILITY_UNAVAILABLE" }
                 refreshStorage()
                 onReady()
@@ -902,7 +900,7 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
         try {
             initialized.await()
             val source=sources.get(sourceId)
-            val tool=OutputWorkflowPolicy.reuseTool(source.mimeType.orEmpty())
+            val tool=OutputWorkflowPolicy.reuseTool(source.mimeType.orEmpty(), source.displayName)
             require(chooseToolWithSources(tool,listOf(sourceId))) { "CAPABILITY_UNAVAILABLE" }
             onReady()
         } catch(cancel:CancellationException) { throw cancel }
@@ -1205,6 +1203,7 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     fun setSoundsEnabled(enabled:Boolean) = savePreference { preferences.setSoundsEnabled(enabled) }
     fun setFileViewMode(value:FileViewMode) = savePreference { preferences.setFileViewMode(value) }
     fun setColorSystem(value:String) = savePreference { preferences.setColorSystem(value) }
+    fun setDynamicColorEnabled(enabled: Boolean) = savePreference { preferences.setDynamicColorEnabled(enabled) }
     fun setFontScale(value:String) = savePreference { preferences.setFontScale(value) }
     fun setMediaServiceUrl(url:String) = savePreference { preferences.setMediaServiceUrl(url) }
     fun setMediaServiceToken(token:String) = savePreference { preferences.setMediaServiceToken(token) }
@@ -1263,7 +1262,13 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
                 check(actual==output.sha256) { "EXPORT_HASH_MISMATCH" }
                 _message.value="EXPORT_VERIFIED"
             } catch(cancel:CancellationException) { throw cancel }
-            catch(_:Exception) { _message.value="EXPORT_UNVERIFIED_TARGET_MAY_BE_PARTIAL" }
+            catch(error:Exception) {
+                val msg = error.message
+                _message.value = when (msg) {
+                    "CONTENT_URI_REQUIRED", "EXPORT_SAME_DOCUMENT", "OUTPUT_MISSING" -> msg
+                    else -> "EXPORT_UNVERIFIED_TARGET_MAY_BE_PARTIAL"
+                }
+            }
             finally { endBusy() }
         }
     }
@@ -1363,7 +1368,7 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     }
 
     /** Single-page OCR for the comparison panel. Submission still validates and publishes complete outputs. */
-    suspend fun recognizePage(sourceId:String,page:Int,script:com.jumlo.app.data.ocr.OcrScript=com.jumlo.app.data.ocr.OcrScript.LATIN):String = withContext(Dispatchers.IO) {
+    suspend fun recognizePage(sourceId:String,page:Int,script:com.jumlo.app.data.ocr.OcrScript=com.jumlo.app.data.ocr.OcrScript.AUTO):String = withContext(Dispatchers.IO) {
         val active=currentCoroutineContext()
         val embedded=sources.withSeekable(sourceId,UUID.randomUUID().toString()) { file ->
             val isPdf=file.inputStream().use { stream ->

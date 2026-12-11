@@ -92,7 +92,7 @@ import kotlin.math.roundToInt
                         val inspected = runCatching { BitmapTransforms.inspect(file) }.getOrNull()
                         // Reserve half the budget for the output bitmap so source never starves target.
                         val decodeBudget = (effectiveBudget / 2L).coerceAtLeast(4L * 1024 * 1024)
-                        val staged = java.io.File.createTempFile("resize-stage-", ".tmp", file.parentFile)
+                        val staged = java.io.File.createTempFile("resize-stage-", ".tmp", context.outputs.scratchCacheDir.apply { mkdirs() })
                         var ticket: OutputTicket? = null
                         try {
                             val (expectedW, expectedH, actualDims) = decodeForWork(file, decodeBudget, maxEdge = formatMaxEdge).use { decoded ->
@@ -300,8 +300,15 @@ import kotlin.math.roundToInt
                                         precisionMode = settings.precisionMode
                                     )
                                     decoded.close()
+                                    val expectedW = cut.width
+                                    val expectedH = cut.height
                                     try {
                                         encodeWithOomRetry(cut, stage, outSettings, effectiveBudget, context.checkCancellation)
+                                        if (mode == SubjectSegmentationEngine.MODE_TRANSPARENT &&
+                                            outSettings.format.equals("PNG", ignoreCase = true)
+                                        ) {
+                                            verifyTransparentPngOutput(stage, expectedW, expectedH)
+                                        }
                                     } finally {
                                         if (!cut.isRecycled) cut.recycle()
                                     }
@@ -450,5 +457,55 @@ import kotlin.math.roundToInt
             }
         }
         return outcomes
+    }
+
+    companion object {
+        private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+        /** Verifies that an encoded transparent-cutout PNG is non-empty, valid PNG, matches expected dimensions, and contains both foreground and transparent pixels. */
+        internal fun verifyTransparentPngOutput(file: java.io.File, expectedWidth: Int, expectedHeight: Int) {
+            if (!file.isFile || file.length() < PNG_SIGNATURE.size) {
+                throw OperationFailure("BG_REMOVE_VERIFY_FAILED")
+            }
+            val header = ByteArray(PNG_SIGNATURE.size)
+            file.inputStream().use { input ->
+                if (input.read(header) != PNG_SIGNATURE.size || !header.contentEquals(PNG_SIGNATURE)) {
+                    throw OperationFailure("BG_REMOVE_VERIFY_FAILED")
+                }
+            }
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                bounds.outWidth > expectedWidth || bounds.outHeight > expectedHeight
+            ) {
+                throw OperationFailure("BG_REMOVE_VERIFY_FAILED")
+            }
+            val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+            var sample = 1
+            while (maxSide / sample > 256) sample *= 2
+            val probeOpts = android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            }
+            val probe = android.graphics.BitmapFactory.decodeFile(file.absolutePath, probeOpts)
+                ?: throw OperationFailure("BG_REMOVE_VERIFY_FAILED")
+            try {
+                val pixels = IntArray(probe.width * probe.height)
+                probe.getPixels(pixels, 0, probe.width, 0, 0, probe.width, probe.height)
+                var hasForeground = false
+                var hasTransparent = false
+                for (px in pixels) {
+                    val a = (px ushr 24) and 0xFF
+                    if (a >= 96) hasForeground = true
+                    if (a <= 16) hasTransparent = true
+                    if (hasForeground && hasTransparent) break
+                }
+                if (!hasForeground || !hasTransparent) {
+                    throw OperationFailure("BG_REMOVE_VERIFY_FAILED")
+                }
+            } finally {
+                if (!probe.isRecycled) probe.recycle()
+            }
+        }
     }
 }

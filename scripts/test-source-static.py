@@ -100,17 +100,22 @@ class SourceConsistencyTests(unittest.TestCase):
         import hashlib
         # Derived with tools/subset-fonts.py, retaining Arabic/Latin layout tables,
         # a fixed width and only used weights; renamed families preserve OFL terms.
-        pinned={'ibm_plex_sans_variable.ttf':'17b364b7d3e0adb0fa619370d264351f0ed7eadb3e9c5bd1067398af53c7a538',
-                'ibm_plex_sans_arabic_regular.ttf':'d01c5bf84381a0c8ecd780387865e5ab353a3cc4981a813a75abbb03f9174802'}
+        pinned={'ibm_plex_sans_arabic_bold.ttf':'691e0c891a38637ae6bbdb69700f8042cb0724a137bee615068ffdb92244f61f',
+                'ibm_plex_sans_arabic_medium.ttf':'b8363ab9f733dfa4f8e96b8b2102c24b5cf4110fb96d1d3d9a9412f6fb49cf74',
+                'ibm_plex_sans_arabic_regular.ttf':'6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9',
+                'ibm_plex_sans_arabic_semibold.ttf':'597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467',
+                'ibm_plex_sans_variable.ttf':'17b364b7d3e0adb0fa619370d264351f0ed7eadb3e9c5bd1067398af53c7a538',
+                'plus_jakarta_sans_variable.ttf':'89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8'}
         found={p.name:p for p in MAIN.rglob('*') if p.suffix.lower() in {'.ttf','.otf','.woff','.woff2','.ttc','.eot'}}
         self.assertEqual(set(pinned),set(found))
         for name,path in found.items():
             self.assertEqual(pinned[name],hashlib.sha256(path.read_bytes()).hexdigest(),name)
-        self.assertLessEqual(sum(path.stat().st_size for path in found.values()),360_000)
+        self.assertLessEqual(sum(path.stat().st_size for path in found.values()),1_400_000)
         derivation=(ROOT/'tools/subset-fonts.py').read_text(encoding="utf-8")
         for token in ('Jumlo Sans Arabic', "'wdth':100", "'wght':(400,400,700)", "options.layout_features=['*']", 'Required glyphs lost'):
             self.assertIn(token,derivation)
         self.assertIn('SIL OPEN FONT LICENSE',(MAIN/'assets/licenses/IBM-Plex-OFL.txt').read_text(encoding="utf-8"))
+        self.assertIn('SIL OPEN FONT LICENSE',(MAIN/'assets/licenses/Plus-Jakarta-Sans-OFL.txt').read_text(encoding="utf-8"))
     def test_room_download_url_writes_are_redacted_and_legacy_urls_scrubbed(self):
         local = (CODE / 'data/local/AppDatabase.kt').read_text(encoding="utf-8")
         module = (CODE / 'di/AppModule.kt').read_text(encoding="utf-8")

@@ -65,6 +65,7 @@ class UserPreferencesRepository @Inject constructor(
         val DEFAULT_AUDIO_QUALITY = intPreferencesKey("default_audio_quality")
         val FILE_VIEW_MODE = stringPreferencesKey("file_view_mode")
         val COLOR_SYSTEM = stringPreferencesKey("color_system")
+        val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
         val FONT_SCALE = stringPreferencesKey("font_scale")
         val NOTIFICATIONS_GRANTED = booleanPreferencesKey("notifications_granted")
         val FILE_FOLDERS = stringPreferencesKey("file_folders_v1")
@@ -81,7 +82,7 @@ class UserPreferencesRepository @Inject constructor(
         val VALID_VIDEO_QUALITIES = setOf("BEST", "1080", "720", "480")
         val VALID_AUDIO_QUALITIES = setOf(320, 192, 128)
         val VALID_FONT_SCALES = setOf("SMALL", "NORMAL", "LARGE")
-        val VALID_COLOR_SYSTEMS = setOf("COBALT", "EMERALD", "SAPPHIRE", "AMETHYST")
+        val VALID_COLOR_SYSTEMS = setOf("INDIGO", "TEAL", "GRAPHITE", "AMBER")
         val DEFAULT_QUICK_ACTION_IDS = listOf("pdf_02", "pdf_03", "img_02", "dl_media")
     }
 
@@ -175,6 +176,7 @@ class UserPreferencesRepository @Inject constructor(
             wifiOnlyDefault = false,
             fileViewMode = FileViewMode.fromStored(prefs[Keys.FILE_VIEW_MODE]),
             colorSystem = migrateColorSystem(prefs[Keys.COLOR_SYSTEM]),
+            dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false,
             fontScale = (prefs[Keys.FONT_SCALE] ?: "NORMAL").takeIf { it in VALID_FONT_SCALES } ?: "NORMAL",
             notificationsGranted = prefs[Keys.NOTIFICATIONS_GRANTED] ?: false,
             quickActionIds = prefs[Keys.QUICK_ACTION_IDS]?.split('|')
@@ -405,6 +407,9 @@ class UserPreferencesRepository @Inject constructor(
         require(isValidColorSystem(value)) { "INVALID_COLOR_SYSTEM" }
         context.dataStore.edit { it[Keys.COLOR_SYSTEM] = value }
     }
+    suspend fun setDynamicColorEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DYNAMIC_COLOR_ENABLED] = enabled }
+    }
     suspend fun setFontScale(value: String) {
         require(value in VALID_FONT_SCALES)
         context.dataStore.edit { it[Keys.FONT_SCALE] = value }
@@ -419,16 +424,16 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { it[Keys.NOTIFICATIONS_GRANTED] = granted }
     }
 
-    /** Maps legacy palette keys seamlessly into the four Cobalt-led studio systems. */
+    /** Maps all legacy palette keys seamlessly into the four Deep Indigo Studio systems. */
     private fun migrateColorSystem(value: String?): String = when (value) {
-        "COBALT", "SUNSET" -> "COBALT"
-        "EMERALD", "LUIGI" -> "EMERALD"
-        "SAPPHIRE", "AURORA" -> "SAPPHIRE"
-        "AMETHYST", "VIOLA" -> "AMETHYST"
-        else -> "COBALT"
+        "INDIGO", "PINE", "COBALT", "SUNSET" -> "INDIGO"
+        "TEAL", "EMERALD", "LUIGI" -> "TEAL"
+        "GRAPHITE", "INK", "SAPPHIRE", "AURORA" -> "GRAPHITE"
+        "AMBER", "OCHRE", "VERMILION", "AMETHYST", "VIOLA" -> "AMBER"
+        else -> "INDIGO"
     }
 
-    /** Exactly four color systems exist; anything else falls back to COBALT. */
+    /** Exactly four color systems exist; anything else falls back to INDIGO. */
     private fun isValidColorSystem(value: String): Boolean =
         value in VALID_COLOR_SYSTEMS
 }

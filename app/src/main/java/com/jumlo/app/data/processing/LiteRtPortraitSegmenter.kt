@@ -39,7 +39,7 @@ class LiteRtPortraitSegmenter @Inject constructor(
 
     suspend fun segmentMask(bitmap: Bitmap): FloatArray? {
         if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return null
-        val engine = getOrCreateInterpreter() ?: return null
+        if (getOrCreateInterpreter() == null) return null
         // Letterbox into 256x256 with aspect preserved so tall/wide portraits are never squashed.
         val scale = minOf(INPUT_SIZE.toFloat() / bitmap.width, INPUT_SIZE.toFloat() / bitmap.height)
         val fitW = (bitmap.width * scale).toInt().coerceIn(1, INPUT_SIZE)
@@ -73,7 +73,8 @@ class LiteRtPortraitSegmenter @Inject constructor(
                 .order(ByteOrder.nativeOrder())
 
             synchronized(lock) {
-                engine.run(inputBuffer, outputBuffer)
+                val liveEngine = interpreter ?: return null
+                liveEngine.run(inputBuffer, outputBuffer)
             }
             outputBuffer.rewind()
             val fullMask = FloatArray(INPUT_SIZE * INPUT_SIZE)

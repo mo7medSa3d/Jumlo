@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
@@ -385,7 +390,7 @@ internal fun PdfMarkupPageLayer(
                         val py = prev.y * size.height
                         val cx = cur.x * size.width
                         val cy = cur.y * size.height
-                        quadraticBezierTo(px, py, (px + cx) * 0.5f, (py + cy) * 0.5f)
+                        quadraticTo(px, py, (px + cx) * 0.5f, (py + cy) * 0.5f)
                     }
                     lineTo(pts.last().x * size.width, pts.last().y * size.height)
                 }
@@ -427,8 +432,9 @@ internal fun PdfMarkupPageLayer(
             eraserCursor?.let { pt ->
                 val radiusPx = (eraserRadiusNorm * minOf(size.width, size.height)).coerceAtLeast(10f)
                 val center = Offset(pt.x * size.width, pt.y * size.height)
-                drawCircle(color = Color(0x33EF5350), radius = radiusPx, center = center)
-                drawCircle(color = Color(0xCCEF5350), radius = radiusPx, center = center, style = Stroke(width = 2f))
+                val eraserColor = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.eraserTint
+                drawCircle(color = eraserColor.copy(alpha = 0.20f), radius = radiusPx, center = center)
+                drawCircle(color = eraserColor.copy(alpha = 0.80f), radius = radiusPx, center = center, style = Stroke(width = 2f))
             }
         }
         if (boxSize.width > 0 && boxSize.height > 0) {
@@ -698,7 +704,7 @@ internal fun PdfMarkupFloatingBar(
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
     val quickPalette = remember {
-        listOf(Color(0xFF2E67FF), Color(0xFFFFD60A), Color(0xFF0E142B), Color(0xFFE53935), Color(0xFF2E7D32))
+        with(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens) { listOf(inkBlue, highlighterYellow, inkBlack, inkRed, inkPine) }
     }
     var colorWheelOpen by remember { mutableStateOf(false) }
     var saveMenuOpen by remember { mutableStateOf(false) }
@@ -734,22 +740,28 @@ internal fun PdfMarkupFloatingBar(
                 shadowElevation = 6.dp
             ) {
                 Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (supportsColor) {
-                        quickPalette.forEach { swatch ->
+                        quickPalette.forEachIndexed { idx, swatch ->
                             Box(
-                                Modifier.size(22.dp).clip(CircleShape).background(swatch)
+                                Modifier.size(24.dp).clip(CircleShape).background(swatch)
                                     .border(
                                         if (activeColor == swatch) 2.5.dp else 1.dp,
                                         if (activeColor == swatch) colors.primary else pillars.cardBorder,
                                         CircleShape
                                     )
+                                    .semantics {
+                                        contentDescription = swatch.toString()
+                                        selected = activeColor == swatch
+                                        role = Role.RadioButton
+                                    }
                                     .clickable { onSelectColor(swatch) }
                             )
                         }
+                        val wheelLabel = stringResource(R.string.pref_app_color)
                         Box(
                             Modifier
                                 .size(24.dp)
@@ -764,14 +776,19 @@ internal fun PdfMarkupFloatingBar(
                                 )
                                 .border(
                                     if (colorWheelOpen || activeColor !in quickPalette) 2.5.dp else 1.dp,
-                                    if (colorWheelOpen) colors.primary else Color.White,
+                                    if (colorWheelOpen) colors.primary else pillars.cardBorder,
                                     CircleShape
                                 )
+                                .semantics {
+                                    contentDescription = wheelLabel
+                                    selected = colorWheelOpen
+                                    role = Role.Button
+                                }
                                 .clickable { colorWheelOpen = !colorWheelOpen }
                                 .testTag("pdf.markup.colorwheel.toggle"),
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(Modifier.size(9.dp).clip(CircleShape).background(activeColor).border(1.dp, Color.White, CircleShape))
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(activeColor).border(1.dp, colors.surface, CircleShape))
                         }
                     }
 
@@ -1004,7 +1021,10 @@ private fun MarkupToolChip(icon: androidx.compose.ui.graphics.vector.ImageVector
         onClick = onClick,
         shape = CircleShape,
         color = if (selected) colors.primaryContainer else Color.Transparent,
-        modifier = Modifier.size(38.dp)
+        modifier = Modifier.size(44.dp).semantics {
+            this.selected = selected
+            this.role = Role.RadioButton
+        }
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (selected) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(19.dp))

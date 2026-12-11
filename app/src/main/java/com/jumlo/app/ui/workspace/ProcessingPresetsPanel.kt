@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.jumlo.app.R
 import com.jumlo.app.model.ProcessingPreset
 import com.jumlo.app.model.WorkspaceDraft
+import com.jumlo.app.ui.theme.QuietTheme
 
 /** Real per-tool preferences; no persisted file paths, passwords or page selections. */
 @Composable fun ProcessingPresetsPanel(
@@ -33,7 +34,7 @@ import com.jumlo.app.model.WorkspaceDraft
     Column(Modifier.fillMaxWidth().testTag("workspace.presets"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Rounded.Bookmarks,null,tint=MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.preset_panel_title),style=MaterialTheme.typography.titleMedium,
+            Text(stringResource(R.string.preset_panel_title),style=QuietTheme.typography.sectionTitle,
                 modifier=Modifier.weight(1f))
             TextButton(onClick={showSave=true},modifier=Modifier.heightIn(min=48.dp)) {
                 Text(stringResource(R.string.preset_panel_save))
@@ -41,7 +42,7 @@ import com.jumlo.app.model.WorkspaceDraft
         }
         if(owned.isEmpty()) {
             Text(stringResource(R.string.preset_panel_empty),
-                style=MaterialTheme.typography.bodySmall,
+                style=QuietTheme.typography.metadata,
                 color=MaterialTheme.colorScheme.onSurfaceVariant)
         } else LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             items(owned,key={it.name},contentType={"preset-item"}) { preset ->
@@ -62,14 +63,15 @@ import com.jumlo.app.model.WorkspaceDraft
             TextField(name,{name=it.take(48)},singleLine=true,colors=borderlessFieldColors(),
                 label={Text(stringResource(R.string.preset_panel_name))},
                 modifier=Modifier.fillMaxWidth().testTag("workspace.presetName"))
-            Text(stringResource(R.string.preset_panel_privacy),style=MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.preset_panel_privacy),style=QuietTheme.typography.metadata)
         }},
         confirmButton={TextButton(onClick={
             val trimmed=name.trim()
             val old=owned.firstOrNull {it.name==trimmed}
             showSave=false
+            name=""
             if(old!=null) confirmation=old else onSave(trimmed)
-        },enabled=name.trim().isNotEmpty()) {Text(stringResource(R.string.preset_panel_save))}},
+        },enabled=name.trim().isNotEmpty(),modifier=Modifier.heightIn(min=48.dp)) {Text(stringResource(R.string.preset_panel_save))}},
         dismissButton={TextButton(onClick={showSave=false}) {Text(stringResource(R.string.action_cancel))}}
     )
     confirmation?.let { existing ->

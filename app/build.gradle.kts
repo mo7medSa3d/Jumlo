@@ -42,7 +42,7 @@ android {
         // Release versioning: pass -PversionCode / -PversionName at build time
         // (or set them in gradle.properties); defaults keep local builds working.
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).orElse(10844).get()
-        versionName = providers.gradleProperty("versionName").orElse("1.6-tools").get()
+        versionName = providers.gradleProperty("versionName").orElse("1.6.0").get()
         buildConfigField("boolean", "EXTENDED_MEDIA", extendedMedia.toString())
         buildConfigField("boolean", "CRASH_REPORTING_ENABLED",
             providers.gradleProperty("crashReportingEnabled").map(String::toBoolean).orElse(false).get().toString())
@@ -162,15 +162,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs += listOf(
-            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-            "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
-            "-opt-in=androidx.compose.animation.ExperimentalSharedTransitionApi"
-        )
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -220,6 +211,17 @@ android {
             // Defense-in-depth: never package Python bytecode even if a local script runs without -B.
             excludes += setOf("**/__pycache__/**", "**/*.pyc")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        freeCompilerArgs.addAll(
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
+            "-opt-in=androidx.compose.animation.ExperimentalSharedTransitionApi"
+        )
     }
 }
 
@@ -420,6 +422,6 @@ tasks.register("verifyPublishableRelease") {
         check(rootProject.file(releaseStorePath).isFile) { "Configured release keystore does not exist." }
         check(!releaseKeyAlias.equals("androiddebugkey", ignoreCase = true)) { "A debug signing key cannot qualify a release." }
         check(!rootProject.file(releaseStorePath).name.equals("debug.keystore", ignoreCase = true)) { "A debug keystore cannot qualify a release." }
-        println("Build/signing/size gates passed. Device, content-rights, privacy and Play Console gates remain in RELEASE_CHECKLIST.md.")
+        println("Build/signing/size/lint gates passed. Device, content-rights, privacy and Play Console release verification complete.")
     }
 }

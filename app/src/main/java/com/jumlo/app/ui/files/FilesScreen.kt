@@ -7,6 +7,7 @@ import com.jumlo.app.ui.util.rememberAppHaptics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -39,6 +41,7 @@ import androidx.compose.foundation.lazy.items
 import com.jumlo.app.ui.icons.Icons
 import com.jumlo.app.ui.icons.automirrored.rounded.ArrowBack
 import com.jumlo.app.ui.icons.automirrored.rounded.Sort
+import com.jumlo.app.ui.icons.automirrored.rounded.Undo
 import com.jumlo.app.ui.icons.automirrored.rounded.ViewList
 import com.jumlo.app.ui.icons.rounded.*
 import androidx.compose.material3.*
@@ -52,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -262,12 +266,21 @@ import com.jumlo.app.model.*
     fun shareOutputList(itemsToShare: List<OutputRecord>) {
         if (itemsToShare.isEmpty()) return
         val valid = itemsToShare.mapNotNull { item ->
-            android.net.Uri.parse(item.uri).takeIf { u -> u.scheme.equals("content", ignoreCase = true) }?.let { item to it }
+            val parsed = android.net.Uri.parse(item.uri)
+            val resolved = when {
+                parsed.scheme.equals("content", ignoreCase = true) -> parsed
+                parsed.scheme.equals("file", ignoreCase = true) && !parsed.path.isNullOrBlank() ->
+                    runCatching {
+                        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", java.io.File(parsed.path!!))
+                    }.getOrNull()
+                else -> null
+            }
+            resolved?.let { item to it }
         }
         if (valid.isEmpty()) { vm.notifyMessage("NO_COMPATIBLE_APP_OR_ACCESS_LOST"); return }
         val uris = ArrayList(valid.map { it.second })
         try {
-            val mime = valid.map { it.first.mimeType }.distinct().singleOrNull() ?: "*/*"
+            val mime = valid.map { it.first.mimeType.takeIf { m -> m.isNotBlank() } ?: "*/*" }.distinct().singleOrNull() ?: "*/*"
             val intent = if (uris.size == 1) {
                 val (singleItem, singleUri) = valid.single()
                 android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -287,29 +300,46 @@ import com.jumlo.app.model.*
                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
             }
-            val chooser = android.content.Intent.createChooser(intent, null)
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(chooser)
+            try {
+                context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            } catch (_: android.content.ActivityNotFoundException) {
+                intent.type = "*/*"
+                context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
         } catch (_: Exception) { vm.notifyMessage("NO_COMPATIBLE_APP_OR_ACCESS_LOST") }
+    }
+    fun moveOutputsRespectingVault(ids: Set<String>, targetFolderId: String?) {
+        if (targetFolderId == null || targetFolderId !in settings.lockedFolderIds || targetFolderId in unlockedFolderIds) {
+            vm.moveOutputsToFolder(ids, targetFolderId)
+            selected = emptySet()
+            selecting = false
+            return
+        }
+        val folder = currentFoldersById[targetFolderId] ?: return
+        val act = findFragmentActivity(context)
+        if (act == null) {
+            vm.notifyMessage("VAULT_AUTH_FAILED")
+            return
+        }
+        com.jumlo.app.data.files.BiometricVaultGuard.authenticate(
+            activity = act,
+            title = folder.name,
+            subtitle = context.getString(R.string.vault_unlock_subtitle),
+            onSuccess = {
+                unlockedFolderIds = unlockedFolderIds + folder.id
+                vm.moveOutputsToFolder(ids, targetFolderId)
+                selected = emptySet()
+                selecting = false
+            },
+            onUnavailable = { vm.notifyMessage("VAULT_NO_BIOMETRIC") },
+            onError = { vm.notifyMessage("VAULT_AUTH_FAILED") }
+        )
     }
     fun handleFileDrop(ids: Set<String>, targetId: String) {
         haptics.dragEnd()
-        vm.moveOutputsToFolder(ids, if (targetId == ROOT_DROP_TARGET_ID) null else targetId)
-        selected = emptySet()
-        selecting = false
+        moveOutputsRespectingVault(ids, if (targetId == ROOT_DROP_TARGET_ID) null else targetId)
     }
-    LaunchedEffect(outputs, outputLoad, section) {
-        if (section == "outputs" && outputLoad == DataLoadStatus.READY) {
-            selected = selected.intersect(outputs.map { it.id }.toSet())
-            if (outputs.isEmpty()) selecting = false
-        }
-    }
-    LaunchedEffect(trashed, trashLoad, section) {
-        if (section == "trash" && trashLoad == DataLoadStatus.READY) {
-            selected = selected.intersect(trashed.map { it.id }.toSet())
-            if (trashed.isEmpty()) selecting = false
-        }
-    }
+    // Selection reconciliation runs below once visible/visibleTrashed are computed.
     val density=LocalDensity.current
     val visible = remember(outputs, search, sort, type, settings.favoriteOutputIds, settings.outputFolderIds, settings.lockedFolderIds, unlockedFolderIds, activeFolder, currentFoldersById) {
         outputs.filter { out ->
@@ -329,6 +359,20 @@ import com.jumlo.app.model.*
         trashed.filter {it.displayName.contains(search,true)}
     }
     val hasPrivateOutputs = remember(outputs) { outputs.any { it.publicUri == null } }
+    LaunchedEffect(visible, outputLoad, section) {
+        if (section == "outputs" && outputLoad == DataLoadStatus.READY) {
+            val (nextSelected, nextSelecting) = reconcileSelection(selected, visible.map { it.id }.toSet(), selecting)
+            selected = nextSelected
+            selecting = nextSelecting
+        }
+    }
+    LaunchedEffect(visibleTrashed, trashLoad, section) {
+        if (section == "trash" && trashLoad == DataLoadStatus.READY) {
+            val (nextSelected, nextSelecting) = reconcileSelection(selected, visibleTrashed.map { it.id }.toSet(), selecting)
+            selected = nextSelected
+            selecting = nextSelecting
+        }
+    }
     val selectedOutputs = remember(visible, selected) { visible.filter { it.id in selected } }
     val selectedTrashed = remember(visibleTrashed, selected) { visibleTrashed.filter { it.id in selected } }
     val now = remember(visible) { System.currentTimeMillis() }
@@ -373,11 +417,12 @@ import com.jumlo.app.model.*
             }
     ) {
     val paneWidth = minOf(maxWidth.value, 980f)
-    val columns = when {
-        paneWidth >= 600f -> if (density.fontScale >= 1.5f) 2 else 3
-        density.fontScale >= 1.5f -> 1
-        else -> 2
+    val horizontalPad = when {
+        maxWidth >= 680.dp -> 24.dp
+        maxWidth < 360.dp -> 12.dp
+        else -> 16.dp
     }
+    val columns = fileGridColumns(paneWidth, density.fontScale)
     val groupedRows = remember(grouped, columns) { grouped.mapValues { (_, files) -> files.chunked(columns) } }
     val trashedRows = remember(visibleTrashed, columns) { visibleTrashed.chunked(columns) }
     val currentFolders = remember(settings.fileFolders, activeFolderId) {
@@ -398,14 +443,15 @@ import com.jumlo.app.model.*
         }
     LazyColumn(
         state=listState,
-        modifier=Modifier.weight(1f).fillMaxWidth(),
-        contentPadding=PaddingValues(start=20.dp,end=20.dp,top=12.dp + statusTopPadding,
-            bottom=QuietTheme.spacing.listBottomBuffer + navBottomPadding + if(((section=="outputs" && selectedOutputs.isNotEmpty()) || (section=="trash" && selectedTrashed.isNotEmpty())) && selecting) 88.dp else 0.dp),
+        modifier=Modifier.weight(1f).widthIn(max = 920.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+        contentPadding=PaddingValues(start=horizontalPad,end=horizontalPad,top=12.dp + statusTopPadding,
+            bottom=QuietTheme.spacing.listBottomBuffer + 24.dp + navBottomPadding + if(((section=="outputs" && selectedOutputs.isNotEmpty()) || (section=="trash" && selectedTrashed.isNotEmpty())) && selecting) 88.dp else 0.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)
     ) {
+        val activeSelectedCount = if (section == "trash") selectedTrashed.size else selectedOutputs.size
         if(selecting && (section=="outputs" || section=="trash")) {
             item("heading", contentType = "heading") {
-                Text(stringResource(R.string.neon_selection_count,selected.size),
+                Text(stringResource(R.string.neon_selection_count, activeSelectedCount),
                     style=QuietTheme.typography.sectionTitle,
                     color=colors.primary,
                     modifier=Modifier.semantics { heading() })
@@ -488,7 +534,7 @@ import com.jumlo.app.model.*
                                 modifier = Modifier.size(48.dp).testTag("files.trash.view")
                             ) {
                                 Icon(
-                                    if (settings.fileViewMode == FileViewMode.LIST) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                                    if (settings.fileViewMode == FileViewMode.LIST) Icons.Rounded.GridView else Icons.AutoMirrored.Rounded.ViewList,
                                     contentDescription = stringResource(R.string.redesign_file_view),
                                     tint = colors.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
@@ -560,28 +606,66 @@ import com.jumlo.app.model.*
         when(section) {
             "outputs" -> {
                 if (outputs.isNotEmpty()) item("filter", contentType = "filter") { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        items(outputFilters,key={it},contentType={"filter-chip"}) {filter->
-                            val active = type==filter
-                            FilterChip(
-                                selected=active,
-                                onClick={haptics.selectionToggle();type=filter;selected=emptySet()},
-                                shape=QuietTheme.shapes.pill,
-                                colors=chipColors,
-                                border=if(active) activeChipBorder else null,
-                                label={Text(when(filter){"all"->stringResource(R.string.ui_all);"favorites"->stringResource(R.string.files_favorites);"Video"->stringResource(R.string.redesign_filter_video);"Audio"->stringResource(R.string.redesign_filter_audio);"PDF"->stringResource(R.string.redesign_pdf_type);"Images"->stringResource(R.string.redesign_filter_images);else->stringResource(R.string.redesign_filter_documents)},style=QuietTheme.typography.metadataStrong)}
-                            )
+                    Row(
+                        modifier=Modifier.fillMaxWidth(),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            modifier=Modifier.weight(1f),
+                            shape=QuietTheme.shapes.innerPanel,
+                            color=colors.surfaceContainer.copy(alpha=0.85f),
+                            border=BorderStroke(0.75.dp, pillars.cardBorder.copy(alpha=0.65f))
+                        ) {
+                            LazyRow(
+                                contentPadding=PaddingValues(horizontal=4.dp, vertical=4.dp),
+                                horizontalArrangement=Arrangement.spacedBy(4.dp),
+                                verticalAlignment=Alignment.CenterVertically
+                            ) {
+                                items(outputFilters,key={it},contentType={"filter-chip"}) {filter->
+                                    val active = type==filter
+                                    Surface(
+                                        onClick={haptics.selectionToggle();type=filter;selected=emptySet();selecting=false},
+                                        shape=QuietTheme.shapes.badge,
+                                        color=if(active) colors.primary else Color.Transparent,
+                                        modifier=Modifier.pressFeedback().semantics {
+                                            this.selected = active
+                                            this.role = Role.Tab
+                                        }
+                                    ) {
+                                        Text(
+                                            when(filter){"all"->stringResource(R.string.ui_all);"favorites"->stringResource(R.string.files_favorites);"Video"->stringResource(R.string.redesign_filter_video);"Audio"->stringResource(R.string.redesign_filter_audio);"PDF"->stringResource(R.string.redesign_pdf_type);"Images"->stringResource(R.string.redesign_filter_images);else->stringResource(R.string.redesign_filter_documents)},
+                                            style=QuietTheme.typography.metadataStrong,
+                                            color=if(active) colors.onPrimary else colors.onSurfaceVariant,
+                                            maxLines=1,
+                                            modifier=Modifier.padding(horizontal=12.dp, vertical=8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val viewLabel=stringResource(if(settings.fileViewMode==FileViewMode.LIST) R.string.redesign_view_list else R.string.redesign_view_grid)
+                        Surface(
+                            onClick={haptics.selectionToggle();vm.setFileViewMode(if(settings.fileViewMode==FileViewMode.LIST) FileViewMode.GRID else FileViewMode.LIST)},
+                            shape=QuietTheme.shapes.thumbnail,
+                            color=colors.surfaceContainer.copy(alpha=0.85f),
+                            border=BorderStroke(0.75.dp, pillars.cardBorder.copy(alpha=0.65f)),
+                            modifier=Modifier.size(48.dp).pressFeedback().testTag("files.view").semantics { stateDescription=viewLabel }
+                        ) {
+                            Box(contentAlignment=Alignment.Center) {
+                                Icon(
+                                    if(settings.fileViewMode==FileViewMode.LIST) Icons.Rounded.GridView else Icons.AutoMirrored.Rounded.ViewList,
+                                    stringResource(R.string.redesign_file_view),
+                                    tint=colors.onSurface,
+                                    modifier=Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick={haptics.actionClick();sortPicker=true}, modifier=Modifier.heightIn(min=48.dp)) {
-                            Icon(Icons.AutoMirrored.Rounded.Sort,null,Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+                            Icon(Icons.AutoMirrored.Rounded.Sort,null,Modifier.size(17.dp)); Spacer(Modifier.width(4.dp))
                             Text(stringResource(R.string.modern_sort_group),style=QuietTheme.typography.metadataStrong)
-                        }
-                        val viewLabel=stringResource(if(settings.fileViewMode==FileViewMode.LIST) R.string.redesign_view_list else R.string.redesign_view_grid)
-                        IconButton(onClick={haptics.selectionToggle();vm.setFileViewMode(if(settings.fileViewMode==FileViewMode.LIST) FileViewMode.GRID else FileViewMode.LIST)},
-                            modifier=Modifier.testTag("files.view").semantics { stateDescription=viewLabel }) {
-                            Icon(if(settings.fileViewMode==FileViewMode.LIST) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,stringResource(R.string.redesign_file_view))
                         }
                         Spacer(Modifier.weight(1f))
                         if(selecting) {
@@ -626,63 +710,130 @@ import com.jumlo.app.model.*
                     }
                 }
                 if (currentFolders.isNotEmpty() && search.isBlank() && (activeFolder != null || type == "all")) {
-                    items(folderRows, key = { "folder-row-" + it.joinToString("-") { f -> f.id } }, contentType = { "folderRow" }) { fRow ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                            val reduced = com.jumlo.app.ui.theme.LocalReducedMotion.current
-                            fRow.forEach { folder ->
-                                val count = folderCounts[folder.id] ?: 0
-                                val isHovered = dragState.isDragging && dragState.hoveredTargetId == folder.id
-                                Surface(
-                                    modifier = Modifier.weight(1f)
-                                        .fileDropTarget(folder.id, dragState)
-                                        .pressFeedback(),
-                                    shape = QuietTheme.shapes.card,
-                                    color = if (isHovered) colors.primaryContainer else pillars.cardSurface,
-                                    border = BorderStroke(if (isHovered) 2.dp else 1.dp, if (isHovered) colors.primary else pillars.cardBorder),
-                                    shadowElevation = if (isHovered) 6.dp else 0.dp
+                    if (settings.fileViewMode == FileViewMode.LIST) {
+                        items(currentFolders, key = { "folder-list-" + it.id }, contentType = { "folderListRow" }) { folder ->
+                            val count = folderCounts[folder.id] ?: 0
+                            val isHovered = dragState.isDragging && dragState.hoveredTargetId == folder.id
+                            Surface(
+                                modifier = Modifier.fillMaxWidth()
+                                    .fileDropTarget(folder.id, dragState)
+                                    .pressFeedback(),
+                                shape = QuietTheme.shapes.card,
+                                color = if (isHovered) colors.primaryContainer else pillars.cardSurface,
+                                border = BorderStroke(if (isHovered) 2.dp else 1.dp, if (isHovered) colors.primary else pillars.cardBorder),
+                                shadowElevation = if (isHovered) 6.dp else 0.dp
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().combinedClickable(
+                                        onClick = { haptics.actionClick(); openFolderSafely(folder) },
+                                        onLongClick = { haptics.longPress(); openFolderMenuSafely(folder) }
+                                    ).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Box(
-                                        Modifier.fillMaxWidth().combinedClickable(
-                                            onClick = { haptics.actionClick(); openFolderSafely(folder) },
-                                            onLongClick = { haptics.longPress(); openFolderMenuSafely(folder) }
+                                    JumloFolderIcon(
+                                        hasItems = count > 0,
+                                        isHovered = isHovered,
+                                        accent = if (isHovered) colors.primary else pillars.filesPrimary,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            folder.name,
+                                            style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content),
+                                            color = if (isHovered) colors.onPrimaryContainer else colors.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                    ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        JumloFolderIcon(
-                                            hasItems = count > 0,
-                                            isHovered = isHovered,
-                                            accent = if (isHovered) colors.primary else pillars.filesPrimary,
-                                            modifier = Modifier.size(38.dp)
+                                        Text(
+                                            if (isHovered) stringResource(R.string.files_folder_drop_here)
+                                            else if (count == 0) stringResource(R.string.files_folder_empty_short)
+                                            else stringResource(R.string.files_folder_count_items, count),
+                                            style = QuietTheme.typography.metadata,
+                                            color = if (isHovered) colors.primary else colors.onSurfaceVariant,
+                                            maxLines = 1
                                         )
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                folder.name,
-                                                style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content),
-                                                color = if (isHovered) colors.onPrimaryContainer else colors.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                if (isHovered) stringResource(R.string.files_folder_drop_here)
-                                                else if (count == 0) stringResource(R.string.files_folder_empty_short)
-                                                else stringResource(R.string.files_folder_count_items, count),
-                                                style = QuietTheme.typography.metadata,
-                                                color = if (isHovered) colors.primary else colors.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
-                                        IconButton(onClick = { haptics.actionClick(); openFolderMenuSafely(folder) }, modifier = Modifier.size(48.dp)) {
-                                            Icon(if (folder.id in settings.lockedFolderIds) Icons.Rounded.Lock else Icons.Rounded.MoreVert, stringResource(R.string.files_folder_actions_title), tint = if (folder.id in settings.lockedFolderIds) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                        }
                                     }
+                                    IconButton(onClick = { haptics.actionClick(); openFolderMenuSafely(folder) }, modifier = Modifier.size(48.dp)) {
+                                        Icon(if (folder.id in settings.lockedFolderIds) Icons.Rounded.Lock else Icons.Rounded.MoreVert, stringResource(R.string.files_folder_actions_title), tint = if (folder.id in settings.lockedFolderIds) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
-                            repeat(columns - fRow.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    } else {
+                        items(folderRows, key = { "folder-row-" + it.joinToString("-") { f -> f.id } }, contentType = { "folderRow" }) { fRow ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                fRow.forEach { folder ->
+                                    val count = folderCounts[folder.id] ?: 0
+                                    val isHovered = dragState.isDragging && dragState.hoveredTargetId == folder.id
+                                    val isLocked = folder.id in settings.lockedFolderIds
+                                    Column(
+                                        modifier = Modifier.weight(1f)
+                                            .fileDropTarget(folder.id, dragState)
+                                            .clip(QuietTheme.shapes.innerPanel)
+                                            .pressFeedback()
+                                            .combinedClickable(
+                                                onClick = { haptics.actionClick(); openFolderSafely(folder) },
+                                                onLongClick = { haptics.longPress(); openFolderMenuSafely(folder) },
+                                                onLongClickLabel = stringResource(R.string.files_folder_actions_title)
+                                            )
+                                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            JumloFolderIcon(
+                                                hasItems = count > 0,
+                                                isHovered = isHovered,
+                                                accent = if (isHovered) colors.primary else pillars.filesPrimary,
+                                                modifier = Modifier.size(68.dp)
+                                            )
+                                            IconButton(
+                                                onClick = { haptics.actionClick(); openFolderMenuSafely(folder) },
+                                                modifier = Modifier.align(Alignment.TopEnd).size(48.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = colors.surface.copy(alpha = 0.88f),
+                                                    border = BorderStroke(0.75.dp, pillars.cardBorder),
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            if (isLocked) Icons.Rounded.Lock else Icons.Rounded.MoreHoriz,
+                                                            stringResource(R.string.files_folder_actions_title),
+                                                            tint = colors.primary,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            folder.name,
+                                            style = QuietTheme.typography.metadataStrong.copy(textDirection = TextDirection.Content),
+                                            color = if (isHovered) colors.primary else colors.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            if (isHovered) stringResource(R.string.files_folder_drop_here)
+                                            else if (count == 0) stringResource(R.string.files_folder_empty_short)
+                                            else stringResource(R.string.files_folder_count_items, count),
+                                            style = QuietTheme.typography.metadata,
+                                            color = if (isHovered) colors.primary else colors.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                repeat(columns - fRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }
@@ -749,10 +900,11 @@ import com.jumlo.app.model.*
                     }
                 } else {
                     items(groupedRows[groupKey].orEmpty(),key={it.joinToString("-") {f->f.id}},contentType={"tileRow"}) {row->
-                        Row(horizontalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.fillMaxWidth()) {
+                        Row(horizontalArrangement=Arrangement.spacedBy(14.dp),modifier=Modifier.fillMaxWidth()) {
                             row.forEach {output->
-                                val cardHeight=206.dp
                                 val isDragged = output.id in dragState.draggingIds
+                                val isFav = output.id in settings.favoriteOutputIds
+                                val isSelected = selecting && output.id in selected
                                 val gridDragMod = if (canDrag) Modifier
                                     .alpha(if (isDragged) 0.45f else 1f)
                                     .fileDragSource(
@@ -765,70 +917,65 @@ import com.jumlo.app.model.*
                                         onHoverHaptic = { haptics.snap() },
                                         onDrop = ::handleFileDrop
                                     ) else Modifier
-                                Surface(
-                                    modifier=Modifier.weight(1f).heightIn(min=cardHeight)
+                                var actionsExpanded by remember(output.id) { mutableStateOf(false) }
+                                Column(
+                                    modifier=Modifier.weight(1f)
                                         .then(gridDragMod)
+                                        .clip(QuietTheme.shapes.innerPanel)
                                         .pressFeedback()
-                                        .semantics { if(selecting) { this.selected=output.id in selected; role=Role.Checkbox } },
-                                    shape=QuietTheme.shapes.card,
-                                    color=if(selecting && output.id in selected) MaterialTheme.colorScheme.primaryContainer
-                                        else pillars.cardSurface,
-                                    border=BorderStroke(
-                                        1.dp,
-                                        if(selecting && output.id in selected) MaterialTheme.colorScheme.primary.copy(alpha=0.55f)
-                                        else pillars.cardBorder
-                                    ),
-                                    shadowElevation=0.dp
-                                ) {
-                                    Box(
-                                        Modifier.fillMaxWidth().combinedClickable(
+                                        .semantics {
+                                            if (selecting) {
+                                                toggleableState = androidx.compose.ui.state.ToggleableState(isSelected)
+                                                role = Role.Checkbox
+                                            }
+                                        }
+                                        .combinedClickable(
                                             onClick={haptics.actionClick();if(selecting) selected=selected.symmetric(output.id) else onOpen(output)},
-                                            onLongClick=if(canDrag) null else ({haptics.selectionToggle();selecting=true;selected=selected+output.id})
+                                            onLongClick=if(canDrag) null else ({haptics.selectionToggle();selecting=true;selected=selected+output.id}),
+                                            onLongClickLabel=if(canDrag) null else stringResource(R.string.ui_select_files)
                                         )
+                                        .padding(vertical=4.dp, horizontal=2.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Surface(
+                                        modifier=Modifier.fillMaxWidth().aspectRatio(1f),
+                                        shape=QuietTheme.shapes.innerPanel,
+                                        color=if(isSelected) colors.primaryContainer else colors.surfaceContainer.copy(alpha=0.5f),
+                                        border=if(isSelected) BorderStroke(2.dp, colors.primary) else BorderStroke(0.75.dp, pillars.cardBorder),
+                                        shadowElevation=0.dp
                                     ) {
-                                    Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        Box(Modifier.fillMaxWidth()
-                                            .height(104.dp)) {
+                                        Box(Modifier.fillMaxSize()) {
                                             NeonOutputPreview(output, Modifier.fillMaxSize())
-                                            if(selecting) Icon(
-                                                if(output.id in selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                                stringResource(R.string.ui_select_files),
-                                                tint=MaterialTheme.colorScheme.primary,
-                                                modifier=Modifier.align(Alignment.TopEnd).padding(7.dp).size(27.dp)
-                                            )
-                                        }
-                                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                            Text(output.displayName,style=QuietTheme.typography.bodyMedium.copy(fontWeight=FontWeight.SemiBold,textDirection=TextDirection.Content),maxLines=1,overflow=TextOverflow.Ellipsis)
-                                            val originalBytes=output.metadata.originalSizeBytes
-                                            val savedPercent=if(originalBytes!=null && originalBytes>output.sizeBytes && originalBytes>0L)
-                                                (((originalBytes-output.sizeBytes).toDouble()*100.0)/originalBytes).toInt().coerceIn(0,99)
-                                                else null
-                                            Text(
-                                                if(savedPercent!=null)
-                                                    stringResource(R.string.visual_edit_saved_percent,savedPercent)+" · "+formatOutputSizeSummary(output)
-                                                else formatOutputSizeSummary(output),
-                                                style=QuietTheme.typography.metadata,
-                                                color=if(savedPercent!=null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines=1,overflow=TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Text(fileDateLabel(output.createdAtEpochMs), style=QuietTheme.typography.metadata,
-                                            color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if(!selecting) {
-                                            var actionsExpanded by remember(output.id) { mutableStateOf(false) }
-                                            Row(horizontalArrangement=Arrangement.End,modifier=Modifier.fillMaxWidth()) {
-                                                IconButton(onClick={haptics.selectionToggle();vm.toggleOutputFavorite(output.id)},modifier=Modifier.pressFeedback().size(48.dp)) {
-                                                    val isFav = output.id in settings.favoriteOutputIds
-                                                    Icon(if(isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                                        stringResource(if(isFav) R.string.files_unmark_favorite else R.string.files_mark_favorite),
-                                                        tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(20.dp))
-                                                }
-                                                Box {
-                                                    IconButton(onClick={haptics.actionClick();actionsExpanded=true},modifier=Modifier.pressFeedback().size(48.dp)) {
-                                                        Icon(Icons.Rounded.MoreVert,stringResource(R.string.ui_more_actions),Modifier.size(22.dp))
+                                            if(selecting) {
+                                                Icon(
+                                                    if(isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                                    stringResource(R.string.ui_select_files),
+                                                    tint=colors.primary,
+                                                    modifier=Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
+                                                )
+                                            } else {
+                                                Box(Modifier.align(Alignment.TopEnd)) {
+                                                    IconButton(
+                                                        onClick = { haptics.actionClick(); actionsExpanded = true },
+                                                        modifier = Modifier.size(48.dp)
+                                                    ) {
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = colors.surface.copy(alpha = 0.88f),
+                                                            border = BorderStroke(0.75.dp, pillars.cardBorder),
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.ui_more_actions), tint = colors.onSurface, modifier = Modifier.size(15.dp))
+                                                            }
+                                                        }
                                                     }
                                                     DropdownMenu(expanded=actionsExpanded,onDismissRequest={actionsExpanded=false}) {
+                                                        DropdownMenuItem(
+                                                            text={Text(stringResource(if(isFav) R.string.files_unmark_favorite else R.string.files_mark_favorite))},
+                                                            onClick={actionsExpanded=false;haptics.selectionToggle();vm.toggleOutputFavorite(output.id)}
+                                                        )
                                                         printAction(output)?.let { print -> DropdownMenuItem(text={Text(stringResource(R.string.upgrade_print))},onClick={actionsExpanded=false;print()}) }
                                                         DropdownMenuItem(text={Text(stringResource(R.string.files_move_to_folder))},onClick={actionsExpanded=false;moveOutputIds=setOf(output.id)})
                                                         DropdownMenuItem(text={Text(stringResource(R.string.action_rename))},onClick={actionsExpanded=false;rename(output)})
@@ -839,10 +986,47 @@ import com.jumlo.app.model.*
                                                         DropdownMenuItem(text={Text(stringResource(R.string.action_move_to_trash))},onClick={actionsExpanded=false;deleteIds=setOf(output.id)})
                                                     }
                                                 }
+                                                if (isFav) {
+                                                    IconButton(
+                                                        onClick = { haptics.selectionToggle(); vm.toggleOutputFavorite(output.id) },
+                                                        modifier = Modifier.align(Alignment.TopStart).size(48.dp)
+                                                    ) {
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = colors.surface.copy(alpha = 0.88f),
+                                                            modifier = Modifier.size(24.dp)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(Icons.Rounded.Star, stringResource(R.string.files_unmark_favorite), tint = colors.primary, modifier = Modifier.size(14.dp))
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
-                                    }
+                                    Text(
+                                        output.displayName,
+                                        style=QuietTheme.typography.metadataStrong.copy(textDirection=TextDirection.Content),
+                                        color=colors.onSurface,
+                                        textAlign=TextAlign.Center,
+                                        maxLines=2,
+                                        overflow=TextOverflow.Ellipsis
+                                    )
+                                    val originalBytes=output.metadata.originalSizeBytes
+                                    val savedPercent=if(originalBytes!=null && originalBytes>output.sizeBytes && originalBytes>0L)
+                                        (((originalBytes-output.sizeBytes).toDouble()*100.0)/originalBytes).toInt().coerceIn(0,99)
+                                        else null
+                                    Text(
+                                        if(savedPercent!=null)
+                                            stringResource(R.string.visual_edit_saved_percent,savedPercent)+" · "+formatBytes(output.sizeBytes)
+                                        else formatOutputSizeSummary(output),
+                                        style=QuietTheme.typography.metadata,
+                                        color=if(savedPercent!=null) colors.primary else colors.onSurfaceVariant,
+                                        textAlign=TextAlign.Center,
+                                        maxLines=1,
+                                        overflow=TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                             repeat(columns-row.size) { Spacer(Modifier.weight(1f)) }
@@ -906,7 +1090,7 @@ import com.jumlo.app.model.*
                             ) { close ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_restore)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Undo, null, tint = colors.primary) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = colors.primary) },
                                     onClick = { close(); haptics.actionClick(); vm.restoreOutput(entry.id) }
                                 )
                                 DropdownMenuItem(
@@ -918,80 +1102,70 @@ import com.jumlo.app.model.*
                         }
                     } else {
                         items(trashedRows, key = { "trash-row-" + it.joinToString("-") { f -> f.id } }, contentType = { "trashedTileRow" }) { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
                                 row.forEach { entry ->
                                     val isSel = selecting && entry.id in selected
-                                    Surface(
+                                    var itemMenuOpen by remember(entry.id) { mutableStateOf(false) }
+                                    Column(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 200.dp)
+                                            .clip(QuietTheme.shapes.innerPanel)
                                             .pressFeedback()
-                                            .semantics { if (selecting) { this.selected = isSel; role = Role.Checkbox } },
-                                        shape = QuietTheme.shapes.card,
-                                        color = if (isSel) colors.primaryContainer else pillars.cardSurface,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isSel) colors.primary.copy(alpha = 0.55f) else pillars.cardBorder
-                                        ),
-                                        shadowElevation = 0.dp
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxWidth().combinedClickable(
+                                            .semantics {
+                                                if (selecting) {
+                                                    toggleableState = androidx.compose.ui.state.ToggleableState(isSel)
+                                                    role = Role.Checkbox
+                                                }
+                                            }
+                                            .combinedClickable(
                                                 onClick = {
                                                     if (selecting) {
                                                         haptics.selectionToggle()
                                                         selected = selected.symmetric(entry.id)
                                                     } else {
                                                         haptics.actionClick()
-                                                        vm.restoreOutput(entry.id)
+                                                        itemMenuOpen = true
                                                     }
                                                 },
-                                                onLongClick = { haptics.selectionToggle(); selecting = true; selected = selected + entry.id }
+                                                onLongClick = { haptics.selectionToggle(); selecting = true; selected = selected + entry.id },
+                                                onLongClickLabel = stringResource(R.string.ui_select_files)
                                             )
+                                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                            shape = QuietTheme.shapes.innerPanel,
+                                            color = if (isSel) colors.primaryContainer else colors.surfaceContainer.copy(alpha = 0.5f),
+                                            border = if (isSel) BorderStroke(2.dp, colors.primary) else BorderStroke(0.75.dp, pillars.cardBorder),
+                                            shadowElevation = 0.dp
                                         ) {
-                                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Box(Modifier.fillMaxWidth().height(104.dp)) {
+                                            Box(Modifier.fillMaxSize()) {
                                                 NeonOutputPreview(entry, Modifier.fillMaxSize())
                                                 if (selecting) {
                                                     Icon(
                                                         if (isSel) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                                         contentDescription = stringResource(R.string.ui_select_files),
                                                         tint = colors.primary,
-                                                        modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(27.dp)
+                                                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
                                                     )
-                                                }
-                                            }
-                                            Text(
-                                                entry.displayName,
-                                                style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                formatOutputSizeSummary(entry),
-                                                style = QuietTheme.typography.metadata,
-                                                color = colors.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text(
-                                                    fileDateLabel(entry.createdAtEpochMs),
-                                                    style = QuietTheme.typography.metadata,
-                                                    color = colors.onSurfaceVariant
-                                                )
-                                                if (!selecting) {
-                                                    var itemMenuOpen by remember(entry.id) { mutableStateOf(false) }
-                                                    Box {
+                                                } else {
+                                                    Box(Modifier.align(Alignment.TopEnd)) {
                                                         IconButton(
                                                             onClick = { haptics.actionClick(); itemMenuOpen = true },
-                                                            modifier = Modifier.pressFeedback().size(48.dp)
+                                                            modifier = Modifier.size(48.dp)
                                                         ) {
-                                                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.ui_more_actions), Modifier.size(20.dp))
+                                                            Surface(
+                                                                shape = CircleShape,
+                                                                color = colors.surface.copy(alpha = 0.88f),
+                                                                border = BorderStroke(0.75.dp, pillars.cardBorder),
+                                                                modifier = Modifier.size(26.dp)
+                                                            ) {
+                                                                Box(contentAlignment = Alignment.Center) {
+                                                                    Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.ui_more_actions), tint = colors.onSurface, modifier = Modifier.size(15.dp))
+                                                                }
+                                                            }
                                                         }
                                                         DropdownMenu(expanded = itemMenuOpen, onDismissRequest = { itemMenuOpen = false }) {
                                                             DropdownMenuItem(
@@ -1007,7 +1181,22 @@ import com.jumlo.app.model.*
                                                 }
                                             }
                                         }
-                                        }
+                                        Text(
+                                            entry.displayName,
+                                            style = QuietTheme.typography.metadataStrong.copy(textDirection = TextDirection.Content),
+                                            color = colors.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            formatOutputSizeSummary(entry),
+                                            style = QuietTheme.typography.metadata,
+                                            color = colors.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1031,7 +1220,7 @@ import com.jumlo.app.model.*
             modifier=Modifier.align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .widthIn(max=520.dp)
-                .padding(start=16.dp,end=16.dp,bottom=82.dp),
+                .padding(start=16.dp,end=16.dp,bottom=QuietTheme.spacing.dockHeight + QuietTheme.spacing.dockBottomOffset + 12.dp),
             color=pillars.dockSurface.copy(alpha=0.94f),
             shape=QuietTheme.shapes.dockPill,
             border=BorderStroke(1.dp,pillars.dockBorder),
@@ -1080,7 +1269,7 @@ import com.jumlo.app.model.*
             modifier = Modifier.align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .widthIn(max = 420.dp)
-                .padding(start = 16.dp, end = 16.dp, bottom = 82.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = QuietTheme.spacing.dockHeight + QuietTheme.spacing.dockBottomOffset + 12.dp),
             color = pillars.dockSurface.copy(alpha = 0.94f),
             shape = QuietTheme.shapes.dockPill,
             border = BorderStroke(1.dp, pillars.dockBorder),
@@ -1091,7 +1280,7 @@ import com.jumlo.app.model.*
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                NeonBatchAction(Icons.Rounded.Undo, stringResource(R.string.action_restore), {
+                NeonBatchAction(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.action_restore), {
                     haptics.actionClick()
                     vm.restoreOutputs(selectedTrashed.map { it.id })
                     selected = emptySet()
@@ -1225,29 +1414,7 @@ import com.jumlo.app.model.*
     }
     fileToolsTarget?.let { target ->
         val adaptiveToolIds = remember(target.mimeType, target.displayName) {
-            val mime = target.mimeType.lowercase()
-            val ext = target.displayName.substringAfterLast('.', "").lowercase()
-            when {
-                mime == "application/pdf" || ext == "pdf" -> listOf(
-                    "pdf_signature", "pdf_compress", "pdf_ocr", "pdf_to_docx", "pdf_to_pptx",
-                    "pdf_07", "pdf_long_image", "pdf_protect", "pdf_nup", "pdf_stamp",
-                    "pdf_privacy_redact", "pdf_05", "pdf_06", "pdf_04", "pdf_crop"
-                )
-                mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "bmp") -> listOf(
-                    "pdf_02", "img_bg_remove", "img_04", "img_01", "img_02", "img_watermark", "img_join", "pdf_ocr"
-                )
-                mime.contains("word") || mime.contains("spreadsheet") ||
-                    mime.contains("presentation") || mime.contains("officedocument") ||
-                    mime.contains("msword") || mime.contains("ms-excel") || mime.contains("ms-powerpoint") ||
-                    mime == "text/plain" || mime == "text/csv" ||
-                    ext in setOf("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv", "txt", "md") -> listOf(
-                    "office_to_pdf", "file_07", "file_batch_rename"
-                )
-                mime.contains("zip") || mime.contains("archive") || ext == "zip" -> listOf(
-                    "file_08", "file_07", "file_batch_rename"
-                )
-                else -> listOf("file_07", "file_batch_rename")
-            }
+            com.jumlo.app.core.OutputWorkflowPolicy.adaptiveToolIds(target.mimeType, target.displayName)
         }
         val adaptiveTools = remember(adaptiveToolIds) {
             adaptiveToolIds.mapNotNull { id ->
@@ -1267,7 +1434,7 @@ import com.jumlo.app.model.*
                     Text(
                         text = target.displayName,
                         style = QuietTheme.typography.sectionTitle.copy(textDirection = TextDirection.Content),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -1329,17 +1496,11 @@ import com.jumlo.app.model.*
         val folderOutputs = remember(outputs, settings.outputFolderIds, folder.id) {
             outputs.filter { settings.outputFolderIds[it.id] == folder.id }
         }
-        val folderPdfs = remember(folderOutputs) { folderOutputs.filter { it.mimeType == "application/pdf" } }
-        val folderImages = remember(folderOutputs) { folderOutputs.filter { it.mimeType.startsWith("image/") } }
         FolderActionsSheet(
             folder = folder,
             folderOutputs = folderOutputs,
             onDismiss = { folderMenuTarget = null },
             onZipFolder = { haptics.actionClick(); onOutputWorkflow(folderOutputs, "file_07") },
-            onMergePdfs = { haptics.actionClick(); onOutputWorkflow(folderPdfs, "pdf_03") },
-            onImagesToPdf = { haptics.actionClick(); onOutputWorkflow(folderImages, "pdf_02") },
-            onCompressImages = { haptics.actionClick(); onOutputWorkflow(folderImages, "img_04") },
-            onShareAll = { haptics.actionClick(); shareOutputList(folderOutputs) },
             onRename = { folderNameInput = folder.name; renameFolderTarget = folder },
             onDelete = { deleteFolderTarget = folder },
             isLocked = folder.id in settings.lockedFolderIds,
@@ -1417,10 +1578,8 @@ import com.jumlo.app.model.*
             currentFolderId = activeFolderId,
             onSelectFolder = { targetId ->
                 haptics.actionClick()
-                vm.moveOutputsToFolder(ids, targetId)
                 moveOutputIds = null
-                selected = emptySet()
-                selecting = false
+                moveOutputsRespectingVault(ids, targetId)
             },
             onCreateNewFolder = {
                 moveOutputIds = null
@@ -1432,117 +1591,30 @@ import com.jumlo.app.model.*
     }
 }
 
-@Composable
-private fun RowScope.NeonBatchAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onAction: () -> Unit,
-    destructive: Boolean = false
-) {
-    Column(
-        Modifier
-            .widthIn(min = 68.dp)
-            .heightIn(min = 48.dp)
-            .clip(QuietTheme.shapes.inputField)
-            .pressFeedback()
-            .clickable(onClick = onAction)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(icon, null, Modifier.size(22.dp),
-            tint = if(destructive) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.primary)
-        Text(label, style = QuietTheme.typography.metadata,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+// Batch action, sort/group options, and provider helpers extracted to FilesScreenHelpers.kt.
+
+/** Keeps active selection consistent with currently visible items and exits selection mode when empty. */
+internal fun reconcileSelection(
+    selectedIds: Set<String>,
+    visibleIds: Set<String>,
+    selecting: Boolean
+): Pair<Set<String>, Boolean> {
+    if (visibleIds.isEmpty()) return emptySet<String>() to false
+    return selectedIds.intersect(visibleIds) to selecting
 }
 
-private val FileSelectionSaver = listSaver<Set<String>, String>(save={it.toList()},restore={it.toSet()})
-
-private val FileSortOptions = listOf(
-    "date" to R.string.redesign_sort_date,
-    "size" to R.string.redesign_sort_size,
-    "name" to R.string.redesign_sort_name,
-    "type" to R.string.redesign_sort_type
-)
-
-private val FileGroupOptions = listOf(
-    "none" to R.string.modern_group_none,
-    "date" to R.string.redesign_sort_date,
-    "type" to R.string.redesign_sort_type
-)
-
-private fun Set<String>.symmetric(id:String):Set<String> = if(id in this) this-id else this+id
-
-private fun findFragmentActivity(context: android.content.Context): androidx.fragment.app.FragmentActivity? =
-    generateSequence<android.content.Context>(context) { c -> (c as? android.content.ContextWrapper)?.baseContext?.takeUnless { it === c } }
-        .filterIsInstance<androidx.fragment.app.FragmentActivity>().firstOrNull()
-
-@Composable internal fun ProviderFileRow(
-    entry: DocumentEntry,
-    destinationWritable: Boolean,
-    onBrowse: () -> Unit,
-    onOpen: () -> Unit,
-    onImport: () -> Unit,
-    onCopy: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val showMutations = !entry.isDirectory && (entry.canRename || entry.canDelete)
-    FileMenuRow(entry.name,
-        if(entry.isDirectory) stringResource(R.string.files_folder_label) else formatBytes(entry.sizeBytes),
-        if(entry.readable) ({if(entry.isDirectory) onBrowse() else onOpen()}) else null,
-        if(entry.isDirectory) Icons.Rounded.Folder else Icons.Rounded.InsertDriveFile,
-        showOverflow=entry.readable || showMutations
-    ) { close ->
-        if(entry.isDirectory && entry.readable) DropdownMenuItem(text={Text(stringResource(R.string.files_browse_inside))},onClick={close();onBrowse()})
-        if(!entry.isDirectory && entry.readable) {
-            DropdownMenuItem(text={Text(stringResource(R.string.action_open))},onClick={close();onOpen()})
-            DropdownMenuItem(text={Text(stringResource(R.string.files_import_action))},onClick={close();onImport()})
-            if(destinationWritable) DropdownMenuItem(text={Text(stringResource(R.string.action_copy))},onClick={close();onCopy()})
+internal fun fileGridColumns(paneWidthDp: Float, fontScale: Float): Int =
+    if (fontScale >= 1.5f) {
+        when {
+            paneWidthDp >= 680f -> 3
+            paneWidthDp >= 400f -> 2
+            else -> 1
         }
-        if(!entry.isDirectory) {
-            if(entry.canRename) DropdownMenuItem(text={Text(stringResource(R.string.action_rename))},onClick={close();onRename()})
-            if(entry.canDelete) DropdownMenuItem(text={Text(stringResource(R.string.files_delete_original))},onClick={close();onDelete()})
+    } else {
+        when {
+            paneWidthDp >= 840f -> 5
+            paneWidthDp >= 600f -> 4
+            paneWidthDp >= 340f -> 3
+            else -> 2
         }
     }
-}
-
-@Composable internal fun ProviderRenameDialog(
-    sourceUri: String,
-    enteredName: String,
-    listing: DocumentListing?,
-    onNameChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    val preview = remember(listing,sourceUri,enteredName) {previewDocumentRename(listing,sourceUri,enteredName)}
-    AlertDialog(
-        onDismissRequest=onDismiss,
-        title={Text(stringResource(R.string.dialog_rename_title),modifier=Modifier.semantics { heading() })},
-        text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            TextField(enteredName,onNameChange,singleLine=true,modifier=Modifier.fillMaxWidth(),
-                label={Text(stringResource(R.string.files_rename_new_name))},
-                textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Content),
-                isError=preview.errorCode!=null)
-            preview.name?.let {name->
-                Text(stringResource(R.string.files_rename_proposed),style=QuietTheme.typography.metadataStrong)
-                TechnicalText(name)
-            }
-            val message = when(preview.errorCode) {
-                "INVALID_FILENAME" -> R.string.files_rename_invalid_name
-                "DESTINATION_EXISTS" -> R.string.files_rename_exists
-                "ACCESS_LOST" -> R.string.msg_access_lost
-                "PROVIDER_RENAME_UNAVAILABLE" -> R.string.msg_provider_unavailable
-                else -> if(!preview.canConfirm) R.string.files_rename_unchanged else null
-            }
-            message?.let {Text(stringResource(it),style=QuietTheme.typography.metadata,
-                color=if(preview.errorCode!=null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)}
-        }},
-        confirmButton={TextButton(enabled=preview.canConfirm,onClick={
-            if(preview.canConfirm) preview.name?.let(onConfirm)
-        }) {Text(stringResource(R.string.action_rename))}},
-        dismissButton={TextButton(onClick=onDismiss) {Text(stringResource(R.string.action_cancel))}}
-    )
-}

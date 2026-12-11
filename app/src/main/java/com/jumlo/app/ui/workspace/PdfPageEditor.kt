@@ -346,7 +346,7 @@ private fun PdfPageTile(
                         }
                     )
                 } else Modifier)
-                .clip(QuietTheme.shapes.activeIndicatorPill)
+                .clip(QuietTheme.shapes.thumbnail)
                 .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
                 .semantics {
                     this.selected=selected;contentDescription=pageDescription

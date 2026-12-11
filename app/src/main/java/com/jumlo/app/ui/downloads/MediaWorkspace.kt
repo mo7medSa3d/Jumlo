@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import com.jumlo.app.core.DirectFileKind
 import com.jumlo.app.core.media.*
 import com.jumlo.app.ui.components.QuietBadge
+import com.jumlo.app.ui.components.QuietPrimaryButton
 import com.jumlo.app.ui.components.QuietShimmerSkeleton
 import com.jumlo.app.ui.components.QuietTonalButton
 import com.jumlo.app.ui.components.userMessageResource
@@ -151,12 +152,12 @@ private val IMAGE_DIRECT_MODES = listOf(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 680.dp
             LazyColumn(
-                modifier=Modifier.fillMaxSize(),
+                Modifier.widthIn(max = 840.dp).fillMaxSize().align(Alignment.TopCenter),
                 contentPadding=PaddingValues(
                     start = if (wide) 24.dp else 20.dp,
                     top = 20.dp,
                     end = if (wide) 24.dp else 20.dp,
-                    bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    bottom = 24.dp
                 ),
                 verticalArrangement=Arrangement.spacedBy(16.dp)
             ) {
@@ -195,8 +196,8 @@ private val IMAGE_DIRECT_MODES = listOf(
                                 trailingIcon = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (state.url.isNotEmpty()) {
-                                            IconButton(onClick = onClearUrl) {
-                                                Icon(Icons.Rounded.Close, stringResource(R.string.signature_clear))
+                                            IconButton(onClick = onClearUrl, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                                                Icon(Icons.Rounded.Close, stringResource(R.string.ui_clear_all))
                                             }
                                         }
                                         FilledTonalIconButton(
@@ -533,30 +534,36 @@ private val IMAGE_DIRECT_MODES = listOf(
                         color=MaterialTheme.colorScheme.primary)
                 }
             }
-            item("download-action", contentType = "execute-action") {
-                val selectedQualityTitle = remember(selectedChoice) {
-                    selectedChoice?.let(MediaCatalog::qualityTitle)
-                }
-                val downloadButtonLabel = when {
-                    state.submitting -> stringResource(R.string.media_queueing)
-                    selectedQualityTitle != null -> stringResource(R.string.media_download_with_quality, selectedQualityTitle)
-                    state.asset != null -> stringResource(R.string.media_download_selected)
-                    else -> stringResource(R.string.redesign_download_now)
-                }
-                Button(
-                    onClick=onSubmit,
-                    enabled=!state.analyzing && !state.submitting && (state.direct!=null || state.selectedKey!=null),
-                    modifier=Modifier.fillMaxWidth().padding(top=4.dp,bottom=20.dp).navigationBarsPadding().pressFeedback().heightIn(min=56.dp),
-                    shape=QuietTheme.shapes.button
+        }
+        }
+        val selectedQualityTitle = remember(selectedChoice) {
+            selectedChoice?.let(MediaCatalog::qualityTitle)
+        }
+        val downloadButtonLabel = when {
+            state.submitting -> stringResource(R.string.media_queueing)
+            selectedQualityTitle != null -> stringResource(R.string.media_download_with_quality, selectedQualityTitle)
+            state.asset != null -> stringResource(R.string.media_download_selected)
+            else -> stringResource(R.string.redesign_download_now)
+        }
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                HorizontalDivider(thickness = 1.dp, color = QuietTheme.pillars.cardBorder.copy(alpha = 0.7f))
+                Box(
+                    Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .navigationBarsPadding()
                 ) {
-                    Icon(Icons.Rounded.Download,null);Spacer(Modifier.width(8.dp))
-                    Text(
-                        text=downloadButtonLabel,
-                        style=QuietTheme.typography.button
+                    QuietPrimaryButton(
+                        text = downloadButtonLabel,
+                        onClick = onSubmit,
+                        enabled = !state.analyzing && !state.submitting && (state.direct != null || state.selectedKey != null),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
-        }
         }
     }
 
@@ -593,7 +600,8 @@ private fun QualityChoiceCard(
                     style = QuietTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (selected) {
                     Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))

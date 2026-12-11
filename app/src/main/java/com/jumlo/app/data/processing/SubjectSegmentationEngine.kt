@@ -34,6 +34,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -86,7 +87,7 @@ class SubjectSegmentationEngine @Inject constructor(
             try {
                 ensureModuleInstalled(segmenter)
                 currentCoroutineContext().ensureActive()
-                val result = segmenter.process(InputImage.fromBitmap(inferBitmap, 0)).awaitCancelable()
+                val result = segmenter.process(InputImage.fromBitmap(inferBitmap, 0)).awaitNativeCompletion()
                 val mask = result.foregroundConfidenceMask
                 if (mask != null) {
                     mask.rewind()
@@ -105,9 +106,9 @@ class SubjectSegmentationEngine @Inject constructor(
             currentCoroutineContext().ensureActive()
 
             // Portrait / hair secondary model fusion at bounded inference resolution.
-            // In SOFT_HAIR mode also probe portrait model when face detector misses profiles/sunglasses/hijabs,
-            // guarded by foreground overlap so non-portrait objects (products, bottles, cars) are untouched.
-            if (hasPortraitFace || normalizedPrecision == PRECISION_SOFT_HAIR) {
+            // Probe portrait model by default (except STRICT) so profiles/sunglasses/hijabs get hair fusion,
+            // guarded by foreground overlap so non-portrait objects (products, bottles, cars) stay untouched.
+            if (hasPortraitFace || normalizedPrecision != PRECISION_STRICT) {
                 val portraitMask = try {
                     portraitSegmenter.segmentMask(inferBitmap)
                 } catch (cancel: CancellationException) {
@@ -134,7 +135,7 @@ class SubjectSegmentationEngine @Inject constructor(
                         SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
                     )
                     try {
-                        mlForeground = bmpClient.process(InputImage.fromBitmap(inferBitmap, 0)).awaitCancelable().foregroundBitmap
+                        mlForeground = bmpClient.process(InputImage.fromBitmap(inferBitmap, 0)).awaitNativeCompletion().foregroundBitmap
                     } finally {
                         runCatching { bmpClient.close() }
                     }
@@ -287,14 +288,14 @@ class SubjectSegmentationEngine @Inject constructor(
             )
         } else bitmap
         try {
-            if (detector.process(InputImage.fromBitmap(probe, 0)).awaitCancelable().isNotEmpty()) {
+            if (detector.process(InputImage.fromBitmap(probe, 0)).awaitNativeCompletion().isNotEmpty()) {
                 return@withTimeoutOrNull true
             }
             for (deg in intArrayOf(90, 270, 180)) {
                 val m = Matrix().apply { postRotate(deg.toFloat()) }
                 val rotated = Bitmap.createBitmap(probe, 0, 0, probe.width, probe.height, m, true)
                 val found = try {
-                    detector.process(InputImage.fromBitmap(rotated, 0)).awaitCancelable().isNotEmpty()
+                    detector.process(InputImage.fromBitmap(rotated, 0)).awaitNativeCompletion().isNotEmpty()
                 } finally {
                     if (rotated !== probe && !rotated.isRecycled) rotated.recycle()
                 }
@@ -1274,7 +1275,7 @@ class SubjectSegmentationEngine @Inject constructor(
                         val bgC = bgAnchors[anchorIdx]
                         val alphaNorm = alpha / 255f
 
-                        if (precisionMode == PRECISION_SOFT_HAIR && fgC != -1 && bgC != -1 && alphaNorm >= 0.08f) {
+                        if (precisionMode != PRECISION_STRICT && fgC != -1 && bgC != -1 && alphaNorm >= 0.08f) {
                             // Unmix observed edge pixel C = a*F + (1-a)*B -> recover true hair color F.
                             val br = (bgC ushr 16) and 0xFF
                             val bg = (bgC ushr 8) and 0xFF
@@ -1580,6 +1581,13 @@ class SubjectSegmentationEngine @Inject constructor(
             )
         }
     }
+}
+
+/** Wait for native ML Kit completion before recycling bitmaps in finally. */
+private suspend fun <T> Task<T>.awaitNativeCompletion(): T = suspendCoroutine { continuation ->
+    addOnSuccessListener(segCallbackExecutor) { continuation.resume(it) }
+    addOnFailureListener(segCallbackExecutor) { continuation.resumeWithException(it) }
+    addOnCanceledListener(segCallbackExecutor) { continuation.resumeWithException(CancellationException("BG_REMOVE_CANCELLED")) }
 }
 
 private suspend fun <T> Task<T>.awaitCancelable(): T = suspendCancellableCoroutine { continuation ->

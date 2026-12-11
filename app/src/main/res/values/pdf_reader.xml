@@ -20,4 +20,13 @@
     <string name="reader_jump_go">Go</string>
     <string name="reader_close">Close</string>
     <string name="reader_info_error">Could not read document details. Reopen the file and try again.</string>
+    <string name="reader_info_title">Title</string>
+    <string name="reader_info_author">Author</string>
+    <string name="reader_info_subject">Subject</string>
+    <string name="reader_info_keywords">Keywords</string>
+    <string name="reader_info_creator">Creator</string>
+    <string name="reader_info_producer">Producer</string>
+    <string name="reader_info_created">Created</string>
+    <string name="reader_info_modified">Modified</string>
+    <string name="reader_info_pages">Pages</string>
 </resources>

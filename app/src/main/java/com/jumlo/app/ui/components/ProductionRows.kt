@@ -46,7 +46,7 @@ fun formatBytes(value:Long?):String {
 fun formatOutputSizeSummary(output: OutputRecord): String {
     val before = output.metadata.originalSizeBytes
     val after = output.sizeBytes
-    val sizePart = if (before != null && before > 0L) {
+    val sizePart = if (before != null && before > 0L && before != after) {
         val exactSaved = if (before > after) (before - after).toDouble() * 100.0 / before else 0.0
         val savedPct = exactSaved.roundToInt().coerceIn(0, 99)
         if (savedPct > 0)
@@ -71,30 +71,35 @@ fun formatOutputSizeSummary(output: OutputRecord): String {
     val rowColors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
     val interactive = selection != null || onOpen != null
+    val longPressSelectLabel = stringResource(R.string.ui_select_files)
     Surface(
         modifier = rowModifier
             .then(if (interactive) Modifier.pressFeedback().semantics {
-                if (selection != null) { selected = selection; role = Role.Checkbox }
+                if (selection != null) {
+                    toggleableState = androidx.compose.ui.state.ToggleableState(selection)
+                    role = Role.Checkbox
+                }
             } else Modifier),
         shape = QuietTheme.shapes.card,
         color = if(selection==true) rowColors.primaryContainer else pillars.cardSurface,
-        border = if(selection==true) BorderStroke(1.5.dp, rowColors.primary) else null,
+        border = if(selection==true) BorderStroke(1.5.dp, rowColors.primary) else BorderStroke(1.dp, pillars.cardBorder),
         shadowElevation = 0.dp
     ) {
         Box(
             Modifier.fillMaxWidth().then(
                 if (interactive) Modifier.combinedClickable(
                     onClick = { haptics.actionClick(); if (selection != null) onSelect?.invoke() else onOpen?.invoke() },
-                    onLongClick = onLongClick
+                    onLongClick = onLongClick,
+                    onLongClickLabel = if (onLongClick != null) longPressSelectLabel else null
                 ) else Modifier
             )
         ) {
-        Row(Modifier.fillMaxWidth().padding(start=12.dp,end=4.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start=12.dp,end=4.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             if(selection!=null) Checkbox(selection,onCheckedChange=null)
             else if(leadingPreview!=null) leadingPreview()
             else Icon(icon,null,Modifier.size(24.dp),tint=MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Text(name,style=QuietTheme.typography.bodyMedium.copy(textDirection=TextDirection.Content),maxLines=2,overflow=TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text(name,style=QuietTheme.typography.bodyMedium.copy(textDirection=TextDirection.Content),maxLines=1,overflow=TextOverflow.Ellipsis)
                 TechnicalText(metadata)
             }
             if(showOverflow) Box {

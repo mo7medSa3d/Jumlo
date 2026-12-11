@@ -224,13 +224,13 @@ fun NeonOutputPreview(
                     ImageRequest.Builder(context).data(output.uri).size(480)
                         .crossfade(false).build()
                 }
+                val checkerLight = QuietTheme.documents.checkerLight
+                val checkerAlt = QuietTheme.documents.checkerAlt
                 Box(
                     Modifier
                         .fillMaxSize()
                         .drawBehind {
                             val cell = 8.dp.toPx()
-                            val light = Color(0xFFFFFFFF)
-                            val alt = Color(0xFFE7EBF2)
                             var y = 0f
                             var row = 0
                             while (y < size.height) {
@@ -238,7 +238,7 @@ fun NeonOutputPreview(
                                 var col = row % 2
                                 while (x < size.width) {
                                     drawRect(
-                                        color = if (col % 2 == 0) light else alt,
+                                        color = if (col % 2 == 0) checkerLight else checkerAlt,
                                         topLeft = Offset(x, y),
                                         size = Size(cell, cell)
                                     )
@@ -261,7 +261,9 @@ fun NeonOutputPreview(
                 androidx.compose.foundation.Image(
                     bitmap = imageBitmap,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                    modifier = Modifier.fillMaxSize(),
+                    alignment = Alignment.TopCenter,
+                    contentScale = ContentScale.Crop
                 )
             }
             else -> {

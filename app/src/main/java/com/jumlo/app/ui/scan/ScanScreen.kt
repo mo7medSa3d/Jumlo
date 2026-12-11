@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
@@ -50,6 +51,7 @@ import com.jumlo.app.ui.icons.automirrored.rounded.Redo
 import com.jumlo.app.ui.icons.automirrored.rounded.Undo
 import com.jumlo.app.ui.icons.rounded.*
 import com.jumlo.app.ui.theme.QuietTheme
+import com.jumlo.app.ui.theme.ToolIconColors
 import com.jumlo.app.ui.workspace.DisposeOwnedPreviewBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,10 +61,10 @@ import java.io.File
 import java.util.UUID
 
 private val SIGNATURE_INKS = listOf(
-    Color.Black to R.string.studio_ink_black,
-    Color(0xFF1746A2) to R.string.studio_ink_blue,
-    Color(0xFF8E2430) to R.string.studio_ink_red,
-    Color(0xFF145D4C) to R.string.studio_ink_green
+    com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkBlack to R.string.studio_ink_black,
+    com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkBlue to R.string.studio_ink_blue,
+    com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkRed to R.string.studio_ink_red,
+    com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkPine to R.string.studio_ink_green
 )
 
 /** The scanner first asks for the output format, because the Play-services result
@@ -87,7 +89,7 @@ fun ScanScreen(
     }
     if (format == null) {
         var selectedMode by rememberSaveable { mutableStateOf("pdf") }
-        Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color(0xFF0B0E14)) {
+        Surface(Modifier.fillMaxSize(), color = com.jumlo.app.ui.theme.QuietTheme.documents.cameraBackdrop) {
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
@@ -165,7 +167,7 @@ fun ScanScreen(
                                         stringResource(labelRes),
                                         maxLines = 1,
                                         style = QuietTheme.typography.metadataStrong,
-                                        color = androidx.compose.ui.graphics.Color.White
+                                        color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White
                                     )
                                 }
                             }
@@ -180,6 +182,7 @@ fun ScanScreen(
                                 format = selectedMode
                             }
                         },
+                        enabled = !externalBusy,
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = androidx.compose.ui.graphics.Color.White,
                         border = androidx.compose.foundation.BorderStroke(4.dp, MaterialTheme.colorScheme.primary),
@@ -223,7 +226,7 @@ fun SignaturePad(onSaved: (File) -> Unit) {
     var undone by rememberSaveable(stateSaver = signatureSaver) { mutableStateOf<List<SignatureStroke>>(emptyList()) }
     val activePoints = remember { mutableStateListOf<Offset>() }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var inkArgb by rememberSaveable { mutableIntStateOf(android.graphics.Color.BLACK) }
+    var inkArgb by rememberSaveable { mutableIntStateOf(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.inkBlack.toArgb()) }
     var penDp by rememberSaveable { mutableFloatStateOf(3f) }
     var busy by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
@@ -243,12 +246,18 @@ fun SignaturePad(onSaved: (File) -> Unit) {
         Text(stringResource(R.string.signature_title), style = QuietTheme.typography.sectionTitle, modifier = Modifier.semantics { heading() })
         // Signature-pad checkerboard follows the theme instead of fixed light
         // grays, so it stays readable in dark mode too.
-        val padScheme = MaterialTheme.colorScheme
-        Box(Modifier.fillMaxWidth().height(200.dp).clip(QuietTheme.shapes.thumbnail).background(padScheme.surfaceContainerHigh)) {
+        val docTokens = QuietTheme.documents
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(200.dp),
+            shape = QuietTheme.shapes.thumbnail,
+            color = docTokens.paperSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, docTokens.paperBorder)
+        ) {
+            Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
                 val cell = 14.dp.toPx()
                 for (row in 0..(size.height / cell).toInt()) for (column in 0..(size.width / cell).toInt()) {
-                    if ((row + column) % 2 == 0) drawRect(padScheme.surfaceContainerHighest, Offset(column * cell, row * cell), androidx.compose.ui.geometry.Size(cell, cell))
+                    if ((row + column) % 2 == 0) drawRect(docTokens.paperTableStripe, Offset(column * cell, row * cell), androidx.compose.ui.geometry.Size(cell, cell))
                 }
             }
             Canvas(Modifier.fillMaxSize().testTag("signature.pad").semantics { contentDescription = padDescription }
@@ -298,6 +307,7 @@ fun SignaturePad(onSaved: (File) -> Unit) {
                 strokes.forEach { drawStroke(it.points, it.colorArgb, it.widthFraction * size.width) }
                 drawStroke(activePoints, inkArgb, latestPen)
             }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(onClick = { strokes.lastOrNull()?.let { last -> undone = undone + last; strokes = strokes.dropLast(1) } }, enabled = strokes.isNotEmpty() && !busy,
@@ -313,11 +323,24 @@ fun SignaturePad(onSaved: (File) -> Unit) {
         Slider(penDp, { penDp = it }, valueRange = 1f..12f, steps = 10, enabled = !busy,
             modifier = Modifier.heightIn(min = 48.dp).testTag("signature.thickness").semantics { contentDescription = penLabel; stateDescription = penLabel })
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val borderStroke = MaterialTheme.colorScheme.outlineVariant
             SIGNATURE_INKS.forEach { (ink, labelRes) ->
                 val label = stringResource(labelRes)
-                Surface(onClick = { inkArgb = ink.toArgb() }, color = ink, shape = CircleShape,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = label; selected = inkArgb == ink.toArgb() }) {
-                    Box(contentAlignment = Alignment.Center) { if (inkArgb == ink.toArgb()) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                val isSelected = inkArgb == ink.toArgb()
+                Surface(
+                    onClick = { inkArgb = ink.toArgb() },
+                    color = ink,
+                    shape = CircleShape,
+                    border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp, borderStroke),
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription = label
+                        selected = isSelected
+                        role = androidx.compose.ui.semantics.Role.RadioButton
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isSelected) Icon(Icons.Rounded.Check, null, tint = ToolIconColors.glyphOn(ink), modifier = Modifier.size(22.dp))
+                    }
                 }
             }
         }
@@ -364,8 +387,13 @@ fun SignaturePad(onSaved: (File) -> Unit) {
                     }
                     DisposeOwnedPreviewBitmap(bitmap)
                     Column(Modifier.width(148.dp)) {
-                        Surface(onClick = { if (!busy) onSaved(file) }, shape = QuietTheme.shapes.thumbnail, color = Color.White,
-                            modifier = Modifier.fillMaxWidth().height(84.dp)) {
+                        Surface(
+                            onClick = { if (!busy) onSaved(file) },
+                            shape = QuietTheme.shapes.thumbnail,
+                            color = docTokens.paperSurface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, docTokens.paperBorder),
+                            modifier = Modifier.fillMaxWidth().height(84.dp)
+                        ) {
                             bitmap?.takeUnless { it.isRecycled }?.let { decoded ->
                                 val imageBitmap = remember(decoded) { decoded.asImageBitmap() }
                                 Image(imageBitmap, stringResource(R.string.studio_use_signature), Modifier.padding(8.dp), contentScale = ContentScale.Fit)

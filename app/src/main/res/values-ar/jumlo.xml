@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="brand_splash_tagline">امسح وحرّر وشارك مستنداتك باحتراف — على جهازك.</string>
+    <string name="brand_splash_tagline">مكتب مستنداتك — دقيق وسريع على جهازك.</string>
     <string name="brand_completed">اكتمل التنزيل</string>
+    <string name="pref_dynamic_color">الألوان الديناميكية</string>
+    <string name="pref_dynamic_color_desc">مواءمة الألوان مع خلفية جهازك على Android 12 فأحدث</string>
+    <string name="pref_experience_section">الإحساس وإمكانية الوصول</string>
+    <string name="pref_haptics_title">الاهتزاز اللمسي</string>
+    <string name="pref_sounds_title">نغمات الاستوديو</string>
+    <string name="pref_reduce_motion_title">تقليل الحركة</string>
+    <string name="ux_advanced_options">خيارات متقدمة</string>
+    <string name="ux_advanced_options_hint">ضبط دقيق للصيغة والجودة والتفاصيل</string>
+    <string name="ux_tools_page_title">الأدوات</string>
+    <string name="ux_tools_page_subtitle">اختر مهمتك — كل شيء يعمل بخصوصية كاملة على جهازك</string>
+    <string name="ux_sec_scan_sub">مسح المستندات واستخراج النصوص وتحويل الصيغ</string>
+    <string name="ux_sec_pdf_sub">ضغط ودمج وتقسيم وتوقيع وحماية ملفات PDF</string>
+    <string name="ux_sec_image_sub">إزالة الخلفية وتغيير الحجم والضغط وتجميع الصور</string>
+    <string name="ux_sec_files_sub">تنزيل الوسائط وأرشفة ZIP وإعادة التسمية</string>
 </resources>

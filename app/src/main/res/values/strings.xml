@@ -436,4 +436,5 @@
     <string name="pro_free_trial_badge">%1$d-Day Free</string>
     <string name="pro_annual_free_trial_subtitle">%1$d-day free trial via Google Play · Cancel anytime</string>
     <string name="msg_ocr_failed">Could not read text clearly from this file. Try sharper lighting or select the document language.</string>
+    <string name="status_processing">Loading</string>
 </resources>

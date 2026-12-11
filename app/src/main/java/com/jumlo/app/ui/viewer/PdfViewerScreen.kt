@@ -58,6 +58,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -472,7 +475,7 @@ private fun PdfViewerContent(
                             visualTransformation = if (passwordRevealed) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             trailingIcon = {
                                 IconButton(onClick = { passwordRevealed = !passwordRevealed }) {
-                                    Icon(Icons.Rounded.Visibility, stringResource(if (passwordRevealed) R.string.studio_password_hide else R.string.studio_password_show))
+                                    Icon(Icons.Rounded.Visibility, stringResource(if (passwordRevealed) R.string.studio_password_hide else R.string.studio_password_show), tint = if (passwordRevealed) colors.primary else colors.onSurfaceVariant)
                                 }
                             },
                             modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()
@@ -773,16 +776,15 @@ private fun PdfViewerContent(
                     signatureScaleNorm = scale
                     val selId = selectedItemId
                     if (selId != null) {
-                        commitMarkup(
-                            markupItems.map { item ->
-                                if (item.id != selId || item !is PdfMarkupItem.SavedSignatureStamp) item else {
-                                    val aspect = if (item.normW > 0.001f) item.normH / item.normW else 0.36f
-                                    val nextW = scale.coerceIn(0.08f, (1f - item.normX).coerceIn(0.08f, 0.85f))
-                                    val nextH = (nextW * aspect).coerceIn(0.04f, (1f - item.normY).coerceIn(0.04f, 0.55f))
-                                    item.copy(normW = nextW, normH = nextH)
-                                }
+                        if (!history.canUndo) history.push(markupItems)
+                        markupItems = markupItems.map { item ->
+                            if (item.id != selId || item !is PdfMarkupItem.SavedSignatureStamp) item else {
+                                val aspect = if (item.normW > 0.001f) item.normH / item.normW else 0.36f
+                                val nextW = scale.coerceIn(0.08f, (1f - item.normX).coerceIn(0.08f, 0.85f))
+                                val nextH = (nextW * aspect).coerceIn(0.04f, (1f - item.normY).coerceIn(0.04f, 0.55f))
+                                item.copy(normW = nextW, normH = nextH)
                             }
-                        )
+                        }
                     }
                 },
                 onUndo = { history.undo(markupItems)?.let { markupItems = it } },
@@ -1036,18 +1038,32 @@ private fun SearchSheet(
     onDismiss: () -> Unit
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var hasSearched by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, content = {
         Column(Modifier.fillMaxWidth().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.reader_menu_search), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, stringResource(R.string.reader_close)) }
             }
-            OutlinedTextField(searchText, onSearchText, label = { Text(stringResource(R.string.reader_search_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { hasSearched = false; onSearchText(it) },
+                label = { Text(stringResource(R.string.reader_search_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    if (!busy && searchText.isNotBlank()) {
+                        hasSearched = true
+                        onSearch(searchText)
+                    }
+                }),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                TextButton(onClick = { onSearch(searchText) }, enabled = !busy && (searchText.isNotBlank() || results.isNotEmpty()), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) stringResource(R.string.reader_loading) else stringResource(R.string.reader_menu_search)) }
+                TextButton(onClick = { hasSearched = true; onSearch(searchText) }, enabled = !busy && (searchText.isNotBlank() || results.isNotEmpty()), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) stringResource(R.string.reader_loading) else stringResource(R.string.reader_menu_search)) }
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp).padding(horizontal = 20.dp, vertical = 4.dp)) {
-                if (results.isEmpty() && !busy && searchText.isNotBlank()) item("empty", contentType = "empty") {
+                if (hasSearched && results.isEmpty() && !busy && searchText.isNotBlank()) item("empty", contentType = "empty") {
                     Text(stringResource(R.string.reader_search_no_results), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 items(results, key = { it }, contentType = { "search-result" }) { page ->
@@ -1275,14 +1291,34 @@ private fun Context.findActivity(): Activity? {
 
 private fun shareDocument(context: Context, uri: String, title: String) {
     val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return
+    val resolved = when {
+        parsed.scheme.equals("content", ignoreCase = true) -> parsed
+        parsed.scheme.equals("file", ignoreCase = true) && !parsed.path.isNullOrBlank() ->
+            runCatching {
+                androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(parsed.path!!))
+            }.getOrNull() ?: return
+        else -> return
+    }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "application/pdf"
-        putExtra(Intent.EXTRA_STREAM, parsed)
-        clipData = ClipData.newRawUri(title, parsed)
+        putExtra(Intent.EXTRA_STREAM, resolved)
+        putExtra(Intent.EXTRA_TITLE, title)
+        clipData = ClipData.newUri(context.contentResolver, title, resolved)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching {
-        context.startActivity(Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(
+            Intent.createChooser(intent, title)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.onFailure {
+        runCatching {
+            intent.type = "*/*"
+            context.startActivity(
+                Intent.createChooser(intent, title)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
     }
 }
 
@@ -1314,16 +1350,16 @@ private suspend fun pdfInfo(context: Context, uri: String, password: String? = n
         PdfPageText.open(file, password).use { doc ->
             val info = doc.documentInformation
             mutableMapOf<String, String>().apply {
-                info?.title?.takeIf { it.isNotBlank() }?.let { put("Title", it) }
-                info?.author?.takeIf { it.isNotBlank() }?.let { put("Author", it) }
-                info?.subject?.takeIf { it.isNotBlank() }?.let { put("Subject", it) }
-                info?.keywords?.takeIf { it.isNotBlank() }?.let { put("Keywords", it) }
-                info?.creator?.takeIf { it.isNotBlank() }?.let { put("Creator", it) }
-                info?.producer?.takeIf { it.isNotBlank() }?.let { put("Producer", it) }
+                info?.title?.takeIf { it.isNotBlank() }?.let { put(context.getString(R.string.reader_info_title), it) }
+                info?.author?.takeIf { it.isNotBlank() }?.let { put(context.getString(R.string.reader_info_author), it) }
+                info?.subject?.takeIf { it.isNotBlank() }?.let { put(context.getString(R.string.reader_info_subject), it) }
+                info?.keywords?.takeIf { it.isNotBlank() }?.let { put(context.getString(R.string.reader_info_keywords), it) }
+                info?.creator?.takeIf { it.isNotBlank() }?.let { put(context.getString(R.string.reader_info_creator), it) }
+                info?.producer?.takeIf { it.isNotBlank() }?.let { put(context.getString(R.string.reader_info_producer), it) }
                 val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-                info?.creationDate?.let { put("Created", fmt.format(it.time)) }
-                info?.modificationDate?.let { put("Modified", fmt.format(it.time)) }
-                put("Pages", doc.numberOfPages.toString())
+                info?.creationDate?.let { put(context.getString(R.string.reader_info_created), fmt.format(it.time)) }
+                info?.modificationDate?.let { put(context.getString(R.string.reader_info_modified), fmt.format(it.time)) }
+                put(context.getString(R.string.reader_info_pages), doc.numberOfPages.toString())
             }
         }
     } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { emptyMap() } finally { file.delete() }

@@ -307,7 +307,7 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
     val wide = maxWidth >= 680.dp
     val horizontalPad = if (wide) 24.dp else 20.dp
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.widthIn(max = 840.dp).fillMaxSize().align(Alignment.TopCenter),
         contentPadding=PaddingValues(
             start=horizontalPad,
             end=horizontalPad,
@@ -395,7 +395,13 @@ import com.jumlo.app.data.jobs.CapabilityRegistry
             }
         }
         item("new-run") {
-            TextButton(onClick=onNewRun,modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.activity_start_new_run),style=QuietTheme.typography.metadataStrong) }
+            if (!completedOutputsReady) {
+                QuietTonalButton(
+                    text = stringResource(R.string.activity_start_new_run),
+                    onClick = onNewRun,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
     }
@@ -549,7 +555,9 @@ internal fun CompletedResultCard(
                             text = title,
                             style = QuietTheme.typography.sectionTitle,
                             color = pillars.successPrimary,
-                            modifier = Modifier.semantics { heading() }
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).semantics { heading() }
                         )
                         if (savedPercent != null) {
                             Surface(

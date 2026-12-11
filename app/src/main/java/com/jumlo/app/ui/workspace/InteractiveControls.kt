@@ -44,6 +44,7 @@ internal fun InteractiveIntSlider(
     minimum: Int,
     maximum: Int,
     reset: Int,
+    onFinish: (() -> Unit)? = null,
     onChange: (Int) -> Unit
 ) {
     val upper = maximum.coerceAtLeast(minimum)
@@ -119,18 +120,24 @@ internal fun InteractiveIntSlider(
                         }
                     }
                     .pointerInput(minimum, upper, rtl) {
+                        val insetPx = 16.dp.toPx()
                         detectTapGestures { tap ->
-                            val raw = (tap.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            val trackW = (size.width - insetPx * 2f).coerceAtLeast(1f)
+                            val raw = ((tap.x - insetPx) / trackW).coerceIn(0f, 1f)
                             val directed = if (rtl) 1f - raw else raw
                             emitValue(minimum + (directed * (upper - minimum)).roundToInt())
+                            onFinish?.invoke()
                         }
                     }
                     .pointerInput(minimum, upper, rtl) {
+                        val insetPx = 16.dp.toPx()
                         detectHorizontalDragGestures(
-                            onDragEnd = { haptics.selectionToggle() }
+                            onDragEnd = { haptics.selectionToggle(); onFinish?.invoke() },
+                            onDragCancel = { onFinish?.invoke() }
                         ) { change, _ ->
                             change.consume()
-                            val raw = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            val trackW = (size.width - insetPx * 2f).coerceAtLeast(1f)
+                            val raw = ((change.position.x - insetPx) / trackW).coerceIn(0f, 1f)
                             val directed = if (rtl) 1f - raw else raw
                             emitValue(minimum + (directed * (upper - minimum)).roundToInt())
                         }

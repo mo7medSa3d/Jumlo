@@ -91,7 +91,7 @@ object ProcessingNotification {
             val sendIntent = Intent(Intent.ACTION_SEND)
                 .setType(shareMime ?: "*/*")
                 .putExtra(Intent.EXTRA_STREAM, parsedUri)
-                .apply { clipData = ClipData.newRawUri(null, parsedUri) }
+                .apply { clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.action_share), parsedUri) }
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             val shareIntent = Intent.createChooser(sendIntent, context.getString(R.string.action_share))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

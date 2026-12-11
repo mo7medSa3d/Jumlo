@@ -548,7 +548,7 @@ internal fun InteractiveDocumentCropDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF0A0D12)
+            color = com.jumlo.app.ui.theme.QuietTheme.documents.cropperBackdrop
         ) {
             Column(
                 modifier = Modifier
@@ -638,6 +638,11 @@ internal fun InteractiveDocumentCropDialog(
                         modifier = Modifier.fillMaxSize()
                     )
 
+                    com.jumlo.app.ui.components.RegistrationMarksOverlay(
+                        modifier = Modifier.matchParentSize(),
+                        color = Color.White.copy(alpha = 0.42f),
+                        inset = 12.dp
+                    )
                     ComposeCanvas(
                         modifier = Modifier
                             .fillMaxSize()
@@ -759,7 +764,7 @@ internal fun InteractiveDocumentCropDialog(
                                     )
                                 )
                             }
-                            drawCircle(Color(0xFF0A0D12), radius = loupeRadius + 3.dp.toPx(), center = loupeCenter)
+                            drawCircle(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.cropperBackdrop, radius = loupeRadius + 3.dp.toPx(), center = loupeCenter)
                             clipPath(loupeClip) {
                                 drawIntoCanvas { canvas ->
                                     canvas.nativeCanvas.drawBitmap(
@@ -781,7 +786,7 @@ internal fun InteractiveDocumentCropDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF12161E))
+                        .background(com.jumlo.app.ui.theme.QuietTheme.documents.cropperLoupeSurface)
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {

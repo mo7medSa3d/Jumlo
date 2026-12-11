@@ -104,13 +104,48 @@ object OcrImageEnhancer {
         return if (abs(bestAngle) >= 1.5f && bestScore > zeroScore * 1.06) -bestAngle else 0f
     }
 
-    /** Upscales/bounds [source], applies projection deskew when tilted, and normalizes contrast onto ARGB_8888. */
+    /**
+     * Picks an adaptive contrast gain from an 8-bit luminance sample so clean high-contrast
+     * scans keep neutral grayscale (1.0f, preserving thin diacritics and dots) while faint or
+     * unevenly lit scans receive targeted contrast recovery.
+     */
+    fun chooseAdaptiveContrastGain(luma: IntArray): Float {
+        if (luma.isEmpty()) return 1.0f
+        val hist = IntArray(256)
+        for (v in luma) hist[v.coerceIn(0, 255)]++
+        val total = luma.size
+        val p10Target = (total * 0.10).toInt()
+        val p90Target = (total * 0.90).toInt()
+        var acc = 0
+        var p10 = 0
+        var p90 = 255
+        var foundP10 = false
+        for (i in 0..255) {
+            acc += hist[i]
+            if (!foundP10 && acc >= p10Target) {
+                p10 = i
+                foundP10 = true
+            }
+            if (acc >= p90Target) {
+                p90 = i
+                break
+            }
+        }
+        val spread = p90 - p10
+        return when {
+            spread >= 140 && p90 >= 205 -> 1.0f
+            spread >= 90 && p90 >= 170 -> 1.22f
+            else -> 1.40f
+        }
+    }
+
+    /** Upscales/bounds [source], applies projection deskew when tilted, and adaptively normalizes contrast onto ARGB_8888. */
     fun prepareDocumentForOcr(
         source: Bitmap,
         targetWidthPx: Int = 1800,
         maxUpscale: Float = 2.5f,
         maxPixels: Long = 6_000_000L,
-        contrastGain: Float = 1.38f
+        contrastGain: Float? = null
     ): Bitmap {
         val srcW = source.width.coerceAtLeast(1)
         val srcH = source.height.coerceAtLeast(1)
@@ -128,25 +163,26 @@ object OcrImageEnhancer {
             targetH = (targetH * shrink).toInt().coerceAtLeast(1)
         }
 
+        var adaptiveGain = contrastGain ?: 1.0f
         val deskewAngle = runCatching {
             val probeSide = 160
             val pScale = min(1f, probeSide.toFloat() / max(srcW, srcH))
             val pw = (srcW * pScale).roundToInt().coerceAtLeast(1)
             val ph = (srcH * pScale).roundToInt().coerceAtLeast(1)
-            if (pw < 40 || ph < 40) 0f
-            else {
-                val tiny = Bitmap.createScaledBitmap(source, pw, ph, true)
-                try {
-                    val buf = IntArray(pw * ph)
-                    tiny.getPixels(buf, 0, pw, 0, 0, pw, ph)
-                    val luma = IntArray(pw * ph) { i ->
-                        val c = buf[i]
-                        (((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
-                    }
-                    estimateSkewDegrees(luma, pw, ph)
-                } finally {
-                    if (tiny !== source && !tiny.isRecycled) tiny.recycle()
+            val tiny = Bitmap.createScaledBitmap(source, pw, ph, true)
+            try {
+                val buf = IntArray(pw * ph)
+                tiny.getPixels(buf, 0, pw, 0, 0, pw, ph)
+                val luma = IntArray(pw * ph) { i ->
+                    val c = buf[i]
+                    (((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
                 }
+                if (contrastGain == null) {
+                    adaptiveGain = chooseAdaptiveContrastGain(luma)
+                }
+                if (pw < 40 || ph < 40) 0f else estimateSkewDegrees(luma, pw, ph)
+            } finally {
+                if (tiny !== source && !tiny.isRecycled) tiny.recycle()
             }
         }.getOrDefault(0f)
 
@@ -161,15 +197,17 @@ object OcrImageEnhancer {
         try {
             val canvas = Canvas(out)
             canvas.drawColor(Color.WHITE)
-            val translate = (-0.5f * contrastGain + 0.5f) * 255f
             val gray = ColorMatrix().apply { setSaturation(0f) }
-            val boost = ColorMatrix(floatArrayOf(
-                contrastGain, 0f, 0f, 0f, translate,
-                0f, contrastGain, 0f, 0f, translate,
-                0f, 0f, contrastGain, 0f, translate,
-                0f, 0f, 0f, 1f, 0f
-            ))
-            gray.postConcat(boost)
+            if (adaptiveGain > 1.01f) {
+                val translate = (-0.5f * adaptiveGain + 0.5f) * 255f
+                val boost = ColorMatrix(floatArrayOf(
+                    adaptiveGain, 0f, 0f, 0f, translate,
+                    0f, adaptiveGain, 0f, 0f, translate,
+                    0f, 0f, adaptiveGain, 0f, translate,
+                    0f, 0f, 0f, 1f, 0f
+                ))
+                gray.postConcat(boost)
+            }
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = ColorMatrixColorFilter(gray)
             }

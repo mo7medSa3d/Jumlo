@@ -136,6 +136,8 @@ class MlKitOcrEngine @Inject constructor(
 
             if (script == OcrScript.AUTO) {
                 if (mlResult.isNotBlank() && !isLikelyLatinGibberish(mlResult)) return mlResult
+                val secondary = recognizeInstalledSecondaryScripts(bitmap)
+                if (secondary.isNotBlank()) return secondary
                 if (!arabicEngine.hasLocalArabicModel() && tessResult.isBlank() && !arabicModelMissing) {
                     tessResult = try {
                         arabicEngine.recognize(bitmap, includeEnglish = true, onProgress = onProgress)
@@ -171,6 +173,35 @@ class MlKitOcrEngine @Inject constructor(
         } finally {
             recognizer.close()
         }
+    }
+
+    /** Probes already-installed non-Latin ML Kit scripts (CJK/Devanagari) automatically without blocking on network installs. */
+    private suspend fun recognizeInstalledSecondaryScripts(bitmap: Bitmap): String {
+        val modules = ModuleInstall.getClient(context)
+        val candidates = listOf(OcrScript.CHINESE, OcrScript.JAPANESE, OcrScript.KOREAN, OcrScript.DEVANAGARI)
+        var best = ""
+        var bestScore = 0
+        for (candidate in candidates) {
+            currentCoroutineContext().ensureActive()
+            val rec = createRecognizer(candidate)
+            try {
+                val ready = runCatching { modules.areModulesAvailable(rec).awaitCancelable().areModulesAvailable() }.getOrDefault(false)
+                if (!ready) continue
+                val text = formatReadingOrder(runPassRaw(rec, bitmap))
+                val nonLatinLetters = text.count { it.isLetter() && it.code > 0x024F }
+                if (nonLatinLetters > bestScore) {
+                    bestScore = nonLatinLetters
+                    best = text
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Skip unavailable secondary script
+            } finally {
+                rec.close()
+            }
+        }
+        return if (bestScore >= 2) best else ""
     }
 
     private suspend fun ensureModuleInstalled(recognizer: TextRecognizer) {

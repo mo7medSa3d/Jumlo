@@ -25,9 +25,11 @@ class MediaOperationHandler @Inject constructor(
     @ApplicationContext private val app: Context, private val runtime: MediaRuntime,
     private val secrets: EphemeralSecretStore
 ) : OperationHandler {
+    private val lenientJson = Json { ignoreUnknownKeys = true }
+
     override suspend fun execute(request: JobRequest, context: ExecutionContext): List<ItemOutcome> = withContext(Dispatchers.IO) {
         val workerContext=currentCoroutineContext()
-        val settings = Json { ignoreUnknownKeys = true }.decodeFromString<DownloadSettings>(request.settingsJson)
+        val settings = lenientJson.decodeFromString<DownloadSettings>(request.settingsJson)
         val selection = settings.media ?: throw OperationFailure("MEDIA_SELECTION_REQUIRED")
         require(request.sourceIds.isEmpty() && request.toolId == "dl_media") { "INVALID_MEDIA_JOB" }
         val key = "media:0"

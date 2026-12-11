@@ -72,9 +72,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -168,57 +170,65 @@ private fun rememberReaderPalette(theme: ReadingTheme): ReaderPalette {
                 border = cardBorder,
                 headerTint = scheme.primaryContainer.copy(alpha = 0.55f),
                 zebraTint = scheme.surfaceContainer.copy(alpha = 0.45f),
-                highlight = Color(0xFFFFE082),
-                highlightText = Color(0xFF1A1400)
+                highlight = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.highlightFill,
+                highlightText = com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.highlightInk
             )
-            ReadingTheme.PAPER -> ReaderPalette(
-                backdrop = Color(0xFFF2F4F8),
-                pageSurface = Color(0xFFFFFFFF),
-                text = Color(0xFF14171F),
-                muted = Color(0xFF5A6270),
-                border = Color(0xFFDFE3EC),
-                headerTint = Color(0xFFEAF0FB),
-                zebraTint = Color(0xFFF7F9FC),
-                highlight = Color(0xFFFFE082),
-                highlightText = Color(0xFF1A1400)
-            )
-            ReadingTheme.SEPIA -> ReaderPalette(
-                backdrop = Color(0xFFECE2CE),
-                pageSurface = Color(0xFFF8F1E3),
-                text = Color(0xFF3A2E22),
-                muted = Color(0xFF776652),
-                border = Color(0xFFDCCEB5),
-                headerTint = Color(0xFFEADEC8),
-                zebraTint = Color(0xFFF2E8D5),
-                highlight = Color(0xFFFFD54F),
-                highlightText = Color(0xFF231800)
-            )
-            ReadingTheme.DARK -> ReaderPalette(
-                backdrop = Color(0xFF0A0B0E),
-                pageSurface = Color(0xFF14161B),
-                text = Color(0xFFECEEF2),
-                muted = Color(0xFF9BA3B2),
-                border = Color(0xFF272B35),
-                headerTint = Color(0xFF1F2636),
-                zebraTint = Color(0xFF1A1D24),
-                highlight = Color(0xFFFFCA28),
-                highlightText = Color(0xFF171200)
-            )
+            ReadingTheme.PAPER -> with(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens) {
+                ReaderPalette(
+                    backdrop = canvasBackground,
+                    pageSurface = paperSurface,
+                    text = paperInk,
+                    muted = paperInkMuted,
+                    border = paperBorder,
+                    headerTint = paperTableHeader,
+                    zebraTint = paperTableStripe,
+                    highlight = highlightFill,
+                    highlightText = highlightInk
+                )
+            }
+            ReadingTheme.SEPIA -> with(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens) {
+                ReaderPalette(
+                    backdrop = sepiaBackdrop,
+                    pageSurface = sepiaPaper,
+                    text = sepiaInk,
+                    muted = sepiaInkMuted,
+                    border = sepiaBorder,
+                    headerTint = sepiaHeader,
+                    zebraTint = sepiaStripe,
+                    highlight = sepiaHighlight,
+                    highlightText = sepiaHighlightInk
+                )
+            }
+            ReadingTheme.DARK -> with(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens) {
+                ReaderPalette(
+                    backdrop = darkReaderBackdrop,
+                    pageSurface = darkReaderPaper,
+                    text = darkReaderInk,
+                    muted = darkReaderInkMuted,
+                    border = darkReaderBorder,
+                    headerTint = darkReaderHeader,
+                    zebraTint = darkReaderStripe,
+                    highlight = darkReaderHighlight,
+                    highlightText = darkReaderHighlightInk
+                )
+            }
         }
     }
 }
 
-private val SlidePaperPalette = ReaderPalette(
-    backdrop = Color(0xFFE7EBF2),
-    pageSurface = Color(0xFFFFFFFF),
-    text = Color(0xFF14171F),
-    muted = Color(0xFF5A6270),
-    border = Color(0xFFDCE1EC),
-    headerTint = Color(0xFFEAF0FB),
-    zebraTint = Color(0xFFF7F9FC),
-    highlight = Color(0xFFFFE082),
-    highlightText = Color(0xFF1A1400)
-)
+private val SlidePaperPalette = with(com.jumlo.app.ui.theme.LightDocumentSurfaceTokens) {
+    ReaderPalette(
+        backdrop = canvasBackground,
+        pageSurface = paperSurface,
+        text = paperInk,
+        muted = paperInkMuted,
+        border = paperBorder,
+        headerTint = paperTableHeader,
+        zebraTint = paperTableStripe,
+        highlight = highlightFill,
+        highlightText = highlightInk
+    )
+}
 
 @Composable
 fun OfficeDocumentViewerScreen(
@@ -339,9 +349,10 @@ private fun OfficeDocumentViewerContent(
     val showAppearanceAction = doc is LoadedDocument.Word || doc is LoadedDocument.PlainText
     val showOutlineAction = doc is LoadedDocument.Word && doc.headings.isNotEmpty()
     val showPresentAction = doc is LoadedDocument.Presentation && doc.slides.isNotEmpty()
+    val appIsDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val effectiveBackdrop = when (doc) {
         is LoadedDocument.Word, is LoadedDocument.PlainText -> readerPalette.backdrop
-        is LoadedDocument.Presentation -> if (isSystemInDarkTheme()) Color(0xFF0E1015) else SlidePaperPalette.backdrop
+        is LoadedDocument.Presentation -> if (appIsDark) com.jumlo.app.ui.theme.QuietTheme.documents.darkReaderBackdrop else SlidePaperPalette.backdrop
         else -> MaterialTheme.colorScheme.background
     }
 
@@ -533,7 +544,8 @@ private fun ViewerTopBar(
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Surface(
@@ -1019,7 +1031,7 @@ private fun FullscreenPresentationStage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0A0C))
+            .background(com.jumlo.app.ui.theme.QuietTheme.documents.mediaScrimBackdrop)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -1044,11 +1056,14 @@ private fun FullscreenPresentationStage(
             }
 
             // Edge tap zones: CenterStart retreats and CenterEnd advances, mirroring automatically in RTL.
+            val prevLabel = stringResource(R.string.reader_back)
+            val nextLabel = stringResource(R.string.action_next)
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight(0.75f)
                     .fillMaxWidth(0.20f)
+                    .semantics { contentDescription = prevLabel }
                     .clickable(enabled = pagerState.currentPage > 0) {
                         val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
                         scope.launch { pagerState.animateScrollToPage(prev) }
@@ -1059,6 +1074,7 @@ private fun FullscreenPresentationStage(
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight(0.75f)
                     .fillMaxWidth(0.20f)
+                    .semantics { contentDescription = nextLabel }
                     .clickable(enabled = pagerState.currentPage < doc.slides.lastIndex) {
                         val next = (pagerState.currentPage + 1).coerceAtMost(doc.slides.lastIndex)
                         scope.launch { pagerState.animateScrollToPage(next) }
@@ -1068,8 +1084,8 @@ private fun FullscreenPresentationStage(
 
         Surface(
             shape = QuietTheme.shapes.pill,
-            color = Color(0xCC1C1D22),
-            border = BorderStroke(0.75.dp, Color(0x33FFFFFF)),
+            color = com.jumlo.app.ui.theme.QuietTheme.documents.mediaHudPill,
+            border = BorderStroke(0.75.dp, com.jumlo.app.ui.theme.QuietTheme.documents.mediaHudBorder),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 18.dp)
@@ -1090,7 +1106,7 @@ private fun FullscreenPresentationStage(
                 )
                 Surface(
                     shape = QuietTheme.shapes.pill,
-                    color = Color(0x33FFFFFF),
+                    color = com.jumlo.app.ui.theme.QuietTheme.documents.mediaHudBorder,
                     modifier = Modifier.clickable(onClick = onExit)
                 ) {
                     Row(
@@ -1380,25 +1396,25 @@ private fun PlainTextViewerBody(
             color = palette.text,
             textDirection = TextDirection.Content
         )
-        LazyColumn(
-            state = csvListState,
-            contentPadding = PaddingValues(14.dp),
+        Box(
             modifier = Modifier
                 .fillMaxSize()
+                .horizontalScroll(hScroll)
                 .navigationBarsPadding()
         ) {
-            itemsIndexed(tableRows, key = { idx, _ -> idx }) { rowIndex, row ->
-                val isHeader = rowIndex == 0
-                val rowBg = when {
-                    isHeader -> palette.headerTint
-                    rowIndex % 2 == 1 -> palette.zebraTint
-                    else -> palette.pageSurface
-                }
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(hScroll)
-                        .background(rowBg)
-                ) {
+            LazyColumn(
+                state = csvListState,
+                contentPadding = PaddingValues(14.dp),
+                modifier = Modifier.fillMaxHeight()
+            ) {
+                itemsIndexed(tableRows, key = { idx, _ -> idx }) { rowIndex, row ->
+                    val isHeader = rowIndex == 0
+                    val rowBg = when {
+                        isHeader -> palette.headerTint
+                        rowIndex % 2 == 1 -> palette.zebraTint
+                        else -> palette.pageSurface
+                    }
+                    Row(modifier = Modifier.background(rowBg)) {
                     row.forEach { cell ->
                         val minColWidth = (112 * cell.colSpan.coerceIn(1, 4)).dp
                         Box(
@@ -1419,6 +1435,7 @@ private fun PlainTextViewerBody(
                     }
                 }
             }
+        }
         }
         return
     }
@@ -1872,9 +1889,9 @@ private fun AppearanceBottomSheet(
             ) {
                 val options = listOf(
                     Triple(ReadingTheme.AUTO, R.string.viewer_office_theme_auto, MaterialTheme.colorScheme.surfaceContainerHigh),
-                    Triple(ReadingTheme.PAPER, R.string.viewer_office_theme_paper, Color(0xFFFFFFFF)),
-                    Triple(ReadingTheme.SEPIA, R.string.viewer_office_theme_sepia, Color(0xFFF8F1E3)),
-                    Triple(ReadingTheme.DARK, R.string.viewer_office_theme_dark, Color(0xFF14161B))
+                    Triple(ReadingTheme.PAPER, R.string.viewer_office_theme_paper, com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.paperSurface),
+                    Triple(ReadingTheme.SEPIA, R.string.viewer_office_theme_sepia, com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.sepiaPaper),
+                    Triple(ReadingTheme.DARK, R.string.viewer_office_theme_dark, com.jumlo.app.ui.theme.LightDocumentSurfaceTokens.darkReaderPaper)
                 )
                 options.forEach { (theme, labelRes, swatch) ->
                     val selected = theme == selectedTheme

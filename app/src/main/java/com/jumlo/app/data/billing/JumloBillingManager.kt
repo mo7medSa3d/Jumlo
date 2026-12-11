@@ -289,17 +289,19 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
                 }
             }
         }
+        val hasPendingAckLifetime = pendingAcks.any { it.second }
+        val hasPendingAckAnnual = pendingAcks.any { it.third }
         synchronized(entitlementLock) {
             when (productTypeScope) {
-                BillingClient.ProductType.INAPP -> hasLifetime = foundLifetime
-                BillingClient.ProductType.SUBS -> hasAnnual = foundAnnual
+                BillingClient.ProductType.INAPP -> hasLifetime = foundLifetime || (hasLifetime && hasPendingAckLifetime)
+                BillingClient.ProductType.SUBS -> hasAnnual = foundAnnual || (hasAnnual && hasPendingAckAnnual)
                 else -> {
                     if (foundLifetime) hasLifetime = true
                     if (foundAnnual) hasAnnual = true
                 }
             }
         }
-        publishEntitlement(pending = hasPending)
+        publishEntitlement(pending = hasPending || pendingAcks.isNotEmpty())
         for ((token, grantsLifetime, grantsAnnual) in pendingAcks) {
             acknowledgeWithRetry(token, grantsLifetime, grantsAnnual, retriesLeft = 1)
         }
@@ -307,6 +309,18 @@ class JumloBillingManager @Inject constructor(@ApplicationContext private val co
     }
 
     private fun acknowledgeWithRetry(token: String, grantsLifetime: Boolean, grantsAnnual: Boolean, retriesLeft: Int) {
+        if (!client.isReady) {
+            if (retriesLeft > 0) {
+                runCatching {
+                    mainHandler.postDelayed({
+                        acknowledgeWithRetry(token, grantsLifetime, grantsAnnual, retriesLeft - 1)
+                    }, 1500L)
+                }
+            } else {
+                _entitlement.update { it.copy(status = BillingUiStatus.UNAVAILABLE, statusCode = BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) }
+            }
+            return
+        }
         val ack = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
         client.acknowledgePurchase(ack) { ackRes ->
             if (ackRes.responseCode == BillingClient.BillingResponseCode.OK) {

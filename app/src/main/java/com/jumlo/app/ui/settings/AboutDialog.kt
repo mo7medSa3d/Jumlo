@@ -34,6 +34,7 @@ import com.jumlo.app.ui.icons.rounded.AutoAwesome
 import com.jumlo.app.ui.icons.rounded.Close
 import com.jumlo.app.ui.icons.rounded.Lock
 import com.jumlo.app.ui.icons.rounded.Star
+import com.jumlo.app.ui.theme.LocalColorSystem
 import com.jumlo.app.ui.theme.QuietTheme
 
 /** Clean Play-Store style About dialog with version, Play Store rating, privacy, and quick guide. */
@@ -74,11 +75,19 @@ internal fun JumloAboutDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_prism_brand_mark),
-                            contentDescription = stringResource(R.string.app_name),
-                            modifier = Modifier.size(72.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(QuietTheme.shapes.iconTile)
+                                .background(LocalColorSystem.current.splashLogoStart),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_foreground),
+                                contentDescription = stringResource(R.string.app_name),
+                                modifier = Modifier.size(72.dp)
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -91,10 +100,13 @@ internal fun JumloAboutDialog(
                             color = colors.surfaceContainerHigh
                         ) {
                             Text(
-                                text = stringResource(R.string.about_version_label, BuildConfig.VERSION_NAME),
-                                style = QuietTheme.typography.metadataStrong.copy(textDirection = TextDirection.Ltr),
+                                text = stringResource(R.string.about_version_label, formatDisplayVersion(BuildConfig.VERSION_NAME)),
+                                style = QuietTheme.typography.metadataStrong.copy(textDirection = TextDirection.Content),
                                 color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                             )
                         }
                     }
@@ -245,3 +257,7 @@ private fun AboutActionRow(
         Icon(Icons.AutoMirrored.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
     }
 }
+
+/** Strips internal build flavor suffixes (e.g. "-compact", "-debug") for user-facing display. */
+internal fun formatDisplayVersion(rawVersion: String): String =
+    rawVersion.trim().substringBefore("-").ifBlank { rawVersion.trim() }
