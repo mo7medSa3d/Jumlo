@@ -83,7 +83,7 @@ private val SINGLE_PDF_EDITOR_TOOLS = setOf("pdf_04", "pdf_05", "pdf_06")
 private val GEOMETRY_EDITOR_TOOLS = setOf("img_03","img_04","pdf_crop","pdf_privacy_redact")
 private val TRANSFORMED_IMAGE_TOOLS = setOf("img_02","img_join")
 private val VISUAL_IMAGE_SETTINGS_TOOLS = setOf("pdf_compress","pdf_07","pdf_long_image","pdf_02")
-private val PRIMARY_FIELDS_TOOLS = setOf("file_07","file_08","file_encrypted_zip","file_batch_rename","pdf_protect","pdf_nup","pdf_privacy_redact")
+private val PRIMARY_FIELDS_TOOLS = setOf("file_07","file_08","file_encrypted_zip","file_batch_rename","pdf_protect","pdf_nup","pdf_privacy_redact","pdf_to_pptx")
 private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
 
 /** Retains the original public call shape, including positional and trailing-lambda callers. */
@@ -994,6 +994,26 @@ internal fun passwordStrength(value:String):Int = when {
                     Text(stringResource(R.string.ui_rename_copy_note),style=QuietTheme.typography.metadata)
                 }
                 "file_encrypted_zip" -> { Toggle(stringResource(R.string.tool_extract_zip),f.flag1) {v->edit {it.copy(flag1=v)}}; Field(stringResource(R.string.field_zip_password),f.secret1,{v->edit {it.copy(secret1=v)}},secret=true); if(!f.flag1) GeneratePasswordButton {v->edit {it.copy(secret1=v)}}; Text(stringResource(R.string.field_encrypted_zip_note),style=QuietTheme.typography.metadata) }
+                "pdf_to_pptx" -> {
+                    Text(stringResource(R.string.pptx_mode_label), style = QuietTheme.typography.metadataStrong)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(
+                            selected = !f.flag1,
+                            onClick = { edit { it.copy(flag1 = false) } },
+                            shape = QuietTheme.shapes.pill,
+                            label = { Text(stringResource(R.string.pptx_mode_editable)) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        )
+                        FilterChip(
+                            selected = f.flag1,
+                            onClick = { edit { it.copy(flag1 = true) } },
+                            shape = QuietTheme.shapes.pill,
+                            label = { Text(stringResource(R.string.pptx_mode_exact)) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        )
+                    }
+                    Text(stringResource(R.string.pptx_mode_hint), style = QuietTheme.typography.metadata)
+                }
             }
             if (f.toolId !in setOf("file_08", "file_batch_rename")) {
                 HorizontalDivider(color = QuietTheme.pillars.cardBorder.copy(alpha = 0.6f))

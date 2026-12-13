@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -136,8 +138,24 @@ private fun officeBlockContentType(block: OfficeBlock): String = when (block) {
     is OfficeBlock.ParagraphBlock -> "paragraph"
     is OfficeBlock.TableBlock -> "table"
     is OfficeBlock.ImageBlock -> "image"
+    is OfficeBlock.ShapeBlock -> "shape"
     OfficeBlock.PageBreak -> "page-break"
     is OfficeBlock.Section -> "section"
+}
+
+private fun slideRgbColor(rgb: Int): Color = Color(
+    red = ((rgb ushr 16) and 0xFF) / 255f,
+    green = ((rgb ushr 8) and 0xFF) / 255f,
+    blue = (rgb and 0xFF) / 255f,
+    alpha = 1f
+)
+
+private fun isDarkSlideBg(rgb: Int?): Boolean {
+    rgb ?: return false
+    val r = ((rgb ushr 16) and 0xFF) / 255f
+    val g = ((rgb ushr 8) and 0xFF) / 255f
+    val b = (rgb and 0xFF) / 255f
+    return (0.299f * r + 0.587f * g + 0.114f * b) < 0.45f
 }
 
 private enum class ReadingTheme { AUTO, PAPER, SEPIA, DARK }
@@ -959,7 +977,7 @@ private fun PresentationViewerBody(
                     val snippet = remember(slide) { slideTitleSnippet(slide) }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = SlidePaperPalette.pageSurface,
+                        color = slide.backgroundRgb?.let(::slideRgbColor) ?: SlidePaperPalette.pageSurface,
                         border = BorderStroke(
                             width = if (selected) 2.dp else 1.dp,
                             color = when {
@@ -974,41 +992,118 @@ private fun PresentationViewerBody(
                             .height(68.dp)
                             .pressFeedback().clickable { scope.launch { pagerState.animateScrollToPage(index) } }
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(7.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = "${index + 1}",
-                                    style = QuietTheme.typography.badge,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else SlidePaperPalette.muted
-                                )
-                                if (hasSearchHit) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val hasPositioned = slide.backgroundRgb != null || slide.blocks.any {
+                                it is OfficeBlock.ShapeBlock ||
+                                    (it is OfficeBlock.ParagraphBlock && it.bounds != null) ||
+                                    (it is OfficeBlock.TableBlock && it.bounds != null) ||
+                                    (it is OfficeBlock.ImageBlock && it.bounds != null)
+                            }
+                            if (hasPositioned) {
+                                val thumbW = maxWidth
+                                val thumbH = maxHeight
+                                val thumbInk = if (isDarkSlideBg(slide.backgroundRgb)) Color.White else SlidePaperPalette.text
+                                slide.blocks.forEach { block ->
+                                    when (block) {
+                                        is OfficeBlock.ShapeBlock -> block.fillRgb?.let { rgb ->
+                                            Box(
+                                                Modifier
+                                                    .offset(x = thumbW * block.bounds.xFrac, y = thumbH * block.bounds.yFrac)
+                                                    .size(width = thumbW * block.bounds.widthFrac, height = thumbH * block.bounds.heightFrac)
+                                                    .background(slideRgbColor(rgb))
+                                            )
+                                        }
+                                        is OfficeBlock.ImageBlock -> block.bounds?.let { b ->
+                                            val thumbBmp = remember(block.bytes) { decodeSafeBitmap(block.bytes, 160) }
+                                            if (thumbBmp != null && !thumbBmp.isRecycled) {
+                                                Image(
+                                                    bitmap = remember(thumbBmp) { thumbBmp.asImageBitmap() },
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .offset(x = thumbW * b.xFrac, y = thumbH * b.yFrac)
+                                                        .size(width = thumbW * b.widthFrac, height = thumbH * b.heightFrac)
+                                                )
+                                            }
+                                        }
+                                        is OfficeBlock.TableBlock -> block.bounds?.let { b ->
+                                            Box(
+                                                Modifier
+                                                    .offset(x = thumbW * b.xFrac, y = thumbH * b.yFrac)
+                                                    .size(width = thumbW * b.widthFrac, height = thumbH * b.heightFrac)
+                                                    .border(0.75.dp, thumbInk.copy(alpha = 0.45f))
+                                            )
+                                        }
+                                        is OfficeBlock.ParagraphBlock -> block.bounds?.let { b ->
+                                            val color = block.paragraph.runs.firstOrNull()?.colorRgb?.let(::slideRgbColor) ?: thumbInk
+                                            Text(
+                                                text = block.paragraph.text,
+                                                style = QuietTheme.typography.badge.copy(
+                                                    fontSize = 6.sp,
+                                                    lineHeight = 7.sp,
+                                                    textDirection = TextDirection.Content
+                                                ),
+                                                color = color,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Clip,
+                                                modifier = Modifier
+                                                    .offset(x = thumbW * b.xFrac, y = thumbH * b.yFrac)
+                                                    .widthIn(max = (thumbW * b.widthFrac).coerceAtLeast(16.dp))
+                                            )
+                                        }
+                                        OfficeBlock.PageBreak, is OfficeBlock.Section -> Unit
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = QuietTheme.documents.mediaHudPill,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(3.dp)
+                                ) {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = QuietTheme.typography.badge,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(7.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "${index + 1}",
+                                            style = QuietTheme.typography.badge,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else SlidePaperPalette.muted
+                                        )
+                                        if (hasSearchHit) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = snippet,
+                                        style = QuietTheme.typography.badge.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            textDirection = TextDirection.Content
+                                        ),
+                                        color = SlidePaperPalette.text,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            Text(
-                                text = snippet,
-                                style = QuietTheme.typography.badge.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    textDirection = TextDirection.Content
-                                ),
-                                color = SlidePaperPalette.text,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -1139,28 +1234,121 @@ private fun KeynoteSlideCard(
     searchQuery: String,
     modifier: Modifier = Modifier
 ) {
+    val bgColor = slide.backgroundRgb?.let(::slideRgbColor) ?: SlidePaperPalette.pageSurface
+    val darkBg = isDarkSlideBg(slide.backgroundRgb)
+    val slidePalette = remember(bgColor, darkBg) {
+        if (!darkBg) SlidePaperPalette else SlidePaperPalette.copy(
+            pageSurface = bgColor,
+            text = Color.White,
+            muted = Color.White.copy(alpha = 0.72f),
+            border = Color.White.copy(alpha = 0.24f),
+            headerTint = Color.White.copy(alpha = 0.14f),
+            zebraTint = Color.White.copy(alpha = 0.06f)
+        )
+    }
+    val hasPositionedLayout = slide.backgroundRgb != null || slide.blocks.any {
+        it is OfficeBlock.ShapeBlock ||
+            (it is OfficeBlock.ParagraphBlock && it.bounds != null) ||
+            (it is OfficeBlock.TableBlock && it.bounds != null) ||
+            (it is OfficeBlock.ImageBlock && it.bounds != null)
+    }
+
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = SlidePaperPalette.pageSurface,
+        color = bgColor,
         shadowElevation = 8.dp,
         border = BorderStroke(0.75.dp, SlidePaperPalette.border),
         modifier = modifier.aspectRatio(aspectRatio)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            slide.blocks.forEach { block ->
-                OfficeBlockView(
-                    block = block,
-                    palette = SlidePaperPalette,
-                    fontScale = 0.92f,
-                    searchQuery = searchQuery,
-                    pageBreakNumber = null
-                )
+        if (hasPositionedLayout) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val canvasW = maxWidth
+                val canvasH = maxHeight
+                val ptScale = (canvasW.value / 720f).coerceIn(0.45f, 1.35f)
+                // Shapes first
+                slide.blocks.filterIsInstance<OfficeBlock.ShapeBlock>().forEach { shape ->
+                    val b = shape.bounds
+                    val shapeCorner = if (shape.cornerRadiusFrac > 0f) RoundedCornerShape(8.dp) else RoundedCornerShape(2.dp)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = canvasW * b.xFrac, y = canvasH * b.yFrac)
+                            .size(width = canvasW * b.widthFrac, height = canvasH * b.heightFrac)
+                            .clip(shapeCorner)
+                            .let { m -> shape.fillRgb?.let { m.background(slideRgbColor(it)) } ?: m }
+                            .let { m -> shape.strokeRgb?.let { m.border(shape.strokeWidthPt.dp, slideRgbColor(it), shapeCorner) } ?: m }
+                    )
+                }
+                // Positioned & unpositioned images (single render path - never duplicated!)
+                slide.blocks.filterIsInstance<OfficeBlock.ImageBlock>().forEach { img ->
+                    val b = img.bounds
+                    val imgMod = if (b != null) {
+                        Modifier
+                            .offset(x = canvasW * b.xFrac, y = canvasH * b.yFrac)
+                            .size(width = canvasW * b.widthFrac, height = canvasH * b.heightFrac)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                    Box(modifier = imgMod) {
+                        OfficeImageView(bytes = img.bytes, borderColor = Color.Transparent)
+                    }
+                }
+                // Tables
+                slide.blocks.filterIsInstance<OfficeBlock.TableBlock>().forEach { tbl ->
+                    val b = tbl.bounds
+                    val tblMod = if (b != null) {
+                        Modifier
+                            .offset(x = canvasW * b.xFrac, y = canvasH * b.yFrac)
+                            .width((canvasW * b.widthFrac).coerceAtLeast(120.dp))
+                    } else {
+                        Modifier.fillMaxWidth().padding(16.dp)
+                    }
+                    Box(modifier = tblMod) {
+                        OfficeTableView(
+                            rows = tbl.rows,
+                            headerRow = tbl.headerRow,
+                            palette = slidePalette,
+                            fontScale = ptScale,
+                            searchQuery = searchQuery
+                        )
+                    }
+                }
+                // Text boxes
+                slide.blocks.filterIsInstance<OfficeBlock.ParagraphBlock>().forEach { pb ->
+                    val b = pb.bounds
+                    val textMod = if (b != null) {
+                        Modifier
+                            .offset(x = canvasW * b.xFrac, y = canvasH * b.yFrac)
+                            .widthIn(min = 24.dp, max = (canvasW * b.widthFrac).coerceAtLeast(48.dp))
+                    } else {
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+                    }
+                    Box(modifier = textMod) {
+                        OfficeParagraphView(
+                            paragraph = pb.paragraph,
+                            palette = slidePalette,
+                            fontScale = ptScale,
+                            searchQuery = searchQuery
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                slide.blocks.forEach { block ->
+                    OfficeBlockView(
+                        block = block,
+                        palette = slidePalette,
+                        fontScale = 0.92f,
+                        searchQuery = searchQuery,
+                        pageBreakNumber = null
+                    )
+                }
             }
         }
     }
@@ -1537,6 +1725,7 @@ private fun OfficeBlockView(
             bytes = block.bytes,
             borderColor = palette.border
         )
+        is OfficeBlock.ShapeBlock -> Unit
         OfficeBlock.PageBreak -> {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1585,11 +1774,13 @@ private fun OfficeParagraphView(
         return
     }
 
-    val (baseSp, lineHeightMult, weight, topPad) = when (paragraph.level) {
-        1 -> Quad(26f, 1.28f, FontWeight.Bold, 6.dp)
-        2 -> Quad(21f, 1.32f, FontWeight.Bold, 10.dp)
-        3 -> Quad(18f, 1.36f, FontWeight.SemiBold, 8.dp)
-        4 -> Quad(16f, 1.40f, FontWeight.SemiBold, 6.dp)
+    val runPt = paragraph.runs.firstOrNull { it.fontSizePt > 0f }?.fontSizePt ?: 0f
+    val (baseSp, lineHeightMult, weight, topPad) = when {
+        runPt >= 10f -> Quad(runPt.coerceIn(10f, 34f), 1.28f, FontWeight.Normal, 0.dp)
+        paragraph.level == 1 -> Quad(26f, 1.28f, FontWeight.Bold, 6.dp)
+        paragraph.level == 2 -> Quad(21f, 1.32f, FontWeight.Bold, 10.dp)
+        paragraph.level == 3 -> Quad(18f, 1.36f, FontWeight.SemiBold, 8.dp)
+        paragraph.level == 4 -> Quad(16f, 1.40f, FontWeight.SemiBold, 6.dp)
         else -> Quad(15.5f, 1.55f, FontWeight.Normal, 0.dp)
     }
 
@@ -1598,7 +1789,7 @@ private fun OfficeParagraphView(
         "right" -> TextAlign.Right
         "left" -> TextAlign.Left
         "justify" -> TextAlign.Justify
-        else -> TextAlign.Start
+        else -> if (paragraph.rtl) TextAlign.Right else TextAlign.Start
     }
 
     val style = TextStyle(
@@ -1955,7 +2146,8 @@ private fun buildParagraphAnnotatedString(
         paragraph.runs.forEach { run ->
             val runStyle = SpanStyle(
                 fontWeight = if (run.bold) FontWeight.Bold else null,
-                fontStyle = if (run.italic) FontStyle.Italic else null
+                fontStyle = if (run.italic) FontStyle.Italic else null,
+                color = run.colorRgb?.let(::slideRgbColor) ?: Color.Unspecified
             )
             withStyle(runStyle) {
                 appendHighlighted(run.text, needle, palette)
@@ -2014,7 +2206,7 @@ private fun blockMatchesQuery(block: OfficeBlock, query: String): Boolean {
             row.any { cell -> cell.text.contains(query, ignoreCase = true) }
         }
         is OfficeBlock.Section -> block.title.contains(query, ignoreCase = true)
-        is OfficeBlock.ImageBlock, OfficeBlock.PageBreak -> false
+        is OfficeBlock.ImageBlock, is OfficeBlock.ShapeBlock, OfficeBlock.PageBreak -> false
     }
 }
 

@@ -86,7 +86,8 @@ object DocumentViewerFormats {
 data class LoadedSlide(
     val index: Int,
     val title: String?,
-    val blocks: List<OfficeBlock>
+    val blocks: List<OfficeBlock>,
+    val backgroundRgb: Int? = null
 )
 
 data class LoadedSheet(
@@ -309,7 +310,12 @@ object DocumentViewerLoader {
             val title = (paragraphs.firstOrNull { it.level in 1..4 } ?: paragraphs.firstOrNull())
                 ?.text
                 ?.trim()
-            LoadedSlide(index = index, title = title, blocks = slideBlocks)
+            LoadedSlide(
+                index = index,
+                title = title,
+                blocks = slideBlocks,
+                backgroundRgb = doc.slideBackgrounds.getOrNull(index)
+            )
         }
 
         val rawRatio = if (doc.pageWidthPt > 0.0 && doc.pageHeightPt > 0.0) {
@@ -359,6 +365,7 @@ object DocumentViewerLoader {
                 }
                 is OfficeBlock.PageBreak -> pageBreakCount++
                 is OfficeBlock.ImageBlock,
+                is OfficeBlock.ShapeBlock,
                 is OfficeBlock.Section -> Unit
             }
         }

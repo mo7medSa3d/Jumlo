@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-@Serializable data class OfficeExportSettings(val displayName:String, val pages:String="all")
+@Serializable data class OfficeExportSettings(val displayName:String, val pages:String="all", val mode:String="EDITABLE")
 
 /** Editor text is versioned separately from the validated immutable execution request. */
 @Serializable data class WorkspaceDraft(
@@ -42,7 +42,8 @@ import kotlinx.serialization.json.Json
         val customImgName = outputName.trim().takeUnless { it == "download.bin" || it == "Images.pdf" }.orEmpty()
         val converted by lazy { ImageConversionSettings(format,if(format=="PNG") 85 else number(quality,1,100),-1,true,prefix,customImgName) }
         return when(toolId) {
-            "pdf_to_docx","pdf_to_pptx" -> Json.encodeToString(OfficeExportSettings(SafeNames.basename(outputName),pages.trim().ifBlank {"all"}))
+            "pdf_to_docx" -> Json.encodeToString(OfficeExportSettings(SafeNames.basename(outputName),pages.trim().ifBlank {"all"}))
+            "pdf_to_pptx" -> Json.encodeToString(OfficeExportSettings(SafeNames.basename(outputName),pages.trim().ifBlank {"all"}, if (flag1) "EXACT_LOOK" else "EDITABLE"))
             "img_01" -> Json.encodeToString(converted)
             "img_02" -> {
                 val percent=percentage.takeIf { it.isNotBlank() }?.let { number(it,1,400) }

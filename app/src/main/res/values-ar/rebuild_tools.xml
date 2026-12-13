@@ -1,6 +1,10 @@
 <resources>
     <string name="rebuild_word_action">تحويل إلى Word</string>
     <string name="rebuild_slides_action">تحويل إلى PowerPoint</string>
+    <string name="pptx_mode_label">وضع التحويل</string>
+    <string name="pptx_mode_editable">شرائح قابلة للتعديل</string>
+    <string name="pptx_mode_exact">مطابق للأصل</string>
+    <string name="pptx_mode_hint">الوضع القابل للتعديل يُنشئ مربعات نص وجداول وخلفيات وصورًا حقيقية. الوضع المطابق يحفظ التصميم المعقد كما هو تمامًا.</string>
     <string name="rebuild_ocr_action">استخراج النص</string>
     <string name="rebuild_office_note">يحافظ على النصوص والعناوين والقوائم والجداول والصور. قد تتغير التخطيطات المعقدة، وتُحذف الترويسات والتذييلات والمخططات. الفقرات غير اللاتينية تُعرض كصور ليبقى تشكيل الحروف صحيحًا.</string>
     <string name="rebuild_office_invalid">تعذّرت قراءة ملف Office هذا. احفظه بصيغة .docx أو .xlsx أو .pptx وحاول مجددًا.</string>

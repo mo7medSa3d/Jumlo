@@ -68,6 +68,7 @@ import javax.inject.Singleton
                             is OfficeBlock.ParagraphBlock -> !block.paragraph.isBlank
                             is OfficeBlock.TableBlock -> block.rows.isNotEmpty()
                             is OfficeBlock.ImageBlock -> true
+                            is OfficeBlock.ShapeBlock -> block.fillRgb != null || block.strokeRgb != null
                             is OfficeBlock.Section -> true
                             is OfficeBlock.PageBreak -> false
                         }

@@ -98,6 +98,7 @@ object OfficeToPdfRenderer {
                         is OfficeBlock.ParagraphBlock -> drawParagraph(block)
                         is OfficeBlock.TableBlock -> drawTable(block)
                         is OfficeBlock.ImageBlock -> drawImage(block)
+                        is OfficeBlock.ShapeBlock -> Unit
                     }
                 }
             } finally {

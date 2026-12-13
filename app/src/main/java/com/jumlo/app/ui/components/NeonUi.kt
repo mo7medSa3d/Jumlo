@@ -156,6 +156,8 @@ fun NeonOutputPreview(
     val colors = MaterialTheme.colorScheme
     val pillars = QuietTheme.pillars
     val isPdf = output.mimeType.equals("application/pdf", ignoreCase = true)
+    val isPptx = output.mimeType.equals(com.jumlo.app.core.office.OfficePackageWriter.PPTX_MIME, ignoreCase = true) ||
+        output.displayName.endsWith(".pptx", ignoreCase = true)
     val isImage = output.mimeType.startsWith("image/")
     val isVideo = output.mimeType.startsWith("video/")
     val isAudio = output.mimeType.startsWith("audio/")
@@ -211,13 +213,31 @@ fun NeonOutputPreview(
     DisposeOwnedPreviewBitmap(pdfBitmap)
     val renderedPdf = pdfBitmap
     val hasPdfPreview = isPdf && renderedPdf != null && !renderedPdf.isRecycled
+
+    val pptxSlidePreview by produceState<Triple<Int?, String, Bitmap?>?>(null, output.uri, isPptx) {
+        value = if (!isPptx) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val loaded = com.jumlo.app.data.office.DocumentViewerLoader.load(context, output.uri, output.displayName, output.mimeType)
+                val slide = (loaded as? com.jumlo.app.data.office.LoadedDocument.Presentation)?.slides?.firstOrNull() ?: return@withContext null
+                val title = slide.title?.take(80).orEmpty().ifBlank {
+                    slide.blocks.filterIsInstance<com.jumlo.app.core.office.OfficeBlock.ParagraphBlock>()
+                        .firstOrNull { !it.paragraph.isBlank }?.paragraph?.text?.take(80).orEmpty()
+                }
+                val firstImg = slide.blocks.filterIsInstance<com.jumlo.app.core.office.OfficeBlock.ImageBlock>().firstOrNull()
+                val bmp = firstImg?.let { android.graphics.BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size) }
+                Triple(slide.backgroundRgb, title, bmp)
+            }.getOrNull()
+        }
+    }
+    DisposeOwnedPreviewBitmap(pptxSlidePreview?.third)
+    val hasPptxPreview = isPptx && pptxSlidePreview != null
     BoxWithConstraints(
         modifier = modifier
             .clip(QuietTheme.shapes.thumbnail)
             .background(tileBg),
         contentAlignment = Alignment.Center
     ) {
-        val showCornerBadge = maxWidth >= 64.dp && !isImage && !hasPdfPreview
+        val showCornerBadge = maxWidth >= 64.dp && !isImage && !hasPdfPreview && !hasPptxPreview
         when {
             isImage -> {
                 val request = remember(context, output.uri) {
@@ -265,6 +285,49 @@ fun NeonOutputPreview(
                     alignment = Alignment.TopCenter,
                     contentScale = ContentScale.Crop
                 )
+            }
+            hasPptxPreview -> {
+                val (bgRgb, titleText, slideBmp) = pptxSlidePreview!!
+                val slideBg = bgRgb?.let { rgb ->
+                    Color(
+                        red = ((rgb ushr 16) and 0xFF) / 255f,
+                        green = ((rgb ushr 8) and 0xFF) / 255f,
+                        blue = (rgb and 0xFF) / 255f,
+                        alpha = 1f
+                    )
+                } ?: MaterialTheme.colorScheme.surface
+                val isDarkSlide = bgRgb != null && (
+                    0.299f * (((bgRgb ushr 16) and 0xFF) / 255f) +
+                        0.587f * (((bgRgb ushr 8) and 0xFF) / 255f) +
+                        0.114f * ((bgRgb and 0xFF) / 255f)
+                    ) < 0.45f
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(slideBg)
+                        .padding(6.dp)
+                ) {
+                    if (slideBmp != null && !slideBmp.isRecycled) {
+                        androidx.compose.foundation.Image(
+                            bitmap = remember(slideBmp) { slideBmp.asImageBitmap() },
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else if (titleText.isNotBlank()) {
+                        Text(
+                            text = titleText,
+                            style = QuietTheme.typography.badge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                textDirection = androidx.compose.ui.text.style.TextDirection.Content
+                            ),
+                            color = if (isDarkSlide) Color.White else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                }
             }
             else -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -17,6 +17,82 @@ import org.xml.sax.helpers.DefaultHandler
 /** A single rendered PDF page. The producer releases each page after the writer consumes it. */
 data class OfficeSlide(val widthPt: Double, val heightPt: Double, val jpeg: ByteArray, val text: String)
 
+/** Normalized 0..1 box on a PDF/PPTX slide (top-left origin). */
+data class EditableSlideBounds(
+    val xFrac: Double,
+    val yFrac: Double,
+    val widthFrac: Double,
+    val heightFrac: Double
+)
+
+data class EditableSlideRun(
+    val text: String,
+    val fontSizePt: Double = 14.0,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val colorRgb: Int = 0x182235,
+    val isRtl: Boolean = false
+)
+
+data class EditableSlideParagraph(
+    val runs: List<EditableSlideRun>,
+    val align: String = "left",
+    val rtl: Boolean = false
+)
+
+data class EditableSlideTextBox(
+    val bounds: EditableSlideBounds,
+    val paragraphs: List<EditableSlideParagraph>
+)
+
+data class EditableSlideShape(
+    val bounds: EditableSlideBounds,
+    val fillRgb: Int? = null,
+    val strokeRgb: Int? = null,
+    val strokeWidthPt: Double = 1.0,
+    val roundRect: Boolean = false
+)
+
+data class EditableSlideImage(
+    val bounds: EditableSlideBounds,
+    val bytes: ByteArray,
+    val extension: String = "jpg"
+)
+
+data class EditableSlideTableCell(
+    val text: String,
+    val bold: Boolean = false,
+    val colorRgb: Int = 0x182235,
+    val fillRgb: Int? = null,
+    val align: String = "left",
+    val rtl: Boolean = false,
+    val fontSizePt: Double = 12.0,
+    val colSpan: Int = 1
+)
+
+data class EditableSlideTable(
+    val bounds: EditableSlideBounds,
+    val colWidthFracs: List<Double>,
+    val rowHeightFracs: List<Double>,
+    val rows: List<List<EditableSlideTableCell>>,
+    val borderRgb: Int = 0x94A3B8,
+    val borderWidthPt: Double = 1.0,
+    val headerRow: Boolean = true
+)
+
+data class EditableOfficeSlide(
+    val widthPt: Double,
+    val heightPt: Double,
+    val backgroundRgb: Int? = null,
+    val shapes: List<EditableSlideShape> = emptyList(),
+    val images: List<EditableSlideImage> = emptyList(),
+    val tables: List<EditableSlideTable> = emptyList(),
+    val textBoxes: List<EditableSlideTextBox> = emptyList(),
+    val fallbackFullPageImage: ByteArray? = null,
+    val fallbackImageExtension: String = "jpg",
+    val confidence: Double = 1.0
+)
+
 /**
  * Small, streaming OOXML implementation. No Android, PDF parser or Office SDK types cross this seam.
  * Callers supply one PDF page at a time; images are never retained for the whole presentation.
@@ -117,10 +193,28 @@ object OfficePackageWriter {
     }
 
     fun writePptx(destination: File, pageCount: Int, page: (Int) -> OfficeSlide, checkCancel: () -> Unit = {}) {
+        writeStructuredPptx(
+            destination = destination,
+            pageCount = pageCount,
+            page = { index ->
+                val legacy = page(index)
+                EditableOfficeSlide(
+                    widthPt = legacy.widthPt,
+                    heightPt = legacy.heightPt,
+                    fallbackFullPageImage = legacy.jpeg,
+                    fallbackImageExtension = "jpg",
+                    confidence = 1.0
+                )
+            },
+            checkCancel = checkCancel
+        )
+    }
+
+    fun writeStructuredPptx(destination: File, pageCount: Int, page: (Int) -> EditableOfficeSlide, checkCancel: () -> Unit = {}) {
         require(pageCount in 1..MAX_PAGES) { "OFFICE_PAGE_LIMIT" }
         publishPackage(destination, checkCancel, { OfficePackageValidator.validatePptx(it, pageCount, checkCancel) }) { zip ->
             val types = buildString {
-                append("<Types xmlns=\"$CONTENT\">${defaults()}<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>")
+                append("<Types xmlns=\"$CONTENT\">${defaults()}<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"png\" ContentType=\"image/png\"/>")
                 append(override("/ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"))
                 append(override("/ppt/presProps.xml", "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"))
                 append(override("/ppt/slideMasters/slideMaster1.xml", "application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"))
@@ -144,9 +238,9 @@ object OfficePackageWriter {
                 checkCancel()
                 val current = page(index)
                 require(current.widthPt.isFinite() && current.heightPt.isFinite() && current.widthPt > 0 && current.heightPt > 0) { "INVALID_PDF_PAGE_GEOMETRY" }
-                require(current.text.length <= MAX_PAGE_TEXT) { "OFFICE_TEXT_BUDGET_EXCEEDED" }
-                require(current.jpeg.size >= 4 && current.jpeg[0] == 0xff.toByte() && current.jpeg[1] == 0xd8.toByte() &&
-                    current.jpeg[current.jpeg.lastIndex - 1] == 0xff.toByte() && current.jpeg.last() == 0xd9.toByte()) { "OFFICE_IMAGE_INVALID" }
+                val totalChars = current.textBoxes.sumOf { box -> box.paragraphs.sumOf { p -> p.runs.sumOf { r -> r.text.length } } } +
+                    current.tables.sumOf { t -> t.rows.sumOf { r -> r.sumOf { c -> c.text.length } } }
+                require(totalChars <= MAX_PAGE_TEXT) { "OFFICE_TEXT_BUDGET_EXCEEDED" }
                 if (index == 0) {
                     val aspect = current.widthPt / current.heightPt
                     if (current.widthPt > current.heightPt && aspect >= 1.5 && aspect <= 2.5) {
@@ -160,40 +254,146 @@ object OfficePackageWriter {
                     }
                 }
                 val fit = minOf(canvasWidth / current.widthPt, canvasHeight / current.heightPt)
-                val width = (current.widthPt * fit).toLong().coerceAtLeast(1)
-                val height = (current.heightPt * fit).toLong().coerceAtLeast(1)
-                val x = (canvasWidth - width) / 2
-                val y = (canvasHeight - height) / 2
-                val textXml = paragraphs(current.text).joinToString("") { para ->
-                    val paraRtl = containsRtl(para)
-                    val pPr = if (paraRtl) "<a:pPr rtl=\"1\" algn=\"r\"/>" else "<a:pPr/>"
-                    "<a:p>$pPr" + para.split('\n').mapIndexed { line, value ->
-                        val br = if (line > 0) "<a:br/>" else ""
-                        if (paraRtl) {
-                            br + splitBidiRuns(value).joinToString("") { (segment, isLtrRun) ->
-                                val lang = if (isLtrRun) "en-US" else "ar-SA"
-                                "<a:r><a:rPr lang=\"$lang\" sz=\"1200\"><a:solidFill><a:srgbClr val=\"000000\"><a:alpha val=\"0\"/></a:srgbClr></a:solidFill></a:rPr><a:t>${escape(segment, stripIllegal = true)}</a:t></a:r>"
-                            }
-                        } else {
-                            br + "<a:r><a:rPr lang=\"en-US\" sz=\"1200\"><a:solidFill><a:srgbClr val=\"000000\"><a:alpha val=\"0\"/></a:srgbClr></a:solidFill></a:rPr><a:t>${escape(value, stripIllegal = true)}</a:t></a:r>"
-                        }
-                    }.joinToString("") + "</a:p>"
+                val slideContentW = (current.widthPt * fit).toLong().coerceAtLeast(1)
+                val slideContentH = (current.heightPt * fit).toLong().coerceAtLeast(1)
+                val originX = (canvasWidth - slideContentW) / 2
+                val originY = (canvasHeight - slideContentH) / 2
+
+                fun mapBounds(b: EditableSlideBounds): LongArray {
+                    val x = originX + (b.xFrac.coerceIn(0.0, 1.0) * slideContentW).toLong()
+                    val y = originY + (b.yFrac.coerceIn(0.0, 1.0) * slideContentH).toLong()
+                    val w = (b.widthFrac.coerceIn(0.002, 1.0) * slideContentW).toLong().coerceAtLeast(12_700L)
+                    val h = (b.heightFrac.coerceIn(0.002, 1.0) * slideContentH).toLong().coerceAtLeast(12_700L)
+                    return longArrayOf(x, y, w, h)
                 }
-                // Transparent text stays editable/selectable without drawing a second text copy over the page image.
-                val textShape = if (current.text.isBlank()) "" else """<p:sp><p:nvSpPr><p:cNvPr id="3" name="Extracted page text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(x,y,width,height)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>$textXml</p:txBody></p:sp>"""
-                zip.xml("ppt/slides/slide${index + 1}.xml", """<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:cSld><p:spTree>${group()}<p:pic><p:nvPicPr><p:cNvPr id="2" name="PDF page ${index + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${transform(x,y,width,height)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>$textShape</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>""")
-                zip.xml("ppt/slides/_rels/slide${index + 1}.xml.rels", relationships(listOf(
-                    Triple("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"),
-                    Triple("rId2", "image", "../media/page${index + 1}.jpg"))))
-                zip.putNextEntry(ZipEntry("ppt/media/page${index + 1}.jpg"))
-                zip.write(current.jpeg)
-                zip.closeEntry()
+
+                val slideRels = mutableListOf(Triple("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"))
+                var relNum = 2
+                var spId = 2
+                val ptScaleToEmu = fit
+
+                val fallback = current.fallbackFullPageImage
+                val bodyXml = if (fallback != null) {
+                    requireValidImageBytes(fallback, current.fallbackImageExtension)
+                    val ext = if (current.fallbackImageExtension.lowercase(Locale.ROOT) == "png") "png" else "jpg"
+                    val mediaName = "media/page${index + 1}.$ext"
+                    val relId = "rId${relNum++}"
+                    slideRels += Triple(relId, "image", "../$mediaName")
+                    zip.putNextEntry(ZipEntry("ppt/$mediaName"))
+                    zip.write(fallback)
+                    zip.closeEntry()
+                    """<p:pic><p:nvPicPr><p:cNvPr id="${spId++}" name="Slide ${index + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="$relId"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${transform(originX, originY, slideContentW, slideContentH)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>"""
+                } else {
+                    val parts = StringBuilder()
+                    for (shape in current.shapes) {
+                        val b = mapBounds(shape.bounds)
+                        val prst = if (shape.roundRect) "roundRect" else "rect"
+                        val fillXml = shape.fillRgb?.let { "<a:solidFill><a:srgbClr val=\"${rgbHex(it)}\"/></a:solidFill>" } ?: "<a:noFill/>"
+                        val strokeXml = shape.strokeRgb?.let {
+                            val wEmu = (shape.strokeWidthPt.coerceAtLeast(0.5) * 12700.0).toLong()
+                            "<a:ln w=\"$wEmu\"><a:solidFill><a:srgbClr val=\"${rgbHex(it)}\"/></a:solidFill></a:ln>"
+                        } ?: "<a:ln><a:noFill/></a:ln>"
+                        parts.append("""<p:sp><p:nvSpPr><p:cNvPr id="${spId++}" name="Shape"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${transform(b[0], b[1], b[2], b[3])}<a:prstGeom prst="$prst"><a:avLst/></a:prstGeom>$fillXml$strokeXml</p:spPr></p:sp>""")
+                    }
+                    current.images.forEachIndexed { imgIdx, img ->
+                        requireValidImageBytes(img.bytes, img.extension)
+                        val ext = if (img.extension.lowercase(Locale.ROOT) == "png") "png" else "jpg"
+                        val mediaName = "media/slide${index + 1}_img${imgIdx + 1}.$ext"
+                        val relId = "rId${relNum++}"
+                        slideRels += Triple(relId, "image", "../$mediaName")
+                        zip.putNextEntry(ZipEntry("ppt/$mediaName"))
+                        zip.write(img.bytes)
+                        zip.closeEntry()
+                        val b = mapBounds(img.bounds)
+                        parts.append("""<p:pic><p:nvPicPr><p:cNvPr id="${spId++}" name="Image ${imgIdx + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="$relId"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${transform(b[0], b[1], b[2], b[3])}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>""")
+                    }
+                    current.tables.forEachIndexed { tblIdx, table ->
+                        val b = mapBounds(table.bounds)
+                        val totalCols = table.colWidthFracs.sum().takeIf { it > 0.0 } ?: 1.0
+                        val colEmus = table.colWidthFracs.map { ((it / totalCols) * b[2]).toLong().coerceAtLeast(25_400L) }
+                        val totalRows = table.rowHeightFracs.sum().takeIf { it > 0.0 } ?: 1.0
+                        val rowEmus = table.rowHeightFracs.map { ((it / totalRows) * b[3]).toLong().coerceAtLeast(25_400L) }
+                        val lnW = (table.borderWidthPt.coerceAtLeast(0.5) * 12700.0).toLong()
+                        val borderClr = rgbHex(table.borderRgb)
+                        val borderXml = listOf("lnL", "lnR", "lnT", "lnB").joinToString("") { side ->
+                            "<a:$side w=\"$lnW\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:srgbClr val=\"$borderClr\"/></a:solidFill></a:$side>"
+                        }
+                        parts.append("""<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${spId++}" name="Table ${tblIdx + 1}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${b[0]}" y="${b[1]}"/><a:ext cx="${b[2]}" cy="${b[3]}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="${if (table.headerRow) "1" else "0"}" bandRow="1"/><a:tblGrid>${colEmus.joinToString("") { "<a:gridCol w=\"$it\"/>" }}</a:tblGrid>""")
+                        table.rows.forEachIndexed { rIdx, rowCells ->
+                            val rowH = rowEmus.getOrElse(rIdx) { 300_000L }
+                            parts.append("""<a:tr h="$rowH">""")
+                            rowCells.forEach { cell ->
+                                val algn = ooXmlAlign(cell.align)
+                                val pPr = if (cell.rtl || containsRtl(cell.text)) "<a:pPr algn=\"${if (cell.align == "left") "r" else algn}\" rtl=\"1\"/>" else "<a:pPr algn=\"$algn\"/>"
+                                val sz = (cell.fontSizePt * (ptScaleToEmu / 12700.0)).toInt().coerceIn(800, 4800)
+                                val boldAttr = if (cell.bold) " b=\"1\"" else ""
+                                val fill = cell.fillRgb?.let { "<a:solidFill><a:srgbClr val=\"${rgbHex(it)}\"/></a:solidFill>" } ?: "<a:noFill/>"
+                                val gridSpan = if (cell.colSpan > 1) " gridSpan=\"${cell.colSpan}\"" else ""
+                                parts.append("""<a:tc$gridSpan><a:txBody><a:bodyPr wrap="square" lIns="45720" rIns="45720" tIns="27432" bIns="27432" anchor="ctr"/><a:lstStyle/><a:p>$pPr<a:r><a:rPr lang="${if (cell.rtl || containsRtl(cell.text)) "ar-SA" else "en-US"}" sz="$sz"$boldAttr><a:solidFill><a:srgbClr val="${rgbHex(cell.colorRgb)}"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${escape(cell.text, stripIllegal = true)}</a:t></a:r></a:p></a:txBody><a:tcPr>$borderXml$fill</a:tcPr></a:tc>""")
+                            }
+                            parts.append("</a:tr>")
+                        }
+                        parts.append("""</a:tbl></a:graphicData></a:graphic></p:graphicFrame>""")
+                    }
+                    current.textBoxes.forEachIndexed { tbIdx, tb ->
+                        val b = mapBounds(tb.bounds)
+                        val parasXml = tb.paragraphs.joinToString("") { p ->
+                            val isRtl = p.rtl || containsRtl(p.runs.joinToString("") { it.text })
+                            val algn = ooXmlAlign(p.align)
+                            val pPr = if (isRtl) "<a:pPr rtl=\"1\" algn=\"${if (p.align == "left") "r" else algn}\"/>" else "<a:pPr algn=\"$algn\"/>"
+                            val runsXml = p.runs.joinToString("") { run ->
+                                val sz = (run.fontSizePt * (ptScaleToEmu / 12700.0)).toInt().coerceIn(700, 9600)
+                                val bAttr = if (run.bold) " b=\"1\"" else ""
+                                val iAttr = if (run.italic) " i=\"1\"" else ""
+                                val colorXml = "<a:solidFill><a:srgbClr val=\"${rgbHex(run.colorRgb)}\"/></a:solidFill>"
+                                if (isRtl || run.isRtl || containsRtl(run.text)) {
+                                    splitBidiRuns(run.text).joinToString("") { (segment, isLtrRun) ->
+                                        val lang = if (isLtrRun) "en-US" else "ar-SA"
+                                        "<a:r><a:rPr lang=\"$lang\" altLang=\"ar-SA\" sz=\"$sz\"$bAttr$iAttr>$colorXml<a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>${escape(segment, stripIllegal = true)}</a:t></a:r>"
+                                    }
+                                } else {
+                                    "<a:r><a:rPr lang=\"en-US\" sz=\"$sz\"$bAttr$iAttr>$colorXml<a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>${escape(run.text, stripIllegal = true)}</a:t></a:r>"
+                                }
+                            }
+                            "<a:p>$pPr$runsXml</a:p>"
+                        }
+                        parts.append("""<p:sp><p:nvSpPr><p:cNvPr id="${spId++}" name="TextBox ${tbIdx + 1}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(b[0], b[1], b[2], b[3])}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>$parasXml</p:txBody></p:sp>""")
+                    }
+                    parts.toString()
+                }
+
+                val bgXml = current.backgroundRgb?.let {
+                    "<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"${rgbHex(it)}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"
+                } ?: ""
+
+                zip.xml("ppt/slides/slide${index + 1}.xml", """<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:cSld>$bgXml<p:spTree>${group()}$bodyXml</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>""")
+                zip.xml("ppt/slides/_rels/slide${index + 1}.xml.rels", relationships(slideRels))
             }
             zip.xml("ppt/presentation.xml", """<p:presentation xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${(0 until pageCount).joinToString("") { "<p:sldId id=\"${256 + it}\" r:id=\"rId${it + 3}\"/>" }}</p:sldIdLst><p:sldSz cx="$canvasWidth" cy="$canvasHeight"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>""")
             zip.xml("ppt/_rels/presentation.xml.rels", relationships(listOf(
                 Triple("rId1", "slideMaster", "slideMasters/slideMaster1.xml"), Triple("rId2", "presProps", "presProps.xml")) +
                 (0 until pageCount).map { Triple("rId${it + 3}", "slide", "slides/slide${it + 1}.xml") }))
         }
+    }
+
+    private fun ooXmlAlign(align: String): String = when (align.lowercase(Locale.ROOT)) {
+        "center", "ctr" -> "ctr"
+        "right", "r" -> "r"
+        "justify", "just" -> "just"
+        else -> "l"
+    }
+
+    private fun rgbHex(rgb: Int): String = String.format(Locale.ROOT, "%06X", rgb and 0xFFFFFF)
+
+    private fun requireValidImageBytes(bytes: ByteArray, ext: String) {
+        val isPng = ext.equals("png", ignoreCase = true)
+        val ok = if (isPng) {
+            bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+        } else {
+            bytes.size >= 4 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() &&
+                bytes[bytes.lastIndex - 1] == 0xff.toByte() && bytes.last() == 0xd9.toByte()
+        }
+        require(ok) { "OFFICE_IMAGE_INVALID" }
     }
 
     private fun publishPackage(destination: File, checkCancel: () -> Unit, validate: (File) -> Unit, body: (ZipOutputStream) -> Unit) {
@@ -299,7 +499,7 @@ object OfficePackageValidator {
         checkCancel()
         require(pages in 1..OfficePackageWriter.MAX_PAGES) { "OFFICE_VERIFY_FAILED" }
         val required = setOf("[Content_Types].xml", "_rels/.rels", "ppt/presentation.xml", "ppt/presProps.xml", "ppt/theme/theme1.xml", "ppt/slideMasters/slideMaster1.xml", "ppt/slideLayouts/slideLayout1.xml") +
-            (1..pages).flatMap { listOf("ppt/slides/slide$it.xml", "ppt/slides/_rels/slide$it.xml.rels", "ppt/media/page$it.jpg") }
+            (1..pages).flatMap { listOf("ppt/slides/slide$it.xml", "ppt/slides/_rels/slide$it.xml.rels") }
         validate(file, required, checkCancel) { name, uri, local, _ -> if (name == "ppt/presentation.xml" && uri == P && local == "sldId") 1 else 0 }
             .also { require(it == pages) { "OFFICE_VERIFY_FAILED" } }
     }

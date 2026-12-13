@@ -42,8 +42,15 @@ class PdfOfficeOperationHandler @Inject constructor(private val ocr: MlKitOcrEng
         val extension = if (word) "docx" else "pptx"
         val mime = if (word) OfficePackageWriter.DOCX_MIME else OfficePackageWriter.PPTX_MIME
         val base = settings.optString("displayName").trim().takeUnless { it.isBlank() || it in setOf("Document.pdf", "Document.docx", "Document.pptx", "download.bin") }
-            ?.substringBeforeLast('.') ?: AutoOutputName.cleanBaseName(source.displayName, "Document")
-        val ticket = context.outputs.reserve(request.id, key, SafeNames.fromDisplayName("$base.$extension", "Document.$extension"), mime)
+        val resolvedName = base?.let { "${it.substringBeforeLast('.')}.$extension" }
+            ?: AutoOutputName.fromSource(request.toolId, source.displayName)
+            ?: "Document.$extension"
+        val pptxMode = if (settings.optString("mode", "EDITABLE").equals("EXACT_LOOK", ignoreCase = true)) {
+            com.jumlo.app.data.pdf.PdfToPptxMode.EXACT_LOOK
+        } else {
+            com.jumlo.app.data.pdf.PdfToPptxMode.EDITABLE
+        }
+        val ticket = context.outputs.reserve(request.id, key, SafeNames.fromDisplayName(resolvedName, "Document.$extension"), mime)
         var pageCount = 0
         var ocrPages = 0
         var emptyPages = 0
@@ -111,25 +118,31 @@ class PdfOfficeOperationHandler @Inject constructor(private val ocr: MlKitOcrEng
                             progress(index)
                             text.copy(pageImageJpeg = pageJpeg, imageWidthPt = imgW, imageHeightPt = imgH)
                         }, ::check)
-                        else OfficePackageWriter.writePptx(ticket.stageFile, pageCount, { index ->
-                            check()
-                            val page = pages[index] - 1
-                            var text = PdfPageText.extract(doc, page, context.checkCancellation)
-                            val size = raster().pageSize(page)
-                            val bitmap = raster().render(page, 2400, minOf(context.budget.maxBitmapBytes / 2, 32L * 1024 * 1024))
-                            val jpeg = try {
-                                if (text.isBlank() || PdfPageText.isLikelyGarbled(text)) {
-                                    val recognized = recognizeOcr(bitmap)
-                                    text = recognized.trim()
-                                }
-                                ByteArrayOutputStream().use { bytes ->
-                                    require(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, bytes)) { "OFFICE_IMAGE_INVALID" }
-                                    bytes.toByteArray()
-                                }
-                            } finally { bitmap.recycle() }
-                            progress(index)
-                            OfficeSlide(size.first.toDouble(), size.second.toDouble(), jpeg, text)
-                        }, ::check)
+                        else {
+                            val codec = com.jumlo.app.data.pdf.AndroidImageCodec(context.budget.maxBitmapBytes)
+                            OfficePackageWriter.writeStructuredPptx(ticket.stageFile, pageCount, { index ->
+                                check()
+                                val pageIndex = pages[index] - 1
+                                val extracted = com.jumlo.app.data.pdf.PdfSlideExtractor.extractSlide(
+                                    doc = doc,
+                                    pageIndex = pageIndex,
+                                    mode = pptxMode,
+                                    codec = codec,
+                                    fullPageRasterizer = {
+                                        val bitmap = raster().render(pageIndex, 2400, minOf(context.budget.maxBitmapBytes / 2, 32L * 1024 * 1024))
+                                        try {
+                                            ByteArrayOutputStream().use { bytes ->
+                                                require(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, bytes)) { "OFFICE_IMAGE_INVALID" }
+                                                bytes.toByteArray()
+                                            }
+                                        } finally { bitmap.recycle() }
+                                    },
+                                    checkCancel = ::check
+                                )
+                                progress(index)
+                                extracted
+                            }, ::check)
+                        }
                     } finally { rasterizer?.close() }
                 }
             }

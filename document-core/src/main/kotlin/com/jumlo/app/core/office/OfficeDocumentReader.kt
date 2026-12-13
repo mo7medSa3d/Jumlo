@@ -400,12 +400,12 @@ object OfficeDocumentReader {
             totalChars += addedChars
             blocks += block
         }
-        fun addImage(bytes: ByteArray, extension: String) {
+        fun addImage(bytes: ByteArray, extension: String, bounds: OfficeSlideBounds? = null) {
             require(bytes.size.toLong() <= maxImageBytes - imageBytes) { "OFFICE_SIZE_LIMIT" }
             imageBytes += bytes.size
-            add(OfficeBlock.ImageBlock(bytes, extension))
+            add(OfficeBlock.ImageBlock(bytes, extension, bounds))
         }
-        fun readImage(input: InputStream, extension: String, checkCancel: () -> Unit) {
+        fun readImage(input: InputStream, extension: String, checkCancel: () -> Unit, bounds: OfficeSlideBounds? = null) {
             val remaining = maxImageBytes - imageBytes
             require(remaining > 0L) { "OFFICE_SIZE_LIMIT" }
             val output = ByteArrayOutputStream(minOf(remaining, 64L * 1024L).toInt())
@@ -417,7 +417,7 @@ object OfficeDocumentReader {
                 require(count.toLong() <= remaining - output.size().toLong()) { "OFFICE_SIZE_LIMIT" }
                 output.write(buffer, 0, count)
             }
-            addImage(output.toByteArray(), extension)
+            addImage(output.toByteArray(), extension, bounds)
         }
     }
 
@@ -959,6 +959,9 @@ object OfficeDocumentReader {
         }
         val presRels = rels(zip, map, "ppt/_rels/presentation.xml.rels")
         val acc = Accumulator(maxImageBytes)
+        val slideBackgrounds = ArrayList<Int?>()
+        val slideWEmus = (slideWidthPt * 12700.0).coerceAtLeast(1.0)
+        val slideHEmus = (slideHeightPt * 12700.0).coerceAtLeast(1.0)
         if (map.keys.any { it.startsWith("ppt/charts/") }) acc.unsupported += "CHART"
         var renderedSlides = 0
         slideIds.forEach { rid ->
@@ -971,53 +974,166 @@ object OfficeDocumentReader {
             val slideRelsPath = if (slideDir.isEmpty()) "_rels/$target.rels" else "$slideDir/_rels/${target.substringAfterLast('/')}.rels"
             val slideRels = rels(zip, map, slideRelsPath)
             val slideRelTargets = slideRels.mapValues { (_, t) -> resolve(target, t) }
+            var currentSlideBg: Int? = null
             stream.use { parseXml(it, object : DefaultHandler() {
-                    var runs = ArrayList<OfficeRun>()
+                var runs = ArrayList<OfficeRun>()
                 var runText = StringBuilder()
                 var runBold = false
                 var runItalic = false
                 var runSize = 0
+                var runColorRgb: Int? = null
+                var runAlphaZero = false
                 var inRun = false
+                var inRPr = false
                 var inText = false
                 var inTxBody = false
+                var inBg = false
                 var paragraphSize = 0
+                var paragraphAlign = "left"
+                var paragraphRtl = false
+                var pendingSpParagraphs = ArrayList<OfficeParagraph>()
+                var inSp = false
+                var inSpPr = false
+                var spPrGeom: String? = null
+                var spFillRgb: Int? = null
+                var spStrokeRgb: Int? = null
+                var spStrokeWidthPt = 1f
+                var inLn = false
+                var inSolidFill = false
+                var inPic = false
+                var inGraphicFrame = false
+                var curOffX = -1L
+                var curOffY = -1L
+                var curExtCx = -1L
+                var curExtCy = -1L
+                var currentBounds: OfficeSlideBounds? = null
                 var inTable = false
                 var tableRows = ArrayList<ArrayList<OfficeCell>>()
                 var currentRow: ArrayList<OfficeCell>? = null
                 var inCell = false
                 var cellText = StringBuilder()
+                var cellBold = false
+                var cellColorRgb: Int? = null
+                var cellFillRgb: Int? = null
+                var cellAlign = "left"
+                var cellColSpan = 1
+                var inTcPr = false
+                var inTcBorder = false
                 var tableHeader = false
                 var slideTextChars = 0L
+
+                fun parseHexRgb(hex: String?): Int? {
+                    val clean = hex?.trim()?.removePrefix("#") ?: return null
+                    if (clean.length != 6) return null
+                    return clean.toIntOrNull(16)
+                }
+
+                fun buildBounds(): OfficeSlideBounds? {
+                    if (curOffX < 0L || curOffY < 0L || curExtCx <= 0L || curExtCy <= 0L) return null
+                    return OfficeSlideBounds(
+                        xFrac = (curOffX / slideWEmus).toFloat().coerceIn(0f, 1f),
+                        yFrac = (curOffY / slideHEmus).toFloat().coerceIn(0f, 1f),
+                        widthFrac = (curExtCx / slideWEmus).toFloat().coerceIn(0.01f, 1f),
+                        heightFrac = (curExtCy / slideHEmus).toFloat().coerceIn(0.01f, 1f)
+                    )
+                }
 
                 fun flushRun() {
                     if (!inRun) return
                     val text = runText.toString()
-                    if (text.isNotEmpty()) {
-                        runs += OfficeRun(text, runBold, runItalic)
+                    if (text.isNotEmpty() && !runAlphaZero) {
+                        val pt = if (runSize > 0) runSize / 100f else 0f
+                        runs += OfficeRun(text, runBold, runItalic, runColorRgb, pt)
                         if (runSize > paragraphSize) paragraphSize = runSize
                     }
-                    runText = StringBuilder(); inRun = false
+                    runText = StringBuilder(); inRun = false; runAlphaZero = false; runColorRgb = null
                 }
 
                 fun flushParagraph() {
                     flushRun()
                     if (runs.isEmpty()) return
                     val level = if (paragraphSize >= 2800) 1 else 0
-                    val paragraph = OfficeParagraph(runs.toList(), level = level)
-                    runs = ArrayList(); paragraphSize = 0
+                    val paragraph = OfficeParagraph(
+                        runs = runs.toList(),
+                        level = level,
+                        align = paragraphAlign,
+                        rtl = paragraphRtl
+                    )
+                    runs = ArrayList(); paragraphSize = 0; paragraphAlign = "left"; paragraphRtl = false
                     if (inCell) {
-                        cellText.append(paragraph.text).append(' ')
+                        if (cellText.isNotEmpty()) cellText.append('\n')
+                        cellText.append(paragraph.text)
+                        val firstRun = paragraph.runs.firstOrNull()
+                        if (firstRun?.bold == true) cellBold = true
+                        if (cellColorRgb == null) cellColorRgb = firstRun?.colorRgb
+                        cellAlign = paragraph.align
                     } else if (!inTable) {
-                        acc.add(OfficeBlock.ParagraphBlock(paragraph))
+                        if (inSp) pendingSpParagraphs += paragraph
+                        else acc.add(OfficeBlock.ParagraphBlock(paragraph, currentBounds))
                     }
                 }
 
                 override fun startElement(uri: String?, local: String, qName: String, attrs: Attributes) {
                     when (local) {
+                        "bg" -> inBg = true
+                        "sp" -> {
+                            inSp = true; spPrGeom = null; spFillRgb = null; spStrokeRgb = null
+                            spStrokeWidthPt = 1f; curOffX = -1L; curOffY = -1L; curExtCx = -1L; curExtCy = -1L
+                            currentBounds = null; pendingSpParagraphs = ArrayList()
+                        }
+                        "pic" -> {
+                            inPic = true; curOffX = -1L; curOffY = -1L; curExtCx = -1L; curExtCy = -1L; currentBounds = null
+                        }
+                        "graphicFrame" -> {
+                            inGraphicFrame = true; curOffX = -1L; curOffY = -1L; curExtCx = -1L; curExtCy = -1L; currentBounds = null
+                        }
+                        "spPr" -> inSpPr = true
+                        "ln" -> if (inSpPr && !inTcBorder) {
+                            inLn = true
+                            attr(attrs, "w")?.toLongOrNull()?.let { spStrokeWidthPt = (it / 12700f).coerceIn(0.5f, 8f) }
+                        }
+                        "lnL", "lnR", "lnT", "lnB" -> if (inTcPr) inTcBorder = true
+                        "solidFill" -> inSolidFill = true
+                        "noFill" -> {
+                            if (inLn) spStrokeRgb = null
+                            else if (inSpPr) spFillRgb = null
+                            else if (inTcPr) cellFillRgb = null
+                        }
+                        "prstGeom" -> if (inSpPr) spPrGeom = attr(attrs, "prst")
+                        "off" -> if (inSpPr || inGraphicFrame) {
+                            attr(attrs, "x")?.toLongOrNull()?.let { curOffX = it }
+                            attr(attrs, "y")?.toLongOrNull()?.let { curOffY = it }
+                        }
+                        "ext" -> if (inSpPr || inGraphicFrame) {
+                            attr(attrs, "cx")?.toLongOrNull()?.let { curExtCx = it }
+                            attr(attrs, "cy")?.toLongOrNull()?.let { curExtCy = it }
+                            currentBounds = buildBounds()
+                        }
+                        "srgbClr" -> if (inSolidFill) {
+                            val rgb = parseHexRgb(attr(attrs, "val"))
+                            when {
+                                inBg && rgb != null -> currentSlideBg = rgb
+                                inRPr && rgb != null -> runColorRgb = rgb
+                                inLn && rgb != null -> spStrokeRgb = rgb
+                                inSpPr && rgb != null -> spFillRgb = rgb
+                                inTcPr && !inTcBorder && rgb != null -> cellFillRgb = rgb
+                            }
+                        }
+                        "alpha" -> if (inRPr && attr(attrs, "val") == "0") runAlphaZero = true
                         "txBody" -> inTxBody = true
-                        "p" -> if (inTxBody) { runs = ArrayList(); paragraphSize = 0 }
-                        "r" -> if (inTxBody) { inRun = true; runBold = false; runItalic = false; runSize = 0 }
+                        "p" -> if (inTxBody) { runs = ArrayList(); paragraphSize = 0; paragraphAlign = "left"; paragraphRtl = false }
+                        "pPr" -> if (inTxBody) {
+                            paragraphRtl = attr(attrs, "rtl") == "1"
+                            paragraphAlign = when (attr(attrs, "algn")) {
+                                "ctr" -> "center"
+                                "r" -> "right"
+                                "just" -> "justify"
+                                else -> if (paragraphRtl) "right" else "left"
+                            }
+                        }
+                        "r" -> if (inTxBody) { inRun = true; runBold = false; runItalic = false; runSize = 0; runColorRgb = null; runAlphaZero = false }
                         "rPr" -> if (inRun) {
+                            inRPr = true
                             runBold = attr(attrs, "b") == "1"
                             runItalic = attr(attrs, "i") == "1"
                             runSize = attr(attrs, "sz")?.toIntOrNull() ?: 0
@@ -1025,10 +1141,7 @@ object OfficeDocumentReader {
                         "t" -> if (inRun) inText = true
                         "br" -> if (inRun) runText.append('\n')
                         "tbl" -> { inTable = true; tableRows = ArrayList(); tableHeader = false }
-                        "tblPr" -> {
-                            // firstRow is an attribute of tblPr, not an element.
-                            tableHeader = attr(attrs, "firstRow") == "1"
-                        }
+                        "tblPr" -> tableHeader = attr(attrs, "firstRow") == "1"
                         "tr" -> if (inTable) {
                             acc.reserveTableRow()
                             currentRow = ArrayList()
@@ -1037,15 +1150,21 @@ object OfficeDocumentReader {
                             acc.reserveTableCell()
                             inCell = true
                             cellText = StringBuilder()
+                            cellBold = false
+                            cellColorRgb = null
+                            cellFillRgb = null
+                            cellAlign = "left"
+                            cellColSpan = attr(attrs, "gridSpan")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
                         }
+                        "tcPr" -> if (inCell) inTcPr = true
                         "blip" -> {
                             val embed = attr(attrs, "embed")
-                            val target = embed?.let { slideRelTargets[it] }
-                            if (target != null) {
-                                val ext = imageExtension(target)
+                            val targetRel = embed?.let { slideRelTargets[it] }
+                            if (targetRel != null) {
+                                val ext = imageExtension(targetRel)
                                 if (isRasterImage(ext)) {
-                                    open(zip, map, target)?.use { bytes ->
-                                        acc.readImage(bytes, ext, checkCancel)
+                                    open(zip, map, targetRel)?.use { bytes ->
+                                        acc.readImage(bytes, ext, checkCancel, currentBounds)
                                     }
                                 } else {
                                     acc.unsupported += "UNSUPPORTED_IMAGE"
@@ -1064,14 +1183,53 @@ object OfficeDocumentReader {
                 }
                 override fun endElement(uri: String?, local: String, qName: String) {
                     when (local) {
+                        "bg" -> inBg = false
+                        "spPr" -> inSpPr = false
+                        "ln" -> inLn = false
+                        "lnL", "lnR", "lnT", "lnB" -> inTcBorder = false
+                        "solidFill" -> inSolidFill = false
+                        "rPr" -> inRPr = false
                         "txBody" -> inTxBody = false
                         "p" -> if (inTxBody) flushParagraph()
                         "r" -> flushRun()
                         "t" -> inText = false
+                        "sp" -> {
+                            val spB = currentBounds ?: buildBounds()
+                            if (spB != null && (spFillRgb != null || spStrokeRgb != null) && spB.widthFrac < 0.99f && spB.heightFrac < 0.99f) {
+                                acc.add(OfficeBlock.ShapeBlock(
+                                    bounds = spB,
+                                    fillRgb = spFillRgb,
+                                    strokeRgb = spStrokeRgb,
+                                    strokeWidthPt = spStrokeWidthPt,
+                                    cornerRadiusFrac = if (spPrGeom == "roundRect") 0.08f else 0f
+                                ))
+                            }
+                            if (pendingSpParagraphs.isNotEmpty()) {
+                                if (spB != null && pendingSpParagraphs.size > 1) {
+                                    val count = pendingSpParagraphs.size
+                                    val sliceH = spB.heightFrac / count
+                                    pendingSpParagraphs.forEachIndexed { pIdx, para ->
+                                        acc.add(OfficeBlock.ParagraphBlock(
+                                            paragraph = para,
+                                            bounds = spB.copy(yFrac = (spB.yFrac + pIdx * sliceH).coerceIn(0f, 1f), heightFrac = sliceH)
+                                        ))
+                                    }
+                                } else {
+                                    pendingSpParagraphs.forEach { para ->
+                                        acc.add(OfficeBlock.ParagraphBlock(para, spB))
+                                    }
+                                }
+                                pendingSpParagraphs = ArrayList()
+                            }
+                            inSp = false
+                        }
+                        "pic" -> { inPic = false; currentBounds = null }
+                        "graphicFrame" -> { inGraphicFrame = false; currentBounds = null }
+                        "tcPr" -> inTcPr = false
                         "tbl" -> {
                             inTable = false
                             if (tableRows.isNotEmpty()) {
-                                acc.add(OfficeBlock.TableBlock(tableRows.map { it.toList() }, tableHeader))
+                                acc.add(OfficeBlock.TableBlock(tableRows.map { it.toList() }, tableHeader, currentBounds))
                             }
                         }
                         "tr" -> {
@@ -1080,13 +1238,21 @@ object OfficeDocumentReader {
                             currentRow = null
                         }
                         "tc" -> {
-                            if (inCell) currentRow?.add(OfficeCell(cellText.toString().trim()))
+                            if (inCell) currentRow?.add(OfficeCell(
+                                text = cellText.toString().trim(),
+                                bold = cellBold,
+                                colSpan = cellColSpan,
+                                textColorRgb = cellColorRgb,
+                                fillRgb = cellFillRgb,
+                                align = cellAlign
+                            ))
                             inCell = false
                         }
                     }
                 }
             }) }
+            slideBackgrounds += currentSlideBg
         }
-        return OfficeDocument(OfficeKind.PPTX, slideWidthPt, slideHeightPt, 56.0, acc.blocks, acc.unsupported.toList())
+        return OfficeDocument(OfficeKind.PPTX, slideWidthPt, slideHeightPt, 56.0, acc.blocks, acc.unsupported.toList(), slideBackgrounds)
     }
 }
