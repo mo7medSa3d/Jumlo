@@ -463,7 +463,7 @@ fun HomeScreen(
                                     accentToolId = spec.accentId,
                                     showProBadge = !proEntitlement.isPro && ProFeaturePolicy.isProTool(spec.accentId),
                                     onClick = spec.onClick,
-                                    modifier = Modifier.width(78.dp).testTag("home.action.${spec.tag}")
+                                    modifier = Modifier.width(72.dp).testTag("home.action.${spec.tag}")
                                 )
                             }
                         }

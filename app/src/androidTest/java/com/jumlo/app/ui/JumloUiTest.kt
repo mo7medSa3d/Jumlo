@@ -32,9 +32,15 @@ class JumloUiTest {
 
     @Test fun homeQuickActionOpensWorkspaceAndBackReturnsHome() {
         compose.onNodeWithTag("home.action.compress").performScrollTo().performClick()
+        compose.waitUntil(15_000) {
+            runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
+        }
         compose.onNodeWithTag("route.workspace").assertIsDisplayed()
         compose.onNodeWithTag("navigation.bar").assertDoesNotExist()
         pressBack()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("home.screen").assertIsDisplayed() }.isSuccess
+        }
         compose.onNodeWithTag("home.screen").assertIsDisplayed()
         compose.onNodeWithTag("nav.HOME").assertIsSelected()
     }

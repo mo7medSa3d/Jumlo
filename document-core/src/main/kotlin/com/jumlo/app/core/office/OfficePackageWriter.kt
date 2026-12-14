@@ -307,58 +307,65 @@ object OfficePackageWriter {
                         val b = mapBounds(img.bounds)
                         parts.append("""<p:pic><p:nvPicPr><p:cNvPr id="${spId++}" name="Image ${imgIdx + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="$relId"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${transform(b[0], b[1], b[2], b[3])}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>""")
                     }
-                    current.tables.forEachIndexed { tblIdx, table ->
-                        val b = mapBounds(table.bounds)
-                        val totalCols = table.colWidthFracs.sum().takeIf { it > 0.0 } ?: 1.0
-                        val colEmus = table.colWidthFracs.map { ((it / totalCols) * b[2]).toLong().coerceAtLeast(25_400L) }
-                        val totalRows = table.rowHeightFracs.sum().takeIf { it > 0.0 } ?: 1.0
-                        val rowEmus = table.rowHeightFracs.map { ((it / totalRows) * b[3]).toLong().coerceAtLeast(25_400L) }
-                        val lnW = (table.borderWidthPt.coerceAtLeast(0.5) * 12700.0).toLong()
-                        val borderClr = rgbHex(table.borderRgb)
-                        val borderXml = listOf("lnL", "lnR", "lnT", "lnB").joinToString("") { side ->
-                            "<a:$side w=\"$lnW\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:srgbClr val=\"$borderClr\"/></a:solidFill></a:$side>"
-                        }
-                        parts.append("""<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${spId++}" name="Table ${tblIdx + 1}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${b[0]}" y="${b[1]}"/><a:ext cx="${b[2]}" cy="${b[3]}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="${if (table.headerRow) "1" else "0"}" bandRow="1"/><a:tblGrid>${colEmus.joinToString("") { "<a:gridCol w=\"$it\"/>" }}</a:tblGrid>""")
-                        table.rows.forEachIndexed { rIdx, rowCells ->
-                            val rowH = rowEmus.getOrElse(rIdx) { 300_000L }
-                            parts.append("""<a:tr h="$rowH">""")
-                            rowCells.forEach { cell ->
-                                val algn = ooXmlAlign(cell.align)
-                                val pPr = if (cell.rtl || containsRtl(cell.text)) "<a:pPr algn=\"${if (cell.align == "left") "r" else algn}\" rtl=\"1\"/>" else "<a:pPr algn=\"$algn\"/>"
-                                val sz = (cell.fontSizePt * (ptScaleToEmu / 12700.0)).toInt().coerceIn(800, 4800)
-                                val boldAttr = if (cell.bold) " b=\"1\"" else ""
-                                val fill = cell.fillRgb?.let { "<a:solidFill><a:srgbClr val=\"${rgbHex(it)}\"/></a:solidFill>" } ?: "<a:noFill/>"
-                                val gridSpan = if (cell.colSpan > 1) " gridSpan=\"${cell.colSpan}\"" else ""
-                                parts.append("""<a:tc$gridSpan><a:txBody><a:bodyPr wrap="square" lIns="45720" rIns="45720" tIns="27432" bIns="27432" anchor="ctr"/><a:lstStyle/><a:p>$pPr<a:r><a:rPr lang="${if (cell.rtl || containsRtl(cell.text)) "ar-SA" else "en-US"}" sz="$sz"$boldAttr><a:solidFill><a:srgbClr val="${rgbHex(cell.colorRgb)}"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${escape(cell.text, stripIllegal = true)}</a:t></a:r></a:p></a:txBody><a:tcPr>$borderXml$fill</a:tcPr></a:tc>""")
-                            }
-                            parts.append("</a:tr>")
-                        }
-                        parts.append("""</a:tbl></a:graphicData></a:graphic></p:graphicFrame>""")
-                    }
-                    current.textBoxes.forEachIndexed { tbIdx, tb ->
-                        val b = mapBounds(tb.bounds)
-                        val parasXml = tb.paragraphs.joinToString("") { p ->
-                            val isRtl = p.rtl || containsRtl(p.runs.joinToString("") { it.text })
-                            val algn = ooXmlAlign(p.align)
-                            val pPr = if (isRtl) "<a:pPr rtl=\"1\" algn=\"${if (p.align == "left") "r" else algn}\"/>" else "<a:pPr algn=\"$algn\"/>"
-                            val runsXml = p.runs.joinToString("") { run ->
-                                val sz = (run.fontSizePt * (ptScaleToEmu / 12700.0)).toInt().coerceIn(700, 9600)
-                                val bAttr = if (run.bold) " b=\"1\"" else ""
-                                val iAttr = if (run.italic) " i=\"1\"" else ""
-                                val colorXml = "<a:solidFill><a:srgbClr val=\"${rgbHex(run.colorRgb)}\"/></a:solidFill>"
-                                if (isRtl || run.isRtl || containsRtl(run.text)) {
-                                    splitBidiRuns(run.text).joinToString("") { (segment, isLtrRun) ->
-                                        val lang = if (isLtrRun) "en-US" else "ar-SA"
-                                        "<a:r><a:rPr lang=\"$lang\" altLang=\"ar-SA\" sz=\"$sz\"$bAttr$iAttr>$colorXml<a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>${escape(segment, stripIllegal = true)}</a:t></a:r>"
-                                    }
-                                } else {
-                                    "<a:r><a:rPr lang=\"en-US\" sz=\"$sz\"$bAttr$iAttr>$colorXml<a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>${escape(run.text, stripIllegal = true)}</a:t></a:r>"
+                    val orderedElements = buildList<Pair<Double, () -> Unit>> {
+                        current.tables.forEachIndexed { tblIdx, table ->
+                            add(table.bounds.yFrac to {
+                                val b = mapBounds(table.bounds)
+                                val totalCols = table.colWidthFracs.sum().takeIf { it > 0.0 } ?: 1.0
+                                val colEmus = table.colWidthFracs.map { ((it / totalCols) * b[2]).toLong().coerceAtLeast(25_400L) }
+                                val totalRows = table.rowHeightFracs.sum().takeIf { it > 0.0 } ?: 1.0
+                                val rowEmus = table.rowHeightFracs.map { ((it / totalRows) * b[3]).toLong().coerceAtLeast(25_400L) }
+                                val lnW = (table.borderWidthPt.coerceAtLeast(0.5) * 12700.0).toLong()
+                                val borderClr = rgbHex(table.borderRgb)
+                                val borderXml = listOf("lnL", "lnR", "lnT", "lnB").joinToString("") { side ->
+                                    "<a:$side w=\"$lnW\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:srgbClr val=\"$borderClr\"/></a:solidFill></a:$side>"
                                 }
-                            }
-                            "<a:p>$pPr$runsXml</a:p>"
+                                parts.append("""<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${spId++}" name="Table ${tblIdx + 1}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${b[0]}" y="${b[1]}"/><a:ext cx="${b[2]}" cy="${b[3]}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="${if (table.headerRow) "1" else "0"}" bandRow="1"/><a:tblGrid>${colEmus.joinToString("") { "<a:gridCol w=\"$it\"/>" }}</a:tblGrid>""")
+                                table.rows.forEachIndexed { rIdx, rowCells ->
+                                    val rowH = rowEmus.getOrElse(rIdx) { 300_000L }
+                                    parts.append("""<a:tr h="$rowH">""")
+                                    rowCells.forEach { cell ->
+                                        val algn = ooXmlAlign(cell.align)
+                                        val pPr = if (cell.rtl || containsRtl(cell.text)) "<a:pPr algn=\"${if (cell.align == "left") "r" else algn}\" rtl=\"1\"/>" else "<a:pPr algn=\"$algn\"/>"
+                                        val sz = (cell.fontSizePt * (ptScaleToEmu / 12700.0)).toInt().coerceIn(800, 4800)
+                                        val boldAttr = if (cell.bold) " b=\"1\"" else ""
+                                        val fill = cell.fillRgb?.let { "<a:solidFill><a:srgbClr val=\"${rgbHex(it)}\"/></a:solidFill>" } ?: "<a:noFill/>"
+                                        val gridSpan = if (cell.colSpan > 1) " gridSpan=\"${cell.colSpan}\"" else ""
+                                        parts.append("""<a:tc$gridSpan><a:txBody><a:bodyPr wrap="square" lIns="45720" rIns="45720" tIns="27432" bIns="27432" anchor="ctr"/><a:lstStyle/><a:p>$pPr<a:r><a:rPr lang="${if (cell.rtl || containsRtl(cell.text)) "ar-SA" else "en-US"}" sz="$sz"$boldAttr><a:solidFill><a:srgbClr val="${rgbHex(cell.colorRgb)}"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${escape(cell.text, stripIllegal = true)}</a:t></a:r></a:p></a:txBody><a:tcPr>$borderXml$fill</a:tcPr></a:tc>""")
+                                    }
+                                    parts.append("</a:tr>")
+                                }
+                                parts.append("""</a:tbl></a:graphicData></a:graphic></p:graphicFrame>""")
+                            })
                         }
-                        parts.append("""<p:sp><p:nvSpPr><p:cNvPr id="${spId++}" name="TextBox ${tbIdx + 1}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(b[0], b[1], b[2], b[3])}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>$parasXml</p:txBody></p:sp>""")
+                        current.textBoxes.forEachIndexed { tbIdx, tb ->
+                            add(tb.bounds.yFrac to {
+                                val b = mapBounds(tb.bounds)
+                                val parasXml = tb.paragraphs.joinToString("") { p ->
+                                    val isRtl = p.rtl || containsRtl(p.runs.joinToString("") { it.text })
+                                    val algn = ooXmlAlign(p.align)
+                                    val pPr = if (isRtl) "<a:pPr rtl=\"1\" algn=\"${if (p.align == "left") "r" else algn}\"/>" else "<a:pPr algn=\"$algn\"/>"
+                                    val runsXml = p.runs.joinToString("") { run ->
+                                        val sz = (run.fontSizePt * (ptScaleToEmu / 12700.0)).toInt().coerceIn(700, 9600)
+                                        val bAttr = if (run.bold) " b=\"1\"" else ""
+                                        val iAttr = if (run.italic) " i=\"1\"" else ""
+                                        val colorXml = "<a:solidFill><a:srgbClr val=\"${rgbHex(run.colorRgb)}\"/></a:solidFill>"
+                                        if (isRtl || run.isRtl || containsRtl(run.text)) {
+                                            splitBidiRuns(run.text).joinToString("") { (segment, isLtrRun) ->
+                                                val lang = if (isLtrRun) "en-US" else "ar-SA"
+                                                "<a:r><a:rPr lang=\"$lang\" altLang=\"ar-SA\" sz=\"$sz\"$bAttr$iAttr>$colorXml<a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>${escape(segment, stripIllegal = true)}</a:t></a:r>"
+                                            }
+                                        } else {
+                                            "<a:r><a:rPr lang=\"en-US\" sz=\"$sz\"$bAttr$iAttr>$colorXml<a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>${escape(run.text, stripIllegal = true)}</a:t></a:r>"
+                                        }
+                                    }
+                                    "<a:p>$pPr$runsXml</a:p>"
+                                }
+                                parts.append("""<p:sp><p:nvSpPr><p:cNvPr id="${spId++}" name="TextBox ${tbIdx + 1}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(b[0], b[1], b[2], b[3])}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>$parasXml</p:txBody></p:sp>""")
+                            })
+                        }
                     }
+                    orderedElements.sortedBy { it.first }.forEach { it.second() }
                     parts.toString()
                 }
 

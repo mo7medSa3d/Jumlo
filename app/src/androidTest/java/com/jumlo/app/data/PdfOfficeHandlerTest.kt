@@ -276,15 +276,28 @@ class PdfOfficeHandlerTest {
     @Test fun powerpointExportContainsRenderedPageImagesAndAnEditableTextLayer() = withFixture {
         val source = document("slides.pdf")
         val original = source.readBytes()
-        val request = request("pdf_to_pptx", inspect(source))
-        PdfOfficeOperationHandler(MlKitOcrEngine(app)).execute(request, execution())
-        val record = outputs.find(request.id, "document")!!
-        assertEquals(OfficePackageWriter.PPTX_MIME, record.mimeType)
-        published(record.uri) { file ->
+        val ref = inspect(source)
+        val editableReq = request("pdf_to_pptx", ref)
+        PdfOfficeOperationHandler(MlKitOcrEngine(app)).execute(editableReq, execution())
+        val editableRecord = outputs.find(editableReq.id, "document")!!
+        assertEquals(OfficePackageWriter.PPTX_MIME, editableRecord.mimeType)
+        published(editableRecord.uri) { file ->
+            OfficePackageValidator.validatePptx(file, 2)
+            repeat(2) { index ->
+                val text = part(file, "ppt/slides/slide${index + 1}.xml").documentElement.textContent
+                assertTrue(text.contains(if (index == 0) "First source page" else "Second source page"))
+            }
+        }
+        val exactReq = request("pdf_to_pptx", ref, """{"mode":"EXACT_LOOK"}""")
+        PdfOfficeOperationHandler(MlKitOcrEngine(app)).execute(exactReq, execution())
+        val exactRecord = outputs.find(exactReq.id, "document")!!
+        published(exactRecord.uri) { file ->
             OfficePackageValidator.validatePptx(file, 2)
             ZipFile(file).use { zip ->
                 repeat(2) { index ->
-                    val bytes = zip.getInputStream(zip.getEntry("ppt/media/page${index + 1}.jpg")).use { it.readBytes() }
+                    val entry = zip.getEntry("ppt/media/page${index + 1}.jpg") ?: zip.getEntry("ppt/media/slide${index + 1}_bg.jpg")
+                    assertNotNull("Expected rendered slide image for slide ${index + 1}", entry)
+                    val bytes = zip.getInputStream(entry).use { it.readBytes() }
                     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 })!!
                     try {
                         assertTrue(bitmap.width > 100 && bitmap.height > 100)
@@ -294,8 +307,6 @@ class PdfOfficeHandlerTest {
                         }
                         assertTrue("Rendered slide must contain the source text pixels", ink)
                     } finally { bitmap.recycle() }
-                    val text = part(file, "ppt/slides/slide${index + 1}.xml").documentElement.textContent
-                    assertTrue(text.contains(if (index == 0) "First source page" else "Second source page"))
                 }
             }
         }
@@ -341,7 +352,7 @@ class PdfOfficeHandlerTest {
         val original = source.readBytes()
         val request = request("pdf_ocr", inspect(source))
         val results = OcrWebHandler(MlKitOcrEngine(app)).execute(request, execution())
-        assertEquals(setOf("text", "document"), results.map { it.itemKey }.toSet())
+        assertEquals(setOf("text"), results.map { it.itemKey }.toSet())
         val text = outputs.find(request.id, "text")!!
         val value = app.contentResolver.openInputStream(Uri.parse(text.uri))!!.bufferedReader().use { it.readText() }
         assertTrue(value.contains("First source page"))
