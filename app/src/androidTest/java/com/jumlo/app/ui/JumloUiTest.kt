@@ -31,7 +31,11 @@ class JumloUiTest {
     }
 
     @Test fun homeQuickActionOpensWorkspaceAndBackReturnsHome() {
-        compose.onNodeWithTag("home.action.compress").performScrollTo().performClick()
+        val tile = compose.onNodeWithTag("home.action.compress").performScrollTo()
+        val invoked = runCatching {
+            tile.performSemanticsAction(SemanticsActions.OnClick) { action -> action?.invoke() ?: false }
+        }.isSuccess
+        if (!invoked) tile.performClick()
         compose.waitUntil(15_000) {
             runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
         }

@@ -1001,6 +1001,7 @@ object OfficeDocumentReader {
                 var inLn = false
                 var inSolidFill = false
                 var inPic = false
+                var pendingPicRel: String? = null
                 var inGraphicFrame = false
                 var curOffX = -1L
                 var curOffY = -1L
@@ -1082,7 +1083,7 @@ object OfficeDocumentReader {
                             currentBounds = null; pendingSpParagraphs = ArrayList()
                         }
                         "pic" -> {
-                            inPic = true; curOffX = -1L; curOffY = -1L; curExtCx = -1L; curExtCy = -1L; currentBounds = null
+                            inPic = true; pendingPicRel = null; curOffX = -1L; curOffY = -1L; curExtCx = -1L; curExtCy = -1L; currentBounds = null
                         }
                         "graphicFrame" -> {
                             inGraphicFrame = true; curOffX = -1L; curOffY = -1L; curExtCx = -1L; curExtCy = -1L; currentBounds = null
@@ -1161,13 +1162,18 @@ object OfficeDocumentReader {
                             val embed = attr(attrs, "embed")
                             val targetRel = embed?.let { slideRelTargets[it] }
                             if (targetRel != null) {
-                                val ext = imageExtension(targetRel)
-                                if (isRasterImage(ext)) {
-                                    open(zip, map, targetRel)?.use { bytes ->
-                                        acc.readImage(bytes, ext, checkCancel, currentBounds)
-                                    }
+                                if (inPic) {
+                                    // <p:blipFill> precedes <p:spPr> in OOXML; defer reading until </p:pic> so bounds are populated.
+                                    pendingPicRel = targetRel
                                 } else {
-                                    acc.unsupported += "UNSUPPORTED_IMAGE"
+                                    val ext = imageExtension(targetRel)
+                                    if (isRasterImage(ext)) {
+                                        open(zip, map, targetRel)?.use { bytes ->
+                                            acc.readImage(bytes, ext, checkCancel, currentBounds)
+                                        }
+                                    } else {
+                                        acc.unsupported += "UNSUPPORTED_IMAGE"
+                                    }
                                 }
                             }
                         }
@@ -1223,7 +1229,20 @@ object OfficeDocumentReader {
                             }
                             inSp = false
                         }
-                        "pic" -> { inPic = false; currentBounds = null }
+                        "pic" -> {
+                            val targetRel = pendingPicRel
+                            if (targetRel != null) {
+                                val ext = imageExtension(targetRel)
+                                if (isRasterImage(ext)) {
+                                    open(zip, map, targetRel)?.use { bytes ->
+                                        acc.readImage(bytes, ext, checkCancel, currentBounds)
+                                    }
+                                } else {
+                                    acc.unsupported += "UNSUPPORTED_IMAGE"
+                                }
+                            }
+                            pendingPicRel = null; inPic = false; currentBounds = null
+                        }
                         "graphicFrame" -> { inGraphicFrame = false; currentBounds = null }
                         "tcPr" -> inTcPr = false
                         "tbl" -> {
