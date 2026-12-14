@@ -103,7 +103,7 @@ private fun colorSchemeFor(s: SystemScheme, dark: Boolean): ColorScheme =
 fun JumloTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     language: AppLanguage = AppLanguage.ENGLISH,
-    colorSystem: String = "INDIGO",
+    colorSystem: String = "TEAL",
     fontScale: String = "NORMAL",
     isProGold: Boolean = false,
     dynamicColor: Boolean = false,

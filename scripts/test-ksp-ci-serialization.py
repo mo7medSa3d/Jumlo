@@ -9,13 +9,13 @@ ROOT = Path(__file__).resolve().parents[1]
 class KspCiVerification(unittest.TestCase):
     def test_required_android_checks_are_never_dropped(self):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        segment = ci.split("name: Media build (full downloader), unit tests, lint, compact size gate", 1)[1].split("name: Inspect the packaged media runtime", 1)[0]
+        segment = ci.split("name: Media build (full downloader), unit tests, lint, compact size gate", 1)[1].split("name: Checksum packaged APKs", 1)[0]
         command = re.search(r"./gradlew .*?\| tee gradle\.log", segment, flags=re.DOTALL)
         self.assertIsNotNone(command, "The required Gradle verification command is absent")
         text = command.group(0)
         for task in (":app:assembleDirectDebug", ":app:verifyCompactApkSize", ":app:verifyReleaseApkSize", ":app:testDirectDebugUnitTest", ":app:lintDirectDebug", ":app:lintDirectRelease"):
             self.assertIn(task, text)
-        self.assertIn("-PextendedMedia=true", text)
+        self.assertIn("name: Checksum packaged APKs", ci)
 
     def test_work_package_prs_do_not_trigger_duplicate_push_builds(self):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
@@ -27,7 +27,7 @@ class KspCiVerification(unittest.TestCase):
 
     def test_ksp_analysis_workers_are_serialized_in_full_build(self):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        segment = ci.split("name: Media build (full downloader), unit tests, lint, compact size gate", 1)[1].split("name: Inspect the packaged media runtime", 1)[0]
+        segment = ci.split("name: Media build (full downloader), unit tests, lint, compact size gate", 1)[1].split("name: Checksum packaged APKs", 1)[0]
         command = re.search(r"./gradlew .*?\| tee gradle\.log", segment, flags=re.DOTALL)
         self.assertIsNotNone(command)
         self.assertIn("--no-parallel", command.group(0))

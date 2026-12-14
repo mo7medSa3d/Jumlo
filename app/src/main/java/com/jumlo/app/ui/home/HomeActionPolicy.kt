@@ -4,7 +4,7 @@ import com.jumlo.app.core.ToolCatalogue
 
 /** User order stays local. Callers supply only available processing/viewer IDs. */
 object HomeActionPolicy {
-    val defaults = listOf("pdf_02", "pdf_03", "img_02", "dl_media")
+    val defaults = listOf("pdf_02", "pdf_03", "img_02", "pdf_compress")
 
     fun resolve(saved: List<String>, eligible: List<String>): List<String> {
         val allowed = eligible.map(ToolCatalogue::canonicalId).toSet()

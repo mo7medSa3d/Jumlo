@@ -142,7 +142,7 @@ data class AppSettingsState(
     val fontScale: String = "NORMAL",
     val wifiOnlyDefault: Boolean = false,
     val notificationsGranted: Boolean = false,
-    val quickActionIds: List<String> = listOf("pdf_02", "pdf_03", "img_02", "dl_media"),
+    val quickActionIds: List<String> = listOf("pdf_02", "pdf_03", "img_02", "pdf_compress"),
     val recentToolIds: List<String> = emptyList(),
     val mostUsedToolIds: List<String> = emptyList(),
     /** Complete count-based order for the flat catalogue; no usage is synthesized. */

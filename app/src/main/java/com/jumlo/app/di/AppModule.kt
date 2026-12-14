@@ -19,18 +19,6 @@ object AppModule {
         storage: com.jumlo.app.data.source.EncryptedDownloadSecrets
     ): com.jumlo.app.data.source.DownloadSecretPersistence = storage
 
-    @Provides @Singleton fun provideMediaRuntime(
-        @ApplicationContext context: Context,
-        client: OkHttpClient,
-        sessions: com.jumlo.app.data.media.MediaSessionStore,
-        preferences: com.jumlo.app.data.preferences.UserPreferencesRepository
-    ): com.jumlo.app.data.media.MediaRuntime =
-        com.jumlo.app.data.media.MediaRuntimeFactory.create(
-            context, client, sessions,
-            { preferences.mediaServiceUrlSnapshot },
-            { preferences.mediaServiceTokenSnapshot },
-            serviceConfiguration = { preferences.mediaServiceConfigurationSnapshot })
-
     @Provides @Singleton fun provideWorkBudget() = com.jumlo.app.data.jobs.WorkBudget()
 
 

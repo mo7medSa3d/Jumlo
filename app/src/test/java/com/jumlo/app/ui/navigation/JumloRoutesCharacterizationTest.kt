@@ -14,7 +14,6 @@ class JumloRoutesCharacterizationTest {
     fun `root routes remain the four primary tabs`() {
         assertEquals(setOf("home", "tools", "files", "settings"), ROOT_ROUTES)
         assertEquals(setOf("files", "workspace"), DROP_TARGET_ROUTES)
-        assertTrue("dl_media" in MEDIA_WORKSPACE_TOOLS)
     }
 
     @Test

@@ -39,13 +39,6 @@ private val Context.dataStore by preferencesDataStore(name = "universal_utilitie
 class UserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val scope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
-    private val mediaServiceSettings = MediaServiceSettingsStore(
-        context.dataStore,
-        KeystoreMediaServiceTokenCipher("${context.packageName}.media-service-token.v1"),
-        allowDebugLoopback = BuildConfig.DEBUG,
-        report = { area, error -> AppDiagnostics.report(area, error) }
-    )
     private object Keys {
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val PROCESSING_PRESETS = stringPreferencesKey("local_processing_presets_v1")
@@ -83,24 +76,7 @@ class UserPreferencesRepository @Inject constructor(
         val VALID_AUDIO_QUALITIES = setOf(320, 192, 128)
         val VALID_FONT_SCALES = setOf("SMALL", "NORMAL", "LARGE")
         val VALID_COLOR_SYSTEMS = setOf("INDIGO", "TEAL", "GRAPHITE", "AMBER")
-        val DEFAULT_QUICK_ACTION_IDS = listOf("pdf_02", "pdf_03", "img_02", "dl_media")
-    }
-
-    /**
-     * Optional alternate extraction service. Empty keeps the packaged/on-device
-     * engines unchanged and prevents requests to a backend.
-     */
-    val mediaServiceUrlSnapshot: String get() = mediaServiceSettings.state.value.url
-
-    val mediaServiceTokenSnapshot: String get() = mediaServiceSettings.state.value.token
-
-    /** Read both values from one state so an in-flight settings change cannot mix origins. */
-    val mediaServiceConfigurationSnapshot: Pair<String, String> get() =
-        mediaServiceSettings.state.value.let { it.url to it.token }
-
-    init {
-        // The observer migrates plaintext before exposure, handles errors and clears stale state.
-        scope.launch { mediaServiceSettings.observe() }
+        val DEFAULT_QUICK_ACTION_IDS = listOf("pdf_02", "pdf_03", "img_02", "pdf_compress")
     }
 
     // Fail closed on corruption. A write must never silently overwrite unreadable data.
@@ -131,7 +107,7 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    val settingsFlow: Flow<AppSettingsState> = combine(context.dataStore.data, mediaServiceSettings.state) { prefs, media ->
+    val settingsFlow: Flow<AppSettingsState> = context.dataStore.data.map { prefs ->
         val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
         val langStr = prefs[Keys.LANGUAGE] ?: AppLanguage.SYSTEM.name
         // Merge legacy consolidated tool counts into their canonical IDs so ranking stays accurate.
@@ -194,8 +170,8 @@ class UserPreferencesRepository @Inject constructor(
             favoriteOutputIds = OutputFavorites.sanitize(
                 prefs[Keys.FAVORITE_OUTPUT_IDS].orEmpty().split('|').filter(String::isNotBlank)
             ).toSet(),
-            mediaServiceUrl = media.url,
-            mediaServiceToken = media.token,
+            mediaServiceUrl = "",
+            mediaServiceToken = "",
             outputNames = runCatching {
                 Json.decodeFromString<Map<String,String>>(prefs[Keys.OUTPUT_NAMES] ?: "{}").filter { (id,name) ->
                     com.jumlo.app.core.OutputWorkflowPolicy.isId(id) && name.isNotBlank() && name.length<=200 && name.none { it<' ' || it=='/' || it=='\\' }
@@ -414,11 +390,6 @@ class UserPreferencesRepository @Inject constructor(
         require(value in VALID_FONT_SCALES)
         context.dataStore.edit { it[Keys.FONT_SCALE] = value }
     }
-
-    /** Release backends require HTTPS; debug additionally permits explicit loopback HTTP. */
-    suspend fun setMediaServiceUrl(url: String) = mediaServiceSettings.setEndpoint(url)
-
-    suspend fun setMediaServiceToken(token: String) = mediaServiceSettings.setToken(token)
 
     suspend fun setNotificationsGranted(granted: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFICATIONS_GRANTED] = granted }

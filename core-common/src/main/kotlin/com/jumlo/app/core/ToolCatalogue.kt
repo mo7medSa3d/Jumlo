@@ -78,11 +78,6 @@ object ToolCatalogue {
                 "file_batch_rename"
             ),
             merged = emptyList()
-        ),
-        WorkspaceEntry(
-            ToolWorkspace.DOWNLOADS,
-            primary = listOf("dl_media"),
-            merged = emptyList()
         )
     )
 

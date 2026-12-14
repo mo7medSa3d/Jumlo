@@ -1,8 +1,6 @@
 package com.jumlo.app.model
 
 import com.jumlo.app.core.AutoOutputName
-import com.jumlo.app.core.DownloadLinkPolicy
-import com.jumlo.app.core.DriveLink
 import com.jumlo.app.core.StoragePaths
 import com.jumlo.app.data.processing.ImageResizeSettings
 import com.jumlo.app.data.processing.ImageConversionSettings
@@ -174,26 +172,6 @@ class WorkspaceSettingsTest {
             WorkspaceDraft.forTool("pdf_05", listOf("src")).copy(outputName = "MyCustomSplit.pdf").executionSettings()
         )
         assertEquals("MyCustomSplit.pdf", splitSettings.displayName)
-    }
-
-    @Test fun googleDriveSharedLinksAndAllSocialPlatformsRouteAndClassifyCorrectly() {
-        val driveUrl = "https://drive.google.com/file/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ012345/view?usp=sharing"
-        assertTrue(DownloadLinkPolicy.isGoogleDriveDownload(driveUrl))
-        assertEquals(
-            "https://drive.usercontent.google.com/download?id=1aBcDeFgHiJkLmNoPqRsTuVwXyZ012345&export=download&confirm=t",
-            DriveLink.toDirectDownloadUrl(driveUrl)
-        )
-        assertEquals("YouTube", DownloadLinkPolicy.detectPlatformName("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
-        assertEquals("TikTok", DownloadLinkPolicy.detectPlatformName("https://www.tiktok.com/@user/video/123"))
-        assertEquals("Instagram", DownloadLinkPolicy.detectPlatformName("https://www.instagram.com/reel/abc/"))
-        assertEquals("Facebook", DownloadLinkPolicy.detectPlatformName("https://www.facebook.com/watch/?v=123"))
-        assertEquals("LinkedIn", DownloadLinkPolicy.detectPlatformName("https://www.linkedin.com/posts/abc"))
-        assertEquals("X (Twitter)", DownloadLinkPolicy.detectPlatformName("https://x.com/user/status/123"))
-        assertEquals("SoundCloud", DownloadLinkPolicy.detectPlatformName("https://soundcloud.com/artist/track"))
-        assertEquals(com.jumlo.app.core.DirectFileKind.PDF, DownloadLinkPolicy.classifyDirectFile("book.pdf", "application/pdf"))
-        assertEquals(com.jumlo.app.core.DirectFileKind.VIDEO, DownloadLinkPolicy.classifyDirectFile("clip.mp4", "video/mp4"))
-        assertEquals(com.jumlo.app.core.DirectFileKind.AUDIO, DownloadLinkPolicy.classifyDirectFile("song.mp3", "audio/mpeg"))
-        assertFalse(DownloadLinkPolicy.isDirect("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
     }
 
     @Test fun pdfLongImagePropagatesSeparateImagesAndNativeQualityDefaults() {

@@ -14,25 +14,25 @@ import androidx.compose.ui.unit.dp
 object JumloRadii {
     val hairline = 4.dp
     val extraSmall = 8.dp
-    val badge = 10.dp
+    val badge = 8.dp
     val thumbnail = 12.dp
-    val indicator = 14.dp
-    val iconTile = 15.dp
+    val indicator = 12.dp
+    val iconTile = 12.dp
     val field = 16.dp
-    val surface = 18.dp
-    val card = 21.dp
+    val surface = 16.dp
+    val card = 16.dp
     val hero = 24.dp
     val dock = 999.dp
-    val sheet = 28.dp
-    val splashIcon = 38.dp
+    val sheet = 24.dp
+    val splashIcon = 32.dp
 }
 
 @Immutable
 data class QuietPrecisionElevation(
     val flat: Dp = 0.dp,
     val raised: Dp = 2.dp,
-    val floating: Dp = 10.dp,
-    val overlay: Dp = 16.dp
+    val floating: Dp = 4.dp,
+    val overlay: Dp = 12.dp
 )
 
 @Immutable
@@ -60,21 +60,21 @@ data class QuietPrecisionSpacing(
     val xs: Dp = 4.dp,
     val sm: Dp = 8.dp,
     val md: Dp = 16.dp,
-    val lg: Dp = 20.dp,
-    val xl: Dp = 28.dp,
-    val canvasGutterCompact: Dp = 20.dp,
-    val canvasGutterMedium: Dp = 28.dp,
-    val cardInteriorPadding: Dp = 18.dp,
+    val lg: Dp = 24.dp,
+    val xl: Dp = 32.dp,
+    val canvasGutterCompact: Dp = 16.dp,
+    val canvasGutterMedium: Dp = 24.dp,
+    val cardInteriorPadding: Dp = 16.dp,
     val interCardGap: Dp = 12.dp,
-    val sectionGap: Dp = 28.dp,
-    val dockWidth: Dp = 400.dp,
-    val dockHeight: Dp = 70.dp,
-    val dockBottomOffset: Dp = 12.dp,
-    val listBottomBuffer: Dp = 120.dp,
-    val primaryButtonHeight: Dp = 54.dp,
+    val sectionGap: Dp = 20.dp,
+    val dockWidth: Dp = 380.dp,
+    val dockHeight: Dp = 64.dp,
+    val dockBottomOffset: Dp = 8.dp,
+    val listBottomBuffer: Dp = 104.dp,
+    val primaryButtonHeight: Dp = 52.dp,
     val tonalButtonHeight: Dp = 48.dp,
-    val fileRowStandardHeight: Dp = 74.dp,
-    val fileRowCompactHeight: Dp = 60.dp,
+    val fileRowStandardHeight: Dp = 72.dp,
+    val fileRowCompactHeight: Dp = 56.dp,
     val touchTarget: Dp = 48.dp
 )
 

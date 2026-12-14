@@ -445,7 +445,7 @@ import com.jumlo.app.model.*
         state=listState,
         modifier=Modifier.weight(1f).widthIn(max = 920.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
         contentPadding=PaddingValues(start=horizontalPad,end=horizontalPad,top=12.dp + statusTopPadding,
-            bottom=QuietTheme.spacing.listBottomBuffer + 24.dp + navBottomPadding + if(((section=="outputs" && selectedOutputs.isNotEmpty()) || (section=="trash" && selectedTrashed.isNotEmpty())) && selecting) 88.dp else 0.dp),
+            bottom=QuietTheme.spacing.listBottomBuffer + navBottomPadding + if(((section=="outputs" && selectedOutputs.isNotEmpty()) || (section=="trash" && selectedTrashed.isNotEmpty())) && selecting) 88.dp else 0.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)
     ) {
         val activeSelectedCount = if (section == "trash") selectedTrashed.size else selectedOutputs.size
@@ -458,41 +458,56 @@ import com.jumlo.app.model.*
             }
         }
         if (activeFolder == null && section == "outputs") {
-            item("search") {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        QuietSearchBar(search,stringResource(R.string.ui_search_files),{search=it;selected=emptySet()},{search="";selected=emptySet()})
-                    }
-                    Box {
-                        FilledTonalIconButton(
-                            onClick = { haptics.actionClick(); overflowMenuOpen = true },
-                            modifier = Modifier.size(48.dp).clip(QuietTheme.shapes.inputField).pressFeedback(),
-                            shape = QuietTheme.shapes.inputField,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = colors.surfaceContainer,
-                                contentColor = colors.onSurfaceVariant
+            if (!selecting) {
+                item("files-header", contentType = "header") {
+                    QuietRootScreenHeader(
+                        title = stringResource(R.string.ui_outputs),
+                        trailingContent = {
+                            QuietTonalIconButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.files_more_actions),
+                                onClick = { haptics.actionClick(); quickAddOpen = true },
+                                size = 48.dp,
+                                containerColor = colors.primaryContainer,
+                                tint = colors.onPrimaryContainer
                             )
-                        ) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.files_more_actions), modifier = Modifier.size(21.dp))
-                        }
-                        DropdownMenu(
-                            expanded = overflowMenuOpen,
-                            onDismissRequest = { overflowMenuOpen = false },
-                            shape = QuietTheme.shapes.card,
-                            containerColor = pillars.cardSurface
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.files_trash_title)) },
-                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.onSurfaceVariant) },
-                                onClick = { overflowMenuOpen = false; haptics.selectionToggle(); section = "trash"; selecting = false; selected = emptySet() }
+                            QuietTonalIconButton(
+                                icon = if (settings.fileViewMode == FileViewMode.LIST) Icons.Rounded.GridView else Icons.AutoMirrored.Rounded.ViewList,
+                                contentDescription = stringResource(R.string.redesign_file_view),
+                                onClick = {
+                                    haptics.selectionToggle()
+                                    vm.setFileViewMode(if (settings.fileViewMode == FileViewMode.LIST) FileViewMode.GRID else FileViewMode.LIST)
+                                },
+                                size = 48.dp,
+                                containerColor = colors.surfaceContainer
                             )
+                            Box {
+                                QuietTonalIconButton(
+                                    icon = Icons.Rounded.MoreVert,
+                                    contentDescription = stringResource(R.string.files_more_actions),
+                                    onClick = { haptics.actionClick(); overflowMenuOpen = true },
+                                    size = 48.dp,
+                                    containerColor = colors.surfaceContainer
+                                )
+                                DropdownMenu(
+                                    expanded = overflowMenuOpen,
+                                    onDismissRequest = { overflowMenuOpen = false },
+                                    shape = QuietTheme.shapes.card,
+                                    containerColor = pillars.cardSurface
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.files_trash_title)) },
+                                        leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.onSurfaceVariant) },
+                                        onClick = { overflowMenuOpen = false; haptics.selectionToggle(); section = "trash"; selecting = false; selected = emptySet() }
+                                    )
+                                }
+                            }
                         }
-                    }
+                    )
                 }
+            }
+            item("search") {
+                QuietSearchBar(search,stringResource(R.string.ui_search_files),{search=it;selected=emptySet()},{search="";selected=emptySet()})
             }
         } else if (section != "outputs") {
             item("sub-section-header") {

@@ -121,7 +121,6 @@ fun JumloNavHost(viewModel:AppViewModel) {
     val destination = currentEntry?.destination
     val route = when {
         destination?.hasRoute<ToolsRoute>() == true -> "tools"
-        destination?.hasRoute<DownloadsRoute>() == true -> "downloads"
         destination?.hasRoute<FilesRoute>() == true -> "files"
         destination?.hasRoute<PrintRoute>() == true -> "print"
         destination?.hasRoute<SettingsRoute>() == true -> "settings"
@@ -153,7 +152,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
         DockTab.TOOLS -> ToolsRoute
         DockTab.FILES -> FilesRoute
         DockTab.HOME -> HomeRoute
-        DockTab.DOWNLOADS -> DownloadsRoute
+        DockTab.DOWNLOADS -> ActivityRoute
         DockTab.SETTINGS -> SettingsRoute
         DockTab.PRINT -> PrintRoute
     }
@@ -166,9 +165,8 @@ fun JumloNavHost(viewModel:AppViewModel) {
     val filesListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
     fun switchTab(next: DockTab, recordHistory: Boolean = true) {
-        // Downloads remains reachable, but is no longer a root tab or a saved root stack.
         if (next == DockTab.DOWNLOADS) {
-            navController.navigate(DownloadsRoute) { launchSingleTop = true }
+            navController.navigate(ActivityRoute) { launchSingleTop = true }
             return
         }
         if (next == DockTab.PRINT) {
@@ -592,13 +590,12 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                  {navigateTo("workspace")},
                                  {navigateTab(DockTab.FILES)},
                                  { openScan(originOverride = "home") },
-                                 {navigateTab(DockTab.DOWNLOADS)},
+                                 { if (CapabilityRegistry.enabled("dl_media")) navigateTab(DockTab.DOWNLOADS) else navigateTo("activity") },
                                  onScanIdCard = { openScan(mode = "id_card", originOverride = "home") },
                                  listState = homeListState,
                                  resetToRootEpoch = homeResetEpoch,
                                  onOpenPro = { viewModel.connectBilling(); proSheetOpen = true })
                             "tools" -> com.jumlo.app.ui.tools.ToolsScreen(viewModel,::openTool, gridState = toolsGridState, resetToRootEpoch = toolsResetEpoch)
-                            "downloads" -> com.jumlo.app.ui.downloads.DownloadsScreen(viewModel,::openTool,{selectedJob=it;navigateTo("activity")})
                             "files" -> com.jumlo.app.ui.files.FilesScreen(viewModel,
                                 {importLibraryFiles(null)}, {pickFolder()}, ::openSavedFolder,
                                 {openOutput(it)},
@@ -877,8 +874,7 @@ fun JumloNavHost(viewModel:AppViewModel) {
                                     subtitle=stringResource(R.string.ui_unavailable_body),
                                     actionLabel=stringResource(R.string.ui_choose_tool),
                                     onAction={goBack()},modifier=Modifier.padding(20.dp)
-                                ) else if(form.toolId in MEDIA_WORKSPACE_TOOLS) com.jumlo.app.ui.downloads.MediaWorkspace(urls,sessionEpoch,{openCompletedJob(it)},{viewModel.chooseTool("dl_02");viewModel.setUrls(it);navigateTo("workspace")},defaultVideoQuality=settings.defaultVideoQuality,defaultAudioQuality=settings.defaultAudioQuality,onEditedUrl=viewModel::setUrls)
-                                else com.jumlo.app.ui.workspace.WorkspaceScreen(viewModel,form,imported,busy,urls,reduceMotion,::importFiles,{photos.safeLaunch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},onPrintPages={sourceId,pages->viewModel.printSource(sourceId,pages)},onBack=::goBack,onOpenPro={ viewModel.connectBilling(); proSheetOpen = true }) {
+                                ) else com.jumlo.app.ui.workspace.WorkspaceScreen(viewModel,form,imported,busy,urls,reduceMotion,::importFiles,{photos.safeLaunch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},onPrintPages={sourceId,pages->viewModel.printSource(sourceId,pages)},onBack=::goBack,onOpenPro={ viewModel.connectBilling(); proSheetOpen = true }) {
                                     if (!com.jumlo.app.data.billing.ProFeaturePolicy.canRunTool(form.toolId, proEntitlement.isPro, settings.proTrialsUsed)) {
                                         viewModel.connectBilling()
                                         proSheetOpen = true
@@ -982,7 +978,6 @@ fun JumloNavHost(viewModel:AppViewModel) {
         ) {
             composable<HomeRoute> { Shell("home",transitionScope=this) }
             composable<ToolsRoute> { Shell("tools",transitionScope=this) }
-            composable<DownloadsRoute> { Shell("downloads",transitionScope=this) }
             composable<FilesRoute> { entry -> Shell("files",entryId=entry.id,transitionScope=this) }
             composable<PrintRoute> { Shell("print",transitionScope=this) }
             composable<SettingsRoute> { Shell("settings",transitionScope=this) }

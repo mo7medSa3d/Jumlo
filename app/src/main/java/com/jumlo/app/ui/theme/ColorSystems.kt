@@ -471,16 +471,16 @@ object ColorSystems {
         splashLogoStart = Color(0xFF8C5308), splashLogoEnd = Color(0xFF4A2B02), splashTag = Color(0xFFFDE68A)
     )
 
-    /** Picker order leads with Deep Indigo (signature default). */
-    val ALL: List<ColorSystem> = listOf(INDIGO, TEAL, GRAPHITE, AMBER)
+    /** Picker order leads with Refined Teal (Pine Atelier default). */
+    val ALL: List<ColorSystem> = listOf(TEAL, INDIGO, GRAPHITE, AMBER)
 
-    /** Deep Indigo is the flagship visual identity. */
-    val DEFAULT: ColorSystem = INDIGO
+    /** Refined Teal / Pine Atelier is the flagship visual identity. */
+    val DEFAULT: ColorSystem = TEAL
 
     /** Maps current and all legacy keys seamlessly so upgrading users never lose a theme choice. */
     fun systemFor(key: String?): ColorSystem = when (key) {
-        "INDIGO", "PINE", "COBALT", "SUNSET" -> INDIGO
-        "TEAL", "EMERALD", "LUIGI" -> TEAL
+        "TEAL", "PINE", "EMERALD", "LUIGI" -> TEAL
+        "INDIGO", "COBALT", "SUNSET" -> INDIGO
         "GRAPHITE", "INK", "SAPPHIRE", "AURORA" -> GRAPHITE
         "AMBER", "OCHRE", "VERMILION", "AMETHYST", "VIOLA" -> AMBER
         else -> DEFAULT

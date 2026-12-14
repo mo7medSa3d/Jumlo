@@ -104,7 +104,7 @@ private val toolSections = listOf(
     ToolSection("scan", "Scan & Convert", "المسح والتحويل", setOf("scan_doc", "scan_id_card", "pdf_ocr", "pdf_to_docx", "pdf_to_pptx", "office_to_pdf", "pdf_02", "pdf_07", "pdf_long_image")),
     ToolSection("edit", "PDF Studio", "تعديل وحماية PDF", setOf("pdf_compress", "pdf_03", "pdf_05", "pdf_04", "pdf_06", "pdf_signature", "pdf_protect", "pdf_crop", "pdf_stamp", "pdf_privacy_redact", "pdf_nup", "pdf_01")),
     ToolSection("optimize", "Image Studio", "استوديو الصور", setOf("img_bg_remove", "img_04", "img_02", "img_01", "img_watermark", "img_join")),
-    ToolSection("files", "Files & Download", "الملفات والتنزيل", setOf("dl_media", "file_07", "file_08", "file_batch_rename"))
+    ToolSection("files", "Files", "الملفات", setOf("file_07", "file_08", "file_batch_rename"))
 )
 
 private fun sectionTitle(section: ToolSection, language: AppLanguage): String =
@@ -245,31 +245,17 @@ internal fun ToolsCatalogue(
                 start = gridHorizontalPad,
                 end = gridHorizontalPad,
                 top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                bottom = QuietTheme.spacing.listBottomBuffer + 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ),
             horizontalArrangement = Arrangement.spacedBy(if (isWideLandscape) 10.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (isWideLandscape) 14.dp else 12.dp)
         ) {
 
             item("tools-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.ux_tools_page_title),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = stringResource(R.string.ux_tools_page_subtitle),
-                        style = QuietTheme.typography.metadata,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                QuietRootScreenHeader(
+                    title = stringResource(R.string.ux_tools_page_title),
+                    subtitle = stringResource(R.string.ux_tools_page_subtitle)
+                )
             }
             item("tools-search", span = { GridItemSpan(maxLineSpan) }, contentType = "search") {
                 QuietSearchBar(

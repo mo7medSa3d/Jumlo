@@ -126,11 +126,7 @@ fun HomeScreen(
             HomeQuickActionSpec(R.string.modern_compress, "compress", "pdf_compress", { open("pdf_compress") }),
             HomeQuickActionSpec(R.string.modern_pdf_word, "pdf_word", "pdf_to_docx", { open("pdf_to_docx") }),
             HomeQuickActionSpec(R.string.home_quick_ocr, "ocr", "pdf_ocr", { open("pdf_ocr") }),
-            if (CapabilityRegistry.enabled("dl_media")) {
-                HomeQuickActionSpec(R.string.modern_download, "download", "dl_media", { open("dl_media") })
-            } else {
-                HomeQuickActionSpec(R.string.home_quick_sign, "sign_pdf", "pdf_signature", { open("pdf_signature") })
-            },
+            HomeQuickActionSpec(R.string.home_quick_sign, "sign_pdf", "pdf_signature", { open("pdf_signature") }),
             HomeQuickActionSpec(R.string.home_explore_tools, "all_tools", "explore_tools", onTools)
         )
     }
@@ -161,7 +157,7 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + statusTop, bottom = QuietTheme.spacing.listBottomBuffer + 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + statusTop, bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
@@ -239,15 +235,15 @@ fun HomeScreen(
                             border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.30f)),
                             shadowElevation = 0.dp,
                             modifier = cardModifier
-                                .heightIn(min = 104.dp)
+                                .heightIn(min = 88.dp)
                                 .pressFeedback()
                                 .testTag("home.featured.scan")
                         ) {
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Box(
                                     Modifier
@@ -286,15 +282,15 @@ fun HomeScreen(
                             border = BorderStroke(1.dp, pillars.cardBorder),
                             shadowElevation = 0.dp,
                             modifier = cardModifier
-                                .heightIn(min = 104.dp)
+                                .heightIn(min = 88.dp)
                                 .pressFeedback()
                                 .testTag("home.featured.bg")
                         ) {
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth(),
@@ -430,24 +426,41 @@ fun HomeScreen(
                             }
                         }
                     }
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        actionRows.forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                row.forEach { spec ->
-                                    HomeQuickAction(
-                                        label = stringResource(spec.labelRes),
-                                        accentToolId = spec.accentId,
-                                        showProBadge = !proEntitlement.isPro && ProFeaturePolicy.isProTool(spec.accentId),
-                                        onClick = spec.onClick,
-                                        modifier = Modifier.weight(1f).testTag("home.action.${spec.tag}")
-                                    )
+                    if (isWide) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            actionRows.forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.forEach { spec ->
+                                        HomeQuickAction(
+                                            label = stringResource(spec.labelRes),
+                                            accentToolId = spec.accentId,
+                                            showProBadge = !proEntitlement.isPro && ProFeaturePolicy.isProTool(spec.accentId),
+                                            onClick = spec.onClick,
+                                            modifier = Modifier.weight(1f).testTag("home.action.${spec.tag}")
+                                        )
+                                    }
+                                    repeat(actionColumns - row.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
-                                repeat(actionColumns - row.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
+                            }
+                        }
+                    } else {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(actions, key = { "action-${it.tag}" }) { spec ->
+                                HomeQuickAction(
+                                    label = stringResource(spec.labelRes),
+                                    accentToolId = spec.accentId,
+                                    showProBadge = !proEntitlement.isPro && ProFeaturePolicy.isProTool(spec.accentId),
+                                    onClick = spec.onClick,
+                                    modifier = Modifier.width(78.dp).testTag("home.action.${spec.tag}")
+                                )
                             }
                         }
                     }

@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8" -PextendedMedia=true \
+          ./gradlew -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8" \
             :app:assembleDirectDebug :app:assembleDirectDebugAndroidTest \
             --no-parallel --max-workers=1 --no-daemon --console=plain
 

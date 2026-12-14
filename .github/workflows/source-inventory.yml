@@ -9,7 +9,6 @@ on:
       - 'scripts/tests/test_audit_source.py'
       - 'app/src/**'
       - 'core-common/src/**'
-      - 'downloader-core/src/**'
       - 'document-core/src/**'
       - 'storage-core/src/**'
   workflow_dispatch:

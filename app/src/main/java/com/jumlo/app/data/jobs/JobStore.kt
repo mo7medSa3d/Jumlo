@@ -26,7 +26,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton class JobStore @Inject constructor(@ApplicationContext private val app:Context,private val db:AppDatabase,private val sources:SourceStore,private val outputs:OutputStore,private val budget:WorkBudget,
-    private val preferences:UserPreferencesRepository,private val admission:DownloadAdmission,private val secrets:EphemeralSecretStore) {
+    private val preferences:UserPreferencesRepository,private val secrets:EphemeralSecretStore) {
     private val dao get()=db.processingDao()
     private val work get()=WorkManager.getInstance(app)
     private val json=Json { ignoreUnknownKeys=true }
@@ -170,8 +170,7 @@ import javax.inject.Singleton
         // the next worker's fenced lease; pause/resume preserves its generation.
         val retainedUnits=old.progress.completedUnits.coerceAtLeast(0L)
         val retainedTotal=old.progress.totalUnits?.takeIf { it>=retainedUnits }
-        val next=old.copy(progress=JobProgress(JobStage.QUEUED,retainedUnits,retainedTotal),outcomes=old.outcomes.filter { it.status!=ItemStatus.FAILED },updatedAtEpochMs=System.currentTimeMillis(),
-            downloadRestartGeneration=com.jumlo.app.core.DownloadRestartPolicy.retryGeneration(old.request.toolId,row.stage,old.downloadRestartGeneration,old.outcomes.lastOrNull { it.status==ItemStatus.FAILED }?.errorCode))
+        val next=old.copy(progress=JobProgress(JobStage.QUEUED,retainedUnits,retainedTotal),outcomes=old.outcomes.filter { it.status!=ItemStatus.FAILED },updatedAtEpochMs=System.currentTimeMillis())
         // Wait briefly for the cancelled/interrupted worker to release its fenced lease.
         if(row.stage in RETRY_WAIT_STAGES) {
             for(attempt in 0 until 20) {
@@ -247,15 +246,8 @@ import javax.inject.Singleton
                 runningContext.ensureActive()
                 if(!leased.get()) throw CancellationException("JOB_LEASE_LOST")
             },downloadRestartGeneration=snapshot.downloadRestartGeneration)
-            val processed=if(snapshot.request.toolId.startsWith("dl_")) {
-                admission.withSlot(2,ctx.checkCancellation) {
-                    save(JobProgress(JobStage.RUNNING,snapshot.progress.completedUnits,snapshot.progress.totalUnits))
-                    dispatcher.execute(snapshot.request,ctx).also {ctx.checkCancellation()}
-                }
-            } else {
-                save(JobProgress(JobStage.RUNNING,snapshot.progress.completedUnits,snapshot.progress.totalUnits))
-                dispatcher.execute(snapshot.request,ctx).also {ctx.checkCancellation()}
-            }
+            save(JobProgress(JobStage.RUNNING,snapshot.progress.completedUnits,snapshot.progress.totalUnits))
+            val processed=dispatcher.execute(snapshot.request,ctx).also {ctx.checkCancellation()}
             val outcomes=outputs.reportPublicSaveFailures(processed)
             val failures=outcomes.count { it.status!=ItemStatus.CREATED && it.status!=ItemStatus.SKIPPED }
             val successes=outcomes.count { it.outputId!=null }

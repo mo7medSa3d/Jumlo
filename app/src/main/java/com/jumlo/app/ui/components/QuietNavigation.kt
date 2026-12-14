@@ -94,14 +94,14 @@ fun JumloNavigationBar(
     Surface(
         modifier = modifier
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .widthIn(max = 380.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .widthIn(max = QuietTheme.spacing.dockWidth)
             .fillMaxWidth()
             .testTag("navigation.bar"),
         shape = CircleShape,
         color = capsuleColor,
         border = remember(capsuleBorder) { BorderStroke(1.dp, capsuleBorder) },
-        shadowElevation = 10.dp
+        shadowElevation = QuietTheme.elevation.floating
     ) {
         Row(
             modifier = Modifier

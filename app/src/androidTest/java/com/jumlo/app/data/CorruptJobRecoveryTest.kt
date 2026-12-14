@@ -36,7 +36,7 @@ class CorruptJobRecoveryTest {
             override fun deleteIfOwned(publicUri: String?) = Unit
         }
         val jobs = JobStore(app, db, SourceStore(app, db, budget), OutputStore(app, db, publisher), budget,
-            UserPreferencesRepository(app), DownloadAdmission(), EphemeralSecretStore())
+            UserPreferencesRepository(app), EphemeralSecretStore())
         val id = UUID.randomUUID().toString()
         val request = JobRequest(id, "dl_02", emptyList(), 1, "{}", System.currentTimeMillis())
         try {

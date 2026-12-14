@@ -64,10 +64,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/test-neon-ui.py
-          python3 scripts/test-jumlo-brand-motion.py
-          python3 scripts/test-premium-ux.py
-          python3 scripts/test-redesign-static.py
+          python3 scripts/check_wcag_aa.py
+          python3 scripts/test-tools-sections.py
+          python3 scripts/test-source-static.py
 
       - name: Media build (full downloader), unit tests, lint, compact size gate
         shell: bash
@@ -85,20 +84,15 @@ jobs:
           # CI-only heap increase: full-media R8 release shrinker ran out of 2560 MB
           # in run 40644691679. Do not disable minification, tests or 60 MB limits.
           # --max-workers=1 prevents concurrent multi-GB Gradle workers.
-          ./gradlew -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" -PextendedMedia=true :app:assembleDirectDebug :app:verifyCompactApkSize :app:verifyReleaseApkSize \
-            :core-common:test :downloader-core:test :document-core:test :storage-core:test \
+          ./gradlew -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" :app:assembleDirectDebug :app:verifyCompactApkSize :app:verifyReleaseApkSize \
+            :core-common:test :document-core:test :storage-core:test \
             :app:testDirectDebugUnitTest :app:lintDirectDebug :app:lintDirectRelease \
             --no-parallel --max-workers=1 --no-daemon --console=plain 2>&1 | tee gradle.log
 
-      - name: Inspect the packaged media runtime
+      - name: Checksum packaged APKs
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/inspect-media-artifact.py \
-            app/build/outputs/apk/direct/compact/app-direct-compact.apk \
-            app/build/outputs/apk/direct/debug/app-direct-debug.apk
-          python3 scripts/tests/test-media-artifact.py 2>&1
-          python3 scripts/test-compact-configuration.py 2>&1
           (cd app/build/outputs/apk/direct/compact && sha256sum app-direct-compact.apk > app-direct-compact.apk.sha256)
           (cd app/build/outputs/apk/direct/debug && sha256sum app-direct-debug.apk > app-direct-debug.apk.sha256)
 

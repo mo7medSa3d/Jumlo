@@ -35,10 +35,6 @@ object CapabilityRegistry {
         UtilityTool("img_watermark", "img_watermark", PillarCategory.IMAGES, "Watermark Images", "علامة مائية للصور", "Protect your images with your mark", "احمِ صورك بعلامتك", "approval"),
         UtilityTool("img_join", "img_join", PillarCategory.IMAGES, "Photo Collage", "تجميع الصور", "Build beautiful collages in minutes", "أنشئ كولاجات جميلة في دقائق", "grid_view"),
 
-        UtilityTool("dl_media", "media_download", PillarCategory.DOWNLOADS, "Download", "تنزيل", "Download videos, audio and direct links", "تنزيل الفيديو والصوت والروابط المباشرة", "download"),
-        UtilityTool("dl_02", "add_single_url", PillarCategory.DOWNLOADS, "New Direct Download", "تنزيل مباشر و\u2066Google Drive\u2069", "Grab any direct file or Drive link, fast", "احصل على أي ملف مباشر أو رابط Drive بسرعة", "add_link"),
-        UtilityTool("dl_03", "batch_url_intake", PillarCategory.DOWNLOADS, "Batch Download", "تنزيل عدة روابط", "Paste a whole list of links — we'll handle them all", "الصق قائمة روابط كاملة — وسنتولى الباقي", "download"),
-
         UtilityTool("file_07", "create_zip", PillarCategory.FILES, "Create ZIP Archive", "إنشاء أرشيف \u2066ZIP\u2069", "Bundle files into one tidy ZIP", "اجمع الملفات في ZIP واحد مرتب", "folder_zip"),
         UtilityTool("file_08", "extract_zip", PillarCategory.FILES, "Extract ZIP Archive", "فك ضغط \u2066ZIP\u2069", "Unzip anything, safely", "فك ضغط أي ملف بأمان", "unarchive"),
         UtilityTool("file_encrypted_zip", "encrypted_zip", PillarCategory.FILES, "Encrypted ZIP", "\u200F\u2066ZIP\u2069 مشفر", "ZIPs locked with AES encryption", "ملفات ZIP مقفلة بتشفير AES", "lock"),
@@ -47,9 +43,8 @@ object CapabilityRegistry {
     val tools get() = allTools
     // scan_id_card shares navigation availability with scan_doc so it stays visible & enabled without modifying CapabilityPolicy.
     fun availability(id:String) = CapabilityPolicy.availability(if (id == "scan_id_card") "scan_doc" else id)
-    private fun isDownloadBlocked(id:String):Boolean = id.startsWith("dl_") && !com.jumlo.app.BuildConfig.ENABLE_MEDIA_DOWNLOADER
-    fun visible(id:String):Boolean = if (isDownloadBlocked(id)) false else availability(id).visible
-    fun enabled(id:String):Boolean = if (isDownloadBlocked(id)) false else availability(id).enabled
-    fun canProcess(id:String):Boolean = if (isDownloadBlocked(id)) false else CapabilityPolicy.canProcess(id)
+    fun visible(id:String):Boolean = availability(id).visible
+    fun enabled(id:String):Boolean = availability(id).enabled
+    fun canProcess(id:String):Boolean = CapabilityPolicy.canProcess(id)
     fun reason(id:String):String = availability(id).reason.orEmpty()
 }

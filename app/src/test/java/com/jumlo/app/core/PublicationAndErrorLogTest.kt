@@ -110,68 +110,6 @@ class PublicationRecoveryTest {
     }
 
     @Test
-    fun download_resume_after_process_death_preserves_partial_bytes_with_matching_validator() {
-        val dir = root()
-        val partial = File(dir, "0.part")
-        val payload = "0123456789ABCDEF".toByteArray()
-        val url = "https://example.org/archive.bin"
-        val finalUrlDigest = Hashing.sha256(ByteArrayInputStream(url.toByteArray()))
-        // Simulate process death after first 8 bytes written
-        partial.writeBytes(payload.copyOfRange(0, 8))
-        val transport = object : HttpTransport {
-            override fun open(url: String, headers: Map<String, String>): TransportResponse {
-                assertEquals("bytes=8-", headers["Range"])
-                assertEquals("\"etag-v1\"", headers["If-Range"])
-                return TransportResponse(
-                    code = 206,
-                    headers = mapOf(
-                        "content-range" to "bytes 8-15/16",
-                        "content-length" to "8",
-                        "etag" to "\"etag-v1\""
-                    ),
-                    body = ByteArrayInputStream(payload.copyOfRange(8, 16))
-                )
-            }
-        }
-        val result = StreamTransfer(transport).execute(
-            TransferRequest(
-                url = url,
-                partialFile = partial,
-                offset = 8L,
-                strongEtag = "\"etag-v1\"",
-                lastModified = null,
-                knownTotalBytes = 16L,
-                finalUrlSha256 = finalUrlDigest
-            )
-        )
-        assertEquals(16L, result.bytes)
-        assertEquals("0123456789ABCDEF", partial.readText())
-    }
-
-    @Test
-    fun stream_transfer_retries_transient_503_with_backoff_and_succeeds() {
-        val dir = root()
-        val partial = File(dir, "retry.part")
-        val attempts = AtomicInteger(0)
-        val transport = object : HttpTransport {
-            override fun open(url: String, headers: Map<String, String>): TransportResponse {
-                val n = attempts.incrementAndGet()
-                return if (n < 2) {
-                    TransportResponse(503, emptyMap(), ByteArrayInputStream(ByteArray(0)))
-                } else {
-                    TransportResponse(200, mapOf("content-length" to "4", "etag" to "\"ok\""), ByteArrayInputStream("done".toByteArray()))
-                }
-            }
-        }
-        val res = StreamTransfer(transport).execute(
-            TransferRequest("https://example.org/retry.bin", partial, maxRetries = 2, retryBackoffMs = 5L)
-        )
-        assertEquals(2, attempts.get())
-        assertEquals(4L, res.bytes)
-        assertEquals("done", partial.readText())
-    }
-
-    @Test
     fun process_death_during_pdf_merge_recovers_journal_or_reruns_idempotently() {
         val dir = root()
         val jobId = "44444444-4444-4444-8444-444444444444"

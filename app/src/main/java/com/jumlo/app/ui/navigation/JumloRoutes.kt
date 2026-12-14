@@ -7,7 +7,6 @@ import kotlinx.serialization.Serializable
 
 internal val ROOT_ROUTES = setOf("home", "tools", "files", "settings")
 internal val DROP_TARGET_ROUTES = setOf("files", "workspace")
-internal val MEDIA_WORKSPACE_TOOLS = setOf("dl_media", "dl_02")
 
 internal fun title(tool: UtilityTool, language: AppLanguage) =
     if (language.isRtl) tool.titleAr else tool.titleEn
@@ -18,7 +17,6 @@ internal fun subtitle(tool: UtilityTool, language: AppLanguage) =
 /** Serializable route arguments survive recreation; readable names are documented in ROUTES.md. */
 @Serializable @SerialName("home") object HomeRoute
 @Serializable @SerialName("tools") object ToolsRoute
-@Serializable @SerialName("downloads") object DownloadsRoute
 @Serializable @SerialName("tools/print") object PrintRoute
 @Serializable @SerialName("files") object FilesRoute
 @Serializable @SerialName("settings") object SettingsRoute

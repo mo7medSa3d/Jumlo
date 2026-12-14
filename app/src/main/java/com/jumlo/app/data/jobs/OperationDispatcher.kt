@@ -2,10 +2,7 @@ package com.jumlo.app.data.jobs
 
 import com.jumlo.app.data.source.SourceStore
 import com.jumlo.app.data.output.OutputStore
-import com.jumlo.app.data.processing.DownloadSettings
 import com.jumlo.app.model.*
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,12 +15,9 @@ data class ExecutionContext(val sources:SourceStore,val outputs:OutputStore,val 
     private val office:com.jumlo.app.data.processing.PdfOfficeOperationHandler,
     private val officeToPdf:com.jumlo.app.data.processing.OfficeToPdfOperationHandler,
     private val archives:com.jumlo.app.data.processing.ArchiveOperationHandler,
-    private val downloads:com.jumlo.app.data.processing.DownloadOperationHandler,
-    private val media:com.jumlo.app.data.media.MediaOperationHandler,
     private val fileExtras:com.jumlo.app.data.processing.FileExtrasHandler,
     private val ocrWeb:com.jumlo.app.data.processing.OcrWebHandler
 ) : OperationHandler {
-    private val json = Json { ignoreUnknownKeys = true }
     override suspend fun execute(request:JobRequest,context:ExecutionContext):List<ItemOutcome> {
         if(!CapabilityRegistry.canProcess(request.toolId)) throw OperationFailure("CAPABILITY_UNAVAILABLE")
         return if(request.toolId.startsWith("img_") || request.toolId.startsWith("pdf_") || request.toolId == "office_to_pdf") {
@@ -40,15 +34,6 @@ data class ExecutionContext(val sources:SourceStore,val outputs:OutputStore,val 
             "file_encrypted_zip","file_batch_rename" -> fileExtras.execute(request,context)
             "img_01","img_02","img_03","img_04","img_bg_remove","img_watermark","img_join" -> images.execute(request,context)
             "file_07","file_08" -> archives.execute(request,context)
-            "dl_02","dl_03" -> downloads.execute(request,context)
-            "dl_media" -> {
-                val settings = runCatching { json.decodeFromString<DownloadSettings>(request.settingsJson) }.getOrNull()
-                if (settings?.media == null) {
-                    downloads.execute(request.copy(toolId = "dl_02"), context)
-                } else {
-                    media.execute(request, context)
-                }
-            }
             else -> throw OperationFailure("CAPABILITY_UNAVAILABLE")
         }
     }

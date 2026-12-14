@@ -21,7 +21,6 @@ import com.jumlo.app.core.ExternalIntakePolicy
 import com.jumlo.app.printing.PrintSource
 import com.jumlo.app.printing.PrintPage
 import com.jumlo.app.core.AutoOutputName
-import com.jumlo.app.core.DownloadLinkPolicy
 import com.jumlo.app.core.Hashing
 import com.jumlo.app.core.HttpPolicy
 import com.jumlo.app.core.OutputFileChoice
@@ -352,13 +351,6 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     } }
     fun setUrls(value:String) {
         _urls.value=value.take(100000)
-        val firstLine = value.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: ""
-        if (firstLine.isNotBlank() && DownloadLinkPolicy.isDirect(firstLine)) {
-            val candidate = DownloadLinkPolicy.cleanName(firstLine)
-            if (candidate.isNotBlank() && candidate != "download") {
-                updateForm { it.copy(outputName = candidate) }
-            }
-        }
     }
     fun updateForm(change:(WorkspaceDraft)->WorkspaceDraft) { suppressRecoverySave=false; _form.update(change); lastFingerprint=null; lastJobId=null }
 
@@ -429,27 +421,8 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
         operationScope.launch {
             try {
             initialized.await()
-            if(intake.uris.isEmpty()) intake.sharedText?.takeIf { it.isNotBlank() }?.let { text ->
-                // Social shares may include titles, captions and multiple URLs in one paragraph.
-                // Extract only syntactically valid, non-local links; never guess a filename from text.
-                val lines = try { MediaLinks.sharedUrls(text) } catch(error:Exception) {
-                    notifyMessage(stableError(error)); return@let
-                }
-                if (lines.size > 1 && lines.any(DownloadLinkPolicy::prefersMediaAnalysis)) {
-                    // A web page needs per-link format analysis; passing it to direct batch
-                    // downloads would save HTML or fail after promising a working transfer.
-                    notifyMessage("MEDIA_BATCH_ANALYSIS_REQUIRED")
-                } else if (lines.isNotEmpty()) {
-                    val tool = when {
-                        lines.size > 1 -> "dl_03"
-                        DownloadLinkPolicy.prefersMediaAnalysis(lines.single()) -> "dl_media"
-                        else -> "dl_02"
-                    }
-                    if (chooseTool(tool)) {
-                        setUrls(lines.joinToString("\n"))
-                        sharedLinkChannel.trySend(Unit)
-                    } else notifyMessage("CAPABILITY_UNAVAILABLE")
-                } else notifyMessage("INVALID_DOWNLOAD_LIST")
+            if(intake.uris.isEmpty()) intake.sharedText?.takeIf { it.isNotBlank() }?.let {
+                notifyMessage("CAPABILITY_UNAVAILABLE")
             }
             if(intake.uris.isEmpty()) return@launch
             beginBusy()
@@ -1086,35 +1059,18 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
                 val state=form.value
                 rememberLastTool(state.toolId)
                 require(CapabilityRegistry.canProcess(state.toolId)) { "CAPABILITY_UNAVAILABLE" }
-                val download=state.toolId.startsWith("dl_")
-                require(download || state.sourceIds.isNotEmpty()) { "NO_SOURCES" }
+                require(state.sourceIds.isNotEmpty()) { "NO_SOURCES" }
                 if(state.toolId in setOf("pdf_07","file_08","pdf_to_docx","pdf_to_pptx","pdf_ocr")) require(state.sourceIds.size==1) { "ONE_SOURCE_REQUIRED" }
-                val urlSnapshot=urls.value
-                if(download) {
-                    val lines=urlSnapshot.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-                    require(lines.isNotEmpty() && lines.size<=100 && (state.toolId=="dl_03" || lines.size==1)) { "INVALID_DOWNLOAD_LIST" }
-                    lines.forEach { line ->
-                        if(DownloadLinkPolicy.requiresMediaExtractor(line)) throw OperationFailure("MEDIA_SELECTION_REQUIRED")
-                        HttpPolicy.url(DownloadLinkPolicy.resolveDirectUrl(line),true)
-                    }
-                }
-                // A batch must not fetch the same link twice.
-                val effectiveUrlText=if(download){
-                    val seen=mutableSetOf<String>()
-                    val lines=urlSnapshot.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-                    lines.filter { seen.add(it.lowercase()) }.joinToString("\n")
-                } else urlSnapshot
-                val fingerprint=Hashing.sha256(ByteArrayInputStream((Json.encodeToString(state)+"\n"+if(download) urlSnapshot else "").toByteArray()))
+                val fingerprint=Hashing.sha256(ByteArrayInputStream(Json.encodeToString(state).toByteArray()))
                 val previousJobId=lastJobId; if(lastFingerprint==fingerprint && previousJobId!=null) { onQueued(previousJobId); return@launch }
                 newHandle=when {
-                    download -> effectiveUrlText.toCharArray().let { chars -> try { secrets.putDownload(chars) } finally { chars.fill('\u0000') } }
                     state.toolId=="pdf_protect" -> (state.secret1+"\n"+state.secret2).toCharArray().let { chars -> try { secrets.put(chars) } finally { chars.fill('\u0000') } }
                     state.toolId=="file_encrypted_zip" -> state.secret1.toCharArray().let { chars -> try { secrets.put(chars) } finally { chars.fill('\u0000') } }
                     (state.toolId=="file_07" || state.toolId=="file_08") && state.secret1.isNotBlank() -> state.secret1.toCharArray().let { chars -> try { secrets.put(chars) } finally { chars.fill('\u0000') } }
                     else -> null
                 }
                 val settings=state.executionSettings(newHandle)
-                val candidate=JobRequest(UUID.randomUUID().toString(),state.toolId,if(download) emptyList() else state.sourceIds,1,settings,System.currentTimeMillis())
+                val candidate=JobRequest(UUID.randomUUID().toString(),state.toolId,state.sourceIds,1,settings,System.currentTimeMillis())
                 val request=draftMutex.withLock { drafts.reserveSubmission(fingerprint,candidate,state) }
                 if(request.id==candidate.id) newHandleOwner=request.id
                 val reboundHandle=withContext(Dispatchers.IO) { rebindDownloadSubmissionSecret(request,candidate,secrets) }
@@ -1159,13 +1115,6 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     } }
     fun retry(job:JobSnapshot,replacementUrls:String?=null) { operationScope.launch {
         try {
-            if(job.request.toolId.startsWith("dl_") && replacementUrls!=null) {
-                val config=Json.decodeFromString<DownloadSettings>(job.request.settingsJson)
-                val lines=replacementUrls.take(100000).lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-                require(lines.isNotEmpty() && lines.size<=100 && (job.request.toolId=="dl_03" || lines.size==1)) { "INVALID_DOWNLOAD_LIST" }
-                lines.forEach { line -> HttpPolicy.url(DownloadLinkPolicy.resolveDirectUrl(line), config.cleartextConsent) }
-                lines.joinToString("\n").toCharArray().let { chars -> try { secrets.replaceDownload(config.urlSecretHandle,chars) } finally { chars.fill('\u0000') } }
-            }
             jobStore.retryFailed(job.request.id)
         } catch(cancel:CancellationException) { throw cancel }
         catch(error:Exception) { _message.value=stableError(error) }
@@ -1205,8 +1154,6 @@ data class PreviewFrame(val bitmap:Bitmap,val page:Int,val count:Int,val width:I
     fun setColorSystem(value:String) = savePreference { preferences.setColorSystem(value) }
     fun setDynamicColorEnabled(enabled: Boolean) = savePreference { preferences.setDynamicColorEnabled(enabled) }
     fun setFontScale(value:String) = savePreference { preferences.setFontScale(value) }
-    fun setMediaServiceUrl(url:String) = savePreference { preferences.setMediaServiceUrl(url) }
-    fun setMediaServiceToken(token:String) = savePreference { preferences.setMediaServiceToken(token) }
     fun setDownloadDestinationFolder(treeUri:String,flags:Int) { operationScope.launch {
         try {
             val uri=Uri.parse(treeUri)

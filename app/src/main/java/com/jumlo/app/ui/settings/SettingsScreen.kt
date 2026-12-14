@@ -41,6 +41,7 @@ import com.jumlo.app.R
 import com.jumlo.app.model.AppLanguage
 import com.jumlo.app.model.ThemeMode
 import com.jumlo.app.ui.AppViewModel
+import com.jumlo.app.ui.components.QuietRootScreenHeader
 import com.jumlo.app.ui.components.formatBytes
 import com.jumlo.app.ui.theme.ColorSystems
 import com.jumlo.app.ui.theme.QuietTheme
@@ -127,9 +128,12 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .align(Alignment.TopCenter)
                 .testTag("settings.screen"),
-            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = QuietTheme.spacing.listBottomBuffer + 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = QuietTheme.spacing.listBottomBuffer + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item("settings-header", contentType = "header") {
+                QuietRootScreenHeader(title = stringResource(R.string.settings_title))
+            }
             item("pro-banner", contentType = "pro") {
                 val pillars = QuietTheme.pillars
                 Surface(

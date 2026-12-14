@@ -21,7 +21,7 @@ object CapabilityPolicy {
     private val navigation = setOf("pdf_01", "scan_doc", "scan_id_card")
     // Tools whose correctness is proven by an executed test suite against the real backend.
     private val hostCoreTested = setOf(
-        "file_07", "file_08", "dl_02", "dl_03",
+        "file_07", "file_08",
         // PdfSecurityQualificationTest proves the AES-128 protect/unlock round trip:
         // a wrong password is rejected and the owner password is honoured.
         "pdf_protect", "pdf_nup", "pdf_privacy_redact", "pdf_long_image",
@@ -30,7 +30,7 @@ object CapabilityPolicy {
         "file_encrypted_zip"
     )
     private val processing = hostCoreTested + setOf(
-        "file_batch_rename", "dl_media",
+        "file_batch_rename",
         "pdf_02", "pdf_07", "pdf_03", "pdf_04", "pdf_05", "pdf_06",
         "pdf_compress", "pdf_crop", "pdf_stamp", "pdf_signature",
         "office_to_pdf", "pdf_to_docx", "pdf_to_pptx", "pdf_ocr",

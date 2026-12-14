@@ -21,7 +21,6 @@ dependencyResolutionManagement {
             url = uri("https://jitpack.io")
             content {
                 includeGroupByRegex("com\\.github\\..*")
-                includeGroupByRegex("io\\.github\\.junkfood02.*")
                 includeGroupByRegex("cz\\.adaptech\\..*")
             }
         }
@@ -32,4 +31,4 @@ rootProject.name = "Jumlo"
 include(":app")
 include(":benchmark")
 
-include(":core-common", ":downloader-core", ":document-core", ":storage-core")
+include(":core-common", ":document-core", ":storage-core")

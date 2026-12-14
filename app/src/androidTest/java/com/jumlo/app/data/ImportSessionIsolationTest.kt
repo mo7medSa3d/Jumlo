@@ -20,7 +20,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.jumlo.app.data.files.DocumentTreeStore
-import com.jumlo.app.data.jobs.DownloadAdmission
 import com.jumlo.app.data.jobs.DraftStore
 import com.jumlo.app.data.jobs.JobStore
 import com.jumlo.app.data.jobs.WorkBudget
@@ -108,7 +107,7 @@ class ImportSessionIsolationTest {
         val sources = SourceStore(context, db, budget)
         val outputs = OutputStore(context, db, PublicOutputStore(context, preferences))
         val secrets = EphemeralSecretStore()
-        val jobs = JobStore(context, db, sources, outputs, budget, preferences, DownloadAdmission(), secrets)
+        val jobs = JobStore(context, db, sources, outputs, budget, preferences, secrets)
         var vm: AppViewModel? = null
         try {
             val active = withContext(Dispatchers.Main) {

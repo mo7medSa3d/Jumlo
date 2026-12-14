@@ -11,11 +11,6 @@ plugins {
     id("io.github.takahirom.roborazzi") version "1.26.0"
 }
 
-// The normal app includes the local extractor, FFmpeg and JavaScript runtime.
-// Developers can explicitly build a smaller direct-file-only APK with
-// -PextendedMedia=false; that APK cannot extract social platform pages.
-val extendedMedia = providers.gradleProperty("extendedMedia").map(String::toBoolean).orElse(true).get()
-
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
@@ -43,7 +38,6 @@ android {
         // (or set them in gradle.properties); defaults keep local builds working.
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).orElse(10844).get()
         versionName = providers.gradleProperty("versionName").orElse("1.6.0").get()
-        buildConfigField("boolean", "EXTENDED_MEDIA", extendedMedia.toString())
         buildConfigField("boolean", "CRASH_REPORTING_ENABLED",
             providers.gradleProperty("crashReportingEnabled").map(String::toBoolean).orElse(false).get().toString())
 
@@ -88,11 +82,9 @@ android {
     productFlavors {
         create("play") {
             dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_MEDIA_DOWNLOADER", "false")
         }
         create("direct") {
             dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_MEDIA_DOWNLOADER", "true")
         }
     }
 
@@ -139,22 +131,6 @@ android {
         }
     }
 
-    // One factory per variant: no reflection or unreachable external runtime in the standard APK.
-    sourceSets["debug"].java.srcDir(if (extendedMedia) "src/media/java" else "src/base/java")
-    sourceSets["release"].java.srcDir(if (extendedMedia) "src/media/java" else "src/base/java")
-    sourceSets["benchmark"].java.srcDir(if (extendedMedia) "src/media/java" else "src/base/java")
-    sourceSets["compact"].java.srcDir(if (extendedMedia) "src/media/java" else "src/base/java")
-    if (extendedMedia) {
-        for (variant in listOf("debug", "release", "benchmark", "compact")) {
-            sourceSets[variant].assets.srcDir("src/media/assets")
-        }
-        // Emulator repair assets belong only to the full-runtime debug build.
-        sourceSets["debug"].assets.srcDir("src/mediaDebug/assets")
-        // Do not override benchmark's own profileable manifest overlay.
-        for (variant in listOf("debug", "release", "compact")) {
-            sourceSets[variant].manifest.srcFile("src/media/AndroidManifest.xml")
-        }
-    }
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
 
     compileOptions {
@@ -200,8 +176,7 @@ android {
     }
 
     packaging {
-        // youtubedl-android executes extracted binaries from nativeLibraryDir; lite builds use uncompressed 16 KB-aligned .so packaging.
-        jniLibs.useLegacyPackaging = extendedMedia
+        jniLibs.useLegacyPackaging = false
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             // Post-quantum parameter tables of bcprov: PDF/ZIP features ride the
@@ -232,14 +207,8 @@ val pdfboxAar = configurations.create("pdfboxAar") {
 
 dependencies {
     implementation(project(":core-common"))
-    implementation(project(":downloader-core"))
     implementation(project(":document-core"))
     implementation(project(":storage-core"))
-    if (extendedMedia) {
-        // Native media engine; keep the library and FFmpeg on the same version.
-        implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
-        implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
-    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.appcompat)
@@ -331,84 +300,44 @@ afterEvaluate {
     tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach {
         dependsOn(extractPdfboxTestAssets)
     }
-
-    // The packaged media payload zips are deterministic closure-verified
-    // repacks (tools/repack-native-media.py). Bytes must match the digest
-    // pins in assets/media/native-overrides/manifest.properties, because the
-    // app refuses to run an FFmpeg payload that drifts from the pin.
-    val repackTool = rootProject.file("tools/repack-native-media.py")
-    val pinManifest = file("src/media/assets/media/native-overrides/manifest.properties")
-    val abiNames = Regex("(arm64-v8a|x86_64|armeabi-v7a|x86)$")
-    tasks.matching { it.name.matches(Regex("merge[A-Za-z]+NativeLibs")) }.configureEach {
-        if (extendedMedia) {
-            inputs.file(repackTool).withPropertyName("nativeMediaRepackTool")
-                .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
-            inputs.file(pinManifest).withPropertyName("nativeMediaPins")
-                .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
-        }
-        doLast {
-            if (!extendedMedia) return@doLast
-            val abiDirs = outputs.files.filter { it.isDirectory }.flatMap { dir ->
-                dir.walkTopDown().filter { it.isDirectory && abiNames.matches(it.name) }
-            }.distinct()
-            if (abiDirs.isEmpty()) return@doLast
-            val command = listOf("python3", "-B", repackTool.absolutePath, "--write",
-                "--pins", pinManifest.absolutePath) +
-                abiDirs.flatMap { listOf("--dir", it.absolutePath) }
-            val process = ProcessBuilder(command).redirectErrorStream(true).start()
-            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-            val code = process.waitFor()
-            if (code != 0) {
-                println(output)
-                throw GradleException("Native media repack failed (exit $code): $repackTool")
-            }
-            output.lineSequence().filter { it.startsWith("REPACKED_OK") }.forEach { println("    $it") }
-        }
-    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
-// Full-media builds must fit the requested 70,000,000-byte ARM64 distribution cap.
-// Never replace the full extractor runtime with a lite build to satisfy this gate.
-val maxFullMediaApkBytes = 70_000_000L
+val maxReleaseApkBytes = 70_000_000L
 tasks.register("verifyCompactApkSize") {
     group = "verification"
-    description = "Build and enforce the 70,000,000-byte full-media compact APK limit"
+    description = "Build and enforce the 70,000,000-byte compact APK limit"
     dependsOn("assembleDirectCompact")
     doLast {
-        // A small direct-link-only build is not a substitute for the full downloader.
-        check(extendedMedia) { "Compact size verification requires the full media runtime; omit -PextendedMedia=false." }
         val folder = layout.buildDirectory.dir("outputs/apk/direct/compact").get().asFile
         val apks = folder.listFiles()?.filter { it.isFile && it.extension == "apk" }.orEmpty()
         check(apks.size == 1) { "Expected exactly one compact APK in $folder; found ${apks.size}" }
         val apk = apks.single()
-        println("Compact APK: ${apk.absolutePath} = ${apk.length()} / $maxFullMediaApkBytes bytes")
-        check(apk.length() <= maxFullMediaApkBytes) {
-            "Compact full-media APK exceeds $maxFullMediaApkBytes bytes: ${apk.length()} bytes"
+        println("Compact APK: ${apk.absolutePath} = ${apk.length()} / $maxReleaseApkBytes bytes")
+        check(apk.length() <= maxReleaseApkBytes) {
+            "Compact APK exceeds $maxReleaseApkBytes bytes: ${apk.length()} bytes"
         }
     }
 }
 
 tasks.register("verifyReleaseApkSize") {
     group = "verification"
-    description = "Enforce the 70,000,000-byte full-media release APK limit, ARM64 and extractor content"
+    description = "Enforce the 70,000,000-byte release APK limit and ARM64-only ABI"
     dependsOn("assembleDirectRelease")
     doLast {
-        check(extendedMedia) { "Release qualification requires the complete media runtime." }
         val apks = layout.buildDirectory.dir("outputs/apk/direct/release").get().asFile
             .listFiles()?.filter { it.isFile && it.extension == "apk" }.orEmpty()
         check(apks.size == 1) { "Expected one current release APK; clean obsolete release artifacts first." }
         val apk = apks.single()
-        println("Release APK size: ${apk.length()} / $maxFullMediaApkBytes bytes")
-        check(apk.length() <= maxFullMediaApkBytes) {
-            "Full-media release APK exceeds $maxFullMediaApkBytes bytes: ${apk.length()} bytes"
+        println("Release APK size: ${apk.length()} / $maxReleaseApkBytes bytes")
+        check(apk.length() <= maxReleaseApkBytes) {
+            "Release APK exceeds $maxReleaseApkBytes bytes: ${apk.length()} bytes"
         }
         ZipFile(apk).use { zip ->
             val abis = zip.entries().asSequence().map { it.name }
                 .filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSet()
             check(abis == setOf("arm64-v8a")) { "Release APK must contain only ARM64 native libraries." }
-            check(zip.getEntry("assets/media/yt-dlp") != null) { "Full release extractor payload is missing." }
         }
     }
 }

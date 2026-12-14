@@ -187,20 +187,7 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
     }
     val settingsError=remember(form,urls) {
         if(viewer) null else runCatching {
-            form.executionSettings(if(download) "validation-only" else null)
-            if(download && urls.isNotBlank()) {
-                val lines=urls.lineSequence().map {it.trim()}.filter {it.isNotEmpty()}.toList()
-                require(lines.size<=100 && (tool=="dl_03" || lines.size==1)) {"INVALID_DOWNLOAD_LIST"}
-                lines.forEach { line ->
-                    if(com.jumlo.app.core.DownloadLinkPolicy.requiresMediaExtractor(line)) {
-                        throw com.jumlo.app.data.jobs.OperationFailure("MEDIA_SELECTION_REQUIRED")
-                    }
-                    com.jumlo.app.core.HttpPolicy.url(
-                        com.jumlo.app.core.DownloadLinkPolicy.resolveDirectUrl(line),
-                        form.cleartextConsent
-                    )
-                }
-            }
+            form.executionSettings(null)
         }.exceptionOrNull()?.let(::stableError)
     }
     val countValid=when(tool) {
@@ -250,13 +237,13 @@ private val RENAME_TOKEN_CHIPS = listOf("{name}","{n}","{date}")
             val compactInputs = maxWidth < 360.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
             val workspaceHorizontalPad = when {
                 wide -> 24.dp
-                maxWidth < 360.dp -> 14.dp
-                else -> 20.dp
+                maxWidth < 360.dp -> 12.dp
+                else -> 16.dp
             }
             LazyColumn(
                 Modifier.fillMaxSize().testTag("workspace.scroll"),
-                contentPadding = PaddingValues(horizontal = workspaceHorizontalPad, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                contentPadding = PaddingValues(horizontal = workspaceHorizontalPad, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
             if(!CapabilityRegistry.enabled(tool)) item(key="tool-unavailable",contentType="notice") {Text(stringResource(R.string.ui_tool_unavailable),color=MaterialTheme.colorScheme.error,modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite })}
             if(!download) {
