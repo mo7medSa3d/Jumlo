@@ -252,8 +252,17 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          python3 -c "
+          import pathlib, xml.etree.ElementTree as ET
+          for p in sorted(pathlib.Path('.').glob('*/build/test-results/**/TEST-*.xml')):
+              root = ET.parse(p).getroot()
+              for tc in root.findall('testcase'):
+                  for fail in tc.findall('failure') + tc.findall('error'):
+                      msg = (fail.get('message') or (fail.text or '')).splitlines()[0][:240]
+                      print(f'::error::{tc.get(\"classname\")}.{tc.get(\"name\")}: {msg}')
+          " || true
           if [[ -f gradle.log ]]; then
-            grep -E "FAILED|FAILURE:|What went wrong|Lint found|Error:|e: file:" gradle.log | head -n 10 | while IFS= read -r line; do
+            grep -E "FAILED|FAILURE:|What went wrong|Lint found|Error:|e: file:" gradle.log | head -n 6 | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi
@@ -341,8 +350,17 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          python3 -c "
+          import pathlib, xml.etree.ElementTree as ET
+          for p in sorted(pathlib.Path('.').glob('*/build/test-results/**/TEST-*.xml')):
+              root = ET.parse(p).getroot()
+              for tc in root.findall('testcase'):
+                  for fail in tc.findall('failure') + tc.findall('error'):
+                      msg = (fail.get('message') or (fail.text or '')).splitlines()[0][:240]
+                      print(f'::error::{tc.get(\"classname\")}.{tc.get(\"name\")}: {msg}')
+          " || true
           if [[ -f gradle.log ]]; then
-            grep -E "FAILED|FAILURE:|What went wrong|Lint found|Error:|e: file:" gradle.log | head -n 10 | while IFS= read -r line; do
+            grep -E "FAILED|FAILURE:|What went wrong|Lint found|Error:|e: file:" gradle.log | head -n 6 | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi

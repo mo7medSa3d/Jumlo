@@ -95,8 +95,8 @@ class WorkspaceSettingsTest {
 
     @Test fun compressionOpensInBalancedPresetByDefault() {
         val settings=WorkspaceDraft.forTool("pdf_compress",listOf("pdf-id"))
-        assertEquals("180",settings.num1)
-        assertEquals("75",settings.quality)
+        assertEquals("150",settings.num1)
+        assertEquals("68",settings.quality)
         assertNotNull(settings.executionSettings())
     }
 

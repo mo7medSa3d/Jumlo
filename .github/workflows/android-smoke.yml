@@ -118,6 +118,19 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run-emulator-smoke.sh
+      - name: Annotate smoke failure summary
+        if: failure()
+        shell: bash
+        run: |
+          python3 -c "
+          import pathlib, xml.etree.ElementTree as ET
+          for p in sorted(pathlib.Path('app/build/outputs/androidTest-results').rglob('*.xml')):
+              root = ET.parse(p).getroot()
+              for tc in root.findall('testcase'):
+                  for fail in tc.findall('failure') + tc.findall('error'):
+                      msg = (fail.get('message') or (fail.text or '')).splitlines()[0][:240]
+                      print(f'::error::{tc.get(\"classname\")}.{tc.get(\"name\")}: {msg}')
+          " || true
       - name: Keep reports and logcat even on failure
         if: always()
         uses: actions/upload-artifact@v7
