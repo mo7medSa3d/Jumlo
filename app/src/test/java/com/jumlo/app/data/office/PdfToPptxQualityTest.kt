@@ -250,7 +250,7 @@ class PdfToPptxQualityTest {
 
                 // Left column: positioned word chunks separated by clean glyph gaps (~6pt without space char!)
                 cs.setFont(PDType1Font.HELVETICA, 14f)
-                val leftWords = listOf(60f to "multiple", 116f to "heterogeneous", 210f to "data", 244f to "fields")
+                val leftWords = listOf(60f to "multiple", 116f to "heterogeneous", 216f to "data", 250f to "fields")
                 for ((x, w) in leftWords) {
                     cs.beginText()
                     cs.newLineAtOffset(x, 380f)
