@@ -248,6 +248,16 @@ jobs:
           OWNER_KEYSTORE_PATH: ${{ steps.owner_signing.outputs.keystore }}
         run: rm -f -- "$OWNER_KEYSTORE_PATH"
 
+      - name: Annotate failure summary
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -f gradle.log ]]; then
+            grep -E "FAILED|FAILURE:|What went wrong|Lint found|Error:|e: file:" gradle.log | head -n 10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+
       - name: Upload logs on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -326,6 +336,16 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      - name: Annotate failure summary
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -f gradle.log ]]; then
+            grep -E "FAILED|FAILURE:|What went wrong|Lint found|Error:|e: file:" gradle.log | head -n 10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Upload logs on failure
         if: failure()

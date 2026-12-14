@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -449,11 +450,14 @@ fun HomeScreen(
                             }
                         }
                     } else {
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(actions, key = { "action-${it.tag}" }) { spec ->
+                            actions.forEach { spec ->
                                 HomeQuickAction(
                                     label = stringResource(spec.labelRes),
                                     accentToolId = spec.accentId,
