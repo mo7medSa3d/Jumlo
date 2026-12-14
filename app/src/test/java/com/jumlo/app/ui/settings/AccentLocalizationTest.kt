@@ -23,16 +23,16 @@ class ColorSystemLocalizationTest {
         }
     }
 
-    @Test fun invalidStoredSystemFallsBackToLocalizedIndigo() {
-        val indigo = ColorSystems.ALL.first { it.key == "INDIGO" }
-        assertEquals(indigo.nameAr, colorSystemLabel("unrecognised", AppLanguage.ARABIC))
-        assertEquals(indigo.nameEn, colorSystemLabel("unrecognised", AppLanguage.ENGLISH))
+    @Test fun invalidStoredSystemFallsBackToLocalizedDefault() {
+        val teal = ColorSystems.DEFAULT
+        assertEquals(teal.nameAr, colorSystemLabel("unrecognised", AppLanguage.ARABIC))
+        assertEquals(teal.nameEn, colorSystemLabel("unrecognised", AppLanguage.ENGLISH))
     }
 
-    @Test fun legacyKeysMigrateCleanlyToDeepIndigoStudioSystems() {
+    @Test fun legacyKeysMigrateCleanlyToAtelierSystems() {
         assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("COBALT", AppLanguage.ENGLISH))
         assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("SUNSET", AppLanguage.ENGLISH))
-        assertEquals(ColorSystems.INDIGO.nameEn, colorSystemLabel("PINE", AppLanguage.ENGLISH))
+        assertEquals(ColorSystems.TEAL.nameEn, colorSystemLabel("PINE", AppLanguage.ENGLISH))
         assertEquals(ColorSystems.TEAL.nameEn, colorSystemLabel("EMERALD", AppLanguage.ENGLISH))
         assertEquals(ColorSystems.TEAL.nameEn, colorSystemLabel("LUIGI", AppLanguage.ENGLISH))
         assertEquals(ColorSystems.GRAPHITE.nameEn, colorSystemLabel("SAPPHIRE", AppLanguage.ENGLISH))
@@ -46,10 +46,10 @@ class ColorSystemLocalizationTest {
         assertEquals(ColorSystems.DEFAULT.nameEn, colorSystemLabel("#3478CC", AppLanguage.ENGLISH))
     }
 
-    @Test fun settingsDefaultToSystemLanguageAndIndigoWithoutDynamicColor() {
+    @Test fun settingsDefaultToSystemLanguageAndTealWithoutDynamicColor() {
         val defaults = AppSettingsState()
         assertEquals(AppLanguage.SYSTEM, defaults.language)
-        assertEquals("INDIGO", defaults.colorSystem)
+        assertEquals("TEAL", defaults.colorSystem)
         assertFalse(defaults.dynamicColorEnabled)
         assertEquals("", AppLanguage.SYSTEM.code)
         assertTrue(AppLanguage.ARABIC.isRtl)

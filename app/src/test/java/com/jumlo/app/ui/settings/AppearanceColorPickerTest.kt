@@ -70,7 +70,7 @@ class AppearanceColorPickerTest {
         assertEquals("TEAL", ColorSystems.systemFor("EMERALD").key)
         assertEquals("GRAPHITE", ColorSystems.systemFor("SAPPHIRE").key)
         assertEquals("AMBER", ColorSystems.systemFor("AMETHYST").key)
-        assertEquals("INDIGO", ColorSystems.systemFor("PINE").key)
-        assertEquals("INDIGO", ColorSystems.systemFor("UNKNOWN_LEGACY").key)
+        assertEquals("TEAL", ColorSystems.systemFor("PINE").key)
+        assertEquals("TEAL", ColorSystems.systemFor("UNKNOWN_LEGACY").key)
     }
 }

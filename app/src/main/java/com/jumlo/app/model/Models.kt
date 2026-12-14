@@ -137,7 +137,7 @@ data class AppSettingsState(
     val defaultVideoQuality: String = "BEST",
     val defaultAudioQuality: Int = 192,
     val fileViewMode: FileViewMode = FileViewMode.GRID,
-    val colorSystem: String = "INDIGO",
+    val colorSystem: String = "TEAL",
     val dynamicColorEnabled: Boolean = false,
     val fontScale: String = "NORMAL",
     val wifiOnlyDefault: Boolean = false,

@@ -397,11 +397,11 @@ class UserPreferencesRepository @Inject constructor(
 
     /** Maps all legacy palette keys seamlessly into the four Deep Indigo Studio systems. */
     private fun migrateColorSystem(value: String?): String = when (value) {
-        "INDIGO", "PINE", "COBALT", "SUNSET" -> "INDIGO"
-        "TEAL", "EMERALD", "LUIGI" -> "TEAL"
+        "TEAL", "PINE", "EMERALD", "LUIGI" -> "TEAL"
+        "INDIGO", "COBALT", "SUNSET" -> "INDIGO"
         "GRAPHITE", "INK", "SAPPHIRE", "AURORA" -> "GRAPHITE"
         "AMBER", "OCHRE", "VERMILION", "AMETHYST", "VIOLA" -> "AMBER"
-        else -> "INDIGO"
+        else -> "TEAL"
     }
 
     /** Exactly four color systems exist; anything else falls back to INDIGO. */

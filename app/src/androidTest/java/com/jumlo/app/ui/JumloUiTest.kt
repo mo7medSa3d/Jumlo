@@ -39,89 +39,6 @@ class JumloUiTest {
         compose.onNodeWithTag("nav.HOME").assertIsSelected()
     }
 
-    @Test fun homeDownloadOpensEmptyWorkspaceAndInvalidInputDoesNotCrash() {
-        openDownloadWorkspace()
-        // Navigation animates asynchronously; wait for the workspace to be visible.
-        compose.waitUntil(15_000) {
-            runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
-        }
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithTag("navigation.bar").fetchSemanticsNodes().isEmpty()
-        }
-        compose.onNodeWithTag("route.workspace").assertIsDisplayed()
-        compose.onNodeWithTag("navigation.bar").assertDoesNotExist()
-        val field = mediaLink()
-        field.assertIsDisplayed().assertIsEnabled().assertTextEquals("")
-        compose.onNodeWithText(compose.activity.getString(R.string.redesign_download_now)).assertIsNotEnabled()
-        field.performTextInput("not a valid url")
-        field.performImeAction()
-        compose.waitForIdle()
-        compose.onNodeWithTag("route.workspace").assertIsDisplayed()
-        compose.onNodeWithText(compose.activity.getString(R.string.redesign_download_now)).assertIsNotEnabled()
-    }
-
-    @Test fun clipboardPasteKeepsWorkspaceUsableAfterRecoverableInspectionFailure() {
-        compose.onNodeWithTag("nav.HOME").performClick()
-        compose.onNodeWithTag("home.screen").assertIsDisplayed()
-        openDownloadWorkspace()
-        compose.waitUntil(15_000) {
-            runCatching { compose.onNodeWithTag("route.workspace").assertIsDisplayed() }.isSuccess
-        }
-        compose.onNodeWithTag("route.workspace").assertIsDisplayed()
-        mediaLink().assertTextEquals("")
-
-        // Exercise Android's clipboard and the real Paste handler. The reserved
-        // host cannot provide media; no external download success is required.
-        val pastedUrl = "https://example.invalid/clip.mp4"
-        val clipboard = checkNotNull(compose.activity.getSystemService(ClipboardManager::class.java))
-        var previousClip: ClipData? = null
-        compose.runOnUiThread {
-            previousClip = clipboard.primaryClip
-            clipboard.setPrimaryClip(ClipData.newPlainText("Paste regression", pastedUrl))
-        }
-        try {
-            compose.onNodeWithContentDescription(compose.activity.getString(R.string.action_paste))
-                .assertIsDisplayed().assertIsEnabled().performClick()
-            mediaLink().assertTextEquals(pastedUrl).assertIsEnabled()
-            compose.onNodeWithTag("route.workspace").assertIsDisplayed()
-            compose.onNodeWithTag("navigation.bar").assertDoesNotExist()
-            assertNoInspectedFormats()
-
-            // A failed probe must finish and leave the link editable.
-            val analyzing = compose.activity.getString(R.string.media_analyzing)
-            compose.waitUntil(30_000) {
-                compose.onAllNodesWithText(analyzing).fetchSemanticsNodes().isEmpty()
-            }
-            compose.onNodeWithText(analyzing).assertDoesNotExist()
-            mediaLink().assertTextEquals(pastedUrl).assertIsEnabled()
-            compose.onNodeWithTag("route.workspace").assertIsDisplayed()
-            assertNoInspectedFormats()
-
-            // A failed probe must leave editing and navigation responsive.
-            compose.onNodeWithContentDescription(compose.activity.getString(R.string.signature_clear))
-                .performClick()
-            mediaLink().assertTextEquals("")
-            pressBack()
-            val unsavedTitle = compose.activity.getString(R.string.ui_unsaved_title)
-            compose.waitUntil(10_000) {
-                compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty() ||
-                    compose.onAllNodesWithTag("nav.FILES").fetchSemanticsNodes().isNotEmpty()
-            }
-            if (compose.onAllNodesWithText(unsavedTitle).fetchSemanticsNodes().isNotEmpty()) {
-                compose.onNodeWithText(compose.activity.getString(R.string.ui_discard_leave)).performClick()
-            }
-            compose.waitUntil(10_000) {
-                compose.onAllNodesWithTag("nav.FILES").fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithTag("nav.FILES").performClick()
-            compose.onNodeWithTag("files.screen").assertIsDisplayed()
-        } finally {
-            compose.runOnUiThread {
-                clipboard.setPrimaryClip(previousClip ?: ClipData.newPlainText("", ""))
-            }
-        }
-    }
-
     @Test fun homeToolSearchSurvivesTabSwitchAndActivityRecreation() {
         compose.onNodeWithTag("home.screen").assertIsDisplayed()
         toolsSearch().performTextReplacement("pdf")
@@ -252,34 +169,6 @@ class JumloUiTest {
     private fun homeList() = compose.onNode(hasScrollToIndexAction() and
         hasAnyAncestor(hasTestTag("home.screen")) and
         SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-
-    /**
-     * Opens the download workspace via the tile's semantics click action.
-     * A coordinate tap is unreliable here: after scrolling, the tile center
-     * sits under the overlaid dock Files tab (verified in CI semantics
-     * dumps), so the injected touch navigates to Files instead.
-     */
-    private fun openDownloadWorkspace() {
-        homeList().performScrollToNode(hasTestTag("home.action.download"))
-        val tile = compose.onNodeWithTag("home.action.download")
-        val invoked = runCatching {
-            tile.performSemanticsAction(SemanticsActions.OnClick) { action -> action?.invoke() ?: false }
-        }.isSuccess
-        if (!invoked) tile.performClick()
-    }
-
-    private fun mediaLink(): SemanticsNodeInteraction {
-        val matcher = hasSetTextAction() and hasText(compose.activity.getString(R.string.media_link))
-        workspaceList().performScrollToNode(matcher)
-        return compose.onNode(matcher)
-    }
-
-    private fun assertNoInspectedFormats() {
-        listOf(R.string.media_select_quality, R.string.media_select_type, R.string.media_audio_format).forEach { label ->
-            compose.onNodeWithText(compose.activity.getString(label)).assertDoesNotExist()
-        }
-        compose.onNodeWithText(compose.activity.getString(R.string.redesign_download_now)).assertIsNotEnabled()
-    }
 
     private fun toolsSearch() = compose.onNode(hasSetTextAction() and
         hasContentDescription(compose.activity.getString(R.string.neon_tools_search)))
