@@ -81,6 +81,14 @@ jobs:
           python3 scripts/test-inert-preferences.py
           python3 scripts/tests/test-ci-event-matrix.py
           python3 scripts/tests/test-release-apk-artifacts.py
+          # Pre-fetch Robolectric SDK 34/35 jars with curl retries so Robolectric never flakes on Maven Central.
+          mkdir -p "$RUNNER_TEMP/robolectric-deps"
+          for ver in 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
+            curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+              -o "$RUNNER_TEMP/robolectric-deps/android-all-instrumented-${ver}.jar" \
+              "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/${ver}/android-all-instrumented-${ver}.jar"
+          done
+          export ROBOLECTRIC_DEPS_DIR="$RUNNER_TEMP/robolectric-deps"
           # CI-only heap increase: full-media R8 release shrinker ran out of 2560 MB
           # in run 40644691679. Do not disable minification, tests or 60 MB limits.
           # --max-workers=1 prevents concurrent multi-GB Gradle workers.

@@ -167,6 +167,11 @@ android {
         // tests enabled and use the official Maven Central host used by Gradle.
         unitTests.all { test ->
             test.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            val offlineDir = providers.environmentVariable("ROBOLECTRIC_DEPS_DIR").orNull
+            if (!offlineDir.isNullOrBlank()) {
+                test.systemProperty("robolectric.offline", "true")
+                test.systemProperty("robolectric.dependency.dir", offlineDir)
+            }
         }
     }
 
@@ -201,11 +206,6 @@ kotlin {
 }
 
 val pdfboxAar = configurations.create("pdfboxAar") {
-    isCanBeResolved = true
-    isTransitive = false
-}
-
-val robolectricSdkJars = configurations.create("robolectricSdkJars") {
     isCanBeResolved = true
     isTransitive = false
 }
@@ -276,8 +276,6 @@ dependencies {
     testImplementation("app.cash.turbine:turbine:1.2.0")
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation("org.robolectric:robolectric:4.14.1")
-    robolectricSdkJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
-    robolectricSdkJars("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
     testImplementation(platform(libs.androidx.compose.bom))
@@ -303,19 +301,9 @@ val extractPdfboxTestAssets by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("generated/pdfboxTestAssets"))
 }
 
-val syncRobolectricSdkJars by tasks.registering(Copy::class) {
-    from(robolectricSdkJars)
-    into(layout.buildDirectory.dir("robolectric-deps"))
-}
-
 afterEvaluate {
     tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach {
         dependsOn(extractPdfboxTestAssets)
-    }
-    tasks.withType<Test>().configureEach {
-        dependsOn(syncRobolectricSdkJars)
-        systemProperty("robolectric.offline", "true")
-        systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath)
     }
 }
 
