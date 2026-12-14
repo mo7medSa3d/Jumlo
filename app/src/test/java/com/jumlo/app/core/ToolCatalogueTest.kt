@@ -22,14 +22,14 @@ class ToolCatalogueTest {
 
     @Test fun theVisibleSurfaceIsSmallEnoughToScan() {
         val primary = ToolCatalogue.primaryTools()
-        assertEquals("the catalogue must expose all 26 primary tiles", 26, primary.size)
+        assertEquals("the catalogue must expose all 25 primary tiles", 25, primary.size)
         assertTrue(
             "the catalogue shows ${primary.size} tiles; it must stay a scannable list",
-            primary.size in 12..26
+            primary.size in 12..25
         )
         assertTrue(
             primary.containsAll(
-                listOf("pdf_to_docx", "pdf_to_pptx", "pdf_ocr", "pdf_05", "pdf_long_image", "img_04", "img_bg_remove", "file_07", "dl_media", "scan_id_card")
+                listOf("pdf_to_docx", "pdf_to_pptx", "pdf_ocr", "pdf_05", "pdf_long_image", "img_04", "img_bg_remove", "file_07", "scan_id_card")
             )
         )
     }
@@ -77,7 +77,7 @@ class ToolCatalogueTest {
             assertTrue("$id must not be listed", !ToolCatalogue.isListed(id))
             assertTrue("$id must not be searchable", !ToolCatalogue.isSearchable(id))
         }
-        for (id in listOf("pdf_03", "pdf_05", "pdf_long_image", "pdf_ocr", "scan_doc", "scan_id_card", "dl_media", "img_04", "file_07", "office_to_pdf")) {
+        for (id in listOf("pdf_03", "pdf_05", "pdf_long_image", "pdf_ocr", "scan_doc", "scan_id_card", "img_04", "file_07", "office_to_pdf")) {
             assertTrue("$id must remain reachable from the Tools grid", ToolCatalogue.isListed(id))
             assertTrue("$id must remain searchable", ToolCatalogue.isSearchable(id))
         }
@@ -87,9 +87,7 @@ class ToolCatalogueTest {
         val visiblePdfAndImage = listOf("img_01", "img_bg_remove", "pdf_06", "pdf_07", "pdf_long_image")
         val expectedAliases = mapOf(
             "img_03" to "img_04",
-            "file_encrypted_zip" to "file_07",
-            "dl_02" to "dl_media",
-            "dl_03" to "dl_media"
+            "file_encrypted_zip" to "file_07"
         )
         assertEquals(expectedAliases.keys, ToolCatalogue.hiddenTools())
         visiblePdfAndImage.forEach { id ->
@@ -112,13 +110,12 @@ class ToolCatalogueTest {
         assertTrue(ToolCatalogue.searchAliases("pdf_long_image").contains("تحويل صور"))
     }
 
-    @Test fun downloadsHaveOneUserVisibleTool() {
-        val downloads = ToolCatalogue.entry(ToolWorkspace.DOWNLOADS)!!
-        assertEquals(listOf("dl_media"), downloads.primary)
-        assertTrue("direct/batch tools must not be tiles", downloads.merged.isEmpty())
-        assertTrue(ToolCatalogue.isListed("dl_media"))
-        assertTrue("direct/batch ids must stay internal-only", !ToolCatalogue.isListed("dl_02") && !ToolCatalogue.isListed("dl_03"))
-        assertTrue("direct/batch ids must stay out of search", !ToolCatalogue.isSearchable("dl_02") && !ToolCatalogue.isSearchable("dl_03"))
+    @Test fun removedDownloadsHaveNoUserVisibleTool() {
+        assertEquals(null, ToolCatalogue.entry(ToolWorkspace.DOWNLOADS))
+        assertFalse(ToolCatalogue.isListed("dl_media"))
+        assertFalse(ToolCatalogue.isListed("dl_02"))
+        assertFalse(ToolCatalogue.isListed("dl_03"))
+        assertFalse(ToolCatalogue.isSearchable("dl_media"))
     }
 
     @Test fun theScannerIsItsOwnWorkspace() {

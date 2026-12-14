@@ -88,9 +88,7 @@ object ToolCatalogue {
     /** Maps consolidated legacy tool IDs to their unified user-facing target ID. */
     private val legacyAliases: Map<String, String> = mapOf(
         "img_03" to "img_04",
-        "file_encrypted_zip" to "file_07",
-        "dl_02" to "dl_media",
-        "dl_03" to "dl_media"
+        "file_encrypted_zip" to "file_07"
     )
 
     private val hidden: Set<String> = legacyAliases.keys
@@ -117,7 +115,6 @@ object ToolCatalogue {
         "img_04" -> "convert crop rotate flip optimize compress تحويل قص تدوير قلب تعديل ضغط"
         "img_bg_remove" -> "remove background cutout transparent eraser png خلفية إزالة تفريغ شفافية"
         "file_07" -> "encrypt encrypted password aes archive zip مشفر كلمة مرور أرشيف ضغط"
-        "dl_media" -> "direct link batch url links video audio download رابط مباشر دفعة روابط فيديو صوت تنزيل"
         "pdf_protect" -> "unlock decrypt remove password lock protect فك قفل إزالة كلمة المرور حماية"
         "pdf_05" -> "extract pages split استخراج صفحات تقسيم"
         "pdf_long_image" -> "pdf to images png jpg convert long image تحويل صور صورة طويلة"
