@@ -24,7 +24,6 @@ fun stableError(t:Throwable):String = when(t) {
     is OperationFailure -> t.code
     is SecurityException -> "ACCESS_LOST"
     is java.io.FileNotFoundException -> "ACCESS_LOST"
-    is com.jumlo.app.core.RestartRequired -> "DOWNLOAD_RESTART_REQUIRED"
     is SocketTimeoutException -> "NETWORK_TIMEOUT"
     is UnknownHostException -> "NETWORK_UNAVAILABLE"
     is OutOfMemoryError -> "LOW_MEMORY"

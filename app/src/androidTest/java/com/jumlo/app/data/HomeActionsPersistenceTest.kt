@@ -14,10 +14,10 @@ class HomeActionsPersistenceTest {
         val repository=UserPreferencesRepository(context)
         val original=repository.settingsFlow.first().quickActionIds
         try {
-            repository.setQuickActionIds(listOf("img_01","pdf_06","pdf_07","dl_02","file_encrypted_zip"))
+            repository.setQuickActionIds(listOf("img_03","pdf_05","pdf_long_image","file_encrypted_zip"))
             val recreated=UserPreferencesRepository(context)
             assertEquals(
-                listOf("img_04","pdf_05","pdf_long_image","dl_media","file_07"),
+                listOf("img_04","pdf_05","pdf_long_image","file_07"),
                 recreated.settingsFlow.first().quickActionIds
             )
         } finally {repository.setQuickActionIds(original)}
