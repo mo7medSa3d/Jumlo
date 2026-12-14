@@ -365,7 +365,11 @@ object OfficePackageWriter {
                             })
                         }
                     }
-                    orderedElements.sortedBy { it.first }.forEach { it.second() }
+                    if (current.tables.isEmpty()) {
+                        orderedElements.forEach { it.second() }
+                    } else {
+                        orderedElements.sortedBy { it.first }.forEach { it.second() }
+                    }
                     parts.toString()
                 }
 

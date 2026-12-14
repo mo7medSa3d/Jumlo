@@ -383,8 +383,8 @@ object PdfSlideExtractor {
                 val prev = prevGlyph
                 if (prev != null) {
                     val gap = g.x - (prev.x + prev.w)
-                    val threshold = min(prev.spaceWidth * 0.48f, prev.fontSize * 0.22f)
-                        .coerceAtLeast(prev.fontSize * 0.14f)
+                    val threshold = min(prev.spaceWidth * 0.42f, prev.fontSize * 0.22f)
+                        .coerceAtLeast(prev.fontSize * 0.10f)
                     if (gap > threshold) {
                         flushWord()
                     }
