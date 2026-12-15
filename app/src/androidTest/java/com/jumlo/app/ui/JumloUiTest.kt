@@ -12,6 +12,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.platform.app.InstrumentationRegistry
 import com.jumlo.app.MainActivity
 import com.jumlo.app.R
 import org.junit.Before
@@ -139,9 +140,12 @@ class JumloUiTest {
                 compose.runOnUiThread {
                     // A controlled empty draft isolates navigation from dirty-file dialogs/network work.
                     check(ViewModelProvider(activity)[AppViewModel::class.java].chooseTool("pdf_02"))
-                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("jumlo://workspace"))
-                        .setClass(activity, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                        activity,
+                        Intent(Intent.ACTION_VIEW, Uri.parse("jumlo://workspace"))
+                            .setClass(activity, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    )
                 }
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("route.workspace").fetchSemanticsNodes().isNotEmpty()
